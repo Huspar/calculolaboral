@@ -136,7 +136,7 @@
           "name": "¿Qué es Suite Contadores y qué incluye hoy?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Es una plataforma de trabajo para contadores independientes y estudios contables en Chile. Incluye liquidaciones y finiquitos en lote con pre-validación, TXT Previred (105 campos), CSV LRE (147 columnas) e importador LRE, Hoja F29 explicable desde RCV SII y Análisis Anual F29, Acuse de Recibo Ley 19.983 individual o masivo en lote, importador de BHE (15,25% en 2026) y cartolas bancarias con conciliación explicable y Auxiliar CxC/CxP, Diario/Mayor, Balance de 8 Columnas, P&L trazable, Ratios, Plan de Cuentas propagable, borradores DDJJ (1887, 1879, 1947/1948), Monitor SII/TGR/PreviRed con Turno Nocturno 24/7, Paquete Mensual PDF/Excel, Portal Cliente sin clave, Webhooks HMAC-SHA256 y conector MCP de solo lectura (12 herramientas) para Claude y ChatGPT."
+            "text": "Es una plataforma de trabajo para contadores independientes y estudios contables en Chile. Incluye liquidaciones y finiquitos en lote con pre-validación, TXT Previred (105 campos), CSV LRE (147 columnas) e importador LRE, Hoja F29 explicable desde RCV SII y Análisis Anual F29, Acuse de Recibo Ley 19.983 individual o masivo en lote, importador de BHE (15,25% en 2026) y cartolas bancarias con conciliación explicable y Auxiliar CxC/CxP, Diario/Mayor, Balance de 8 Columnas, P&L trazable, Ratios, Plan de Cuentas propagable, borradores DDJJ (1887, 1879, 1947/1948), Monitor SII/TGR/PreviRed (sincronización nocturna en validación), Paquete Mensual PDF/Excel, Portal Cliente sin clave, Webhooks HMAC-SHA256 y conector MCP de solo lectura (13 herramientas) para Claude y ChatGPT."
           }
         },
         {
@@ -144,7 +144,7 @@
           "name": "¿Pide claves del SII, Previred o del banco?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Por defecto trabajas 100% con tus archivos (Excel, TXT y CSV) sin entregar credenciales. La conexión automática con el SII es opcional por empresa cliente: solo si tú o tu cliente desean activarla, puedes ingresar Clave Tributaria SII o Certificado Digital (.pfx/.p12), los que se cifran con AES-256-GCM en servidor y se pueden revocar en cualquier momento. Los bancos nunca solicitan claves; para consultar el estado previsional de PreviRed también puedes vincular credenciales por empresa si el estudio lo decide."
+            "text": "Por defecto trabajas 100% con tus archivos (Excel, TXT y CSV) sin entregar credenciales. La conexión automática con el SII es opcional por empresa cliente: solo si tú o tu cliente desean activarla, puedes ingresar la Clave Tributaria SII (el certificado digital .pfx/.p12 llegará pronto), que se cifra con AES-256-GCM en servidor y se pueden revocar en cualquier momento. Los bancos nunca solicitan claves; para consultar el estado previsional de PreviRed también puedes vincular credenciales por empresa si el estudio lo decide."
           }
         },
         {
@@ -687,7 +687,7 @@ window.addEventListener('load', function () {
 <span class="material-icons" aria-hidden="true">play_circle</span><span>Probar demo con 6 empresas</span>
 </a>
 </div>
-<p class="ls-meta">Trabaja por defecto con tus archivos locales (Excel, TXT y CSV) sin compartir claves, o conecta de forma opcional cada empresa al SII (Clave Tributaria o Certificado Digital .pfx cifrados con AES-256-GCM) cuando el estudio o el cliente así lo desee. No reemplaza la revisión profesional ni declara automáticamente en Previred, Mi DT o SII.</p>
+<p class="ls-meta">Trabaja por defecto con tus archivos locales (Excel, TXT y CSV) sin compartir claves, o conecta de forma opcional cada empresa al SII (Clave Tributaria cifrada con AES-256-GCM; el certificado digital .pfx llegará pronto) cuando el estudio o el cliente así lo desee. No reemplaza la revisión profesional ni declara automáticamente en Previred, Mi DT o SII.</p>
 </header>
 
 <!-- VIDEO -->
@@ -740,14 +740,14 @@ Tu navegador no puede reproducir el video. <a href="https://calculolaboral.cl/as
 <div class="ap-plan">
 <span class="font-mono-num" style="font-size:.78rem;font-weight:700;color:#00382E;">03</span>
 <h3>Cierra F29, PreviRed o conecta tu IA</h3>
-<p style="margin:0;font-size:.9rem;color:#475569;line-height:1.55;">Exporta PreviRed 105 campos y LRE 147, revisa el Monitor SII/TGR/PreviRed 24/7 o conecta Claude/ChatGPT vía MCP.</p>
+<p style="margin:0;font-size:.9rem;color:#475569;line-height:1.55;">Exporta PreviRed 105 campos y LRE 147, revisa el Monitor SII/TGR/PreviRed o conecta Claude/ChatGPT vía MCP.</p>
 </div>
 </div>
 </section>
 
 <section id="que-hace" class="ls-section">
 <h2>Qué puedes hacer hoy en Suite Contadores v2</h2>
-<p>Todos estos módulos ya operan hoy en la <a href="demo-contadores" data-demo-track="1">Suite Contadores v2</a> con 6 empresas de ejemplo precargadas o creando tu propio estudio en 10 segundos:</p>
+<p>Estos módulos funcionan hoy en la <a href="demo-contadores" data-demo-track="1">Suite Contadores v2</a> con tus archivos, con las 6 empresas de ejemplo o en tu propio estudio. Lo que depende de la conexión automática con el SII (sincronización nocturna, TGR, DDJJ y F22) sigue en validación con RUT reales: el detalle está en <a href="#no-hace">Qué NO incluye hoy</a>.</p>
 <div class="sc-pilares">
 <div class="sc-pilar">
 <span class="sc-pilar-tag">Espacio Estudio</span>
@@ -786,8 +786,8 @@ Tu navegador no puede reproducir el video. <a href="https://calculolaboral.cl/as
 </div>
 <div class="sc-pilar">
 <span class="sc-pilar-tag">Automatización e IA</span>
-<h3>8. Monitor SII · TGR · PreviRed, SII Gateway y 12 tools MCP</h3>
-<p>Supervisas toda la cartera en el <strong>Monitor SII · TGR · PreviRed</strong> (Turno Nocturno 24/7 + Reporte Matutino), conectas SII de forma opcional con bóveda AES-256-GCM y consultas en solo lectura desde Claude/ChatGPT con <strong>12 herramientas MCP</strong>. <a href="conector-mcp-contadores-chile" class="font-semibold text-[#00382E] underline">Documentación MCP</a>.</p>
+<h3>8. Monitor SII · TGR · PreviRed, SII Gateway y 13 tools MCP</h3>
+<p>Supervisas toda la cartera en el <strong>Monitor SII · TGR · PreviRed</strong> (Turno Nocturno y Reporte Matutino, en validación), conectas SII de forma opcional con bóveda AES-256-GCM y consultas en solo lectura desde Claude/ChatGPT con <strong>13 herramientas MCP</strong>. <a href="conector-mcp-contadores-chile" class="font-semibold text-[#00382E] underline">Documentación MCP</a>.</p>
 </div>
 </div>
 </section>
@@ -798,16 +798,16 @@ Tu navegador no puede reproducir el video. <a href="https://calculolaboral.cl/as
 <p>En Suite Contadores las credenciales no son obligatorias. Cada estudio decide por empresa cliente si trabaja solo con archivos exportados o si conecta voluntariamente el SII:</p>
 <ul>
 <li><strong>Modo por archivos (por defecto, sin claves):</strong> no entregas credenciales del SII, Previred ni bancos. Subes tus planillas Excel, CSV del RCV/BHE y cartolas CSV; en la demo sin sesión todo queda guardado localmente en tu navegador con respaldos JSON.</li>
-<li><strong>Conexión SII opcional por empresa (solo cuando el cliente lo desee):</strong> con tu sesión activa en el estudio puedes registrar la <strong>Clave Tributaria SII</strong> o el <strong>Certificado Digital (<code>.pfx</code> / <code>.p12</code>)</strong> del contribuyente para sincronizar RCV, resumen F29 y BHE en un clic y enviar Acuses de Recibo Ley 19.983.</li>
+<li><strong>Conexión SII opcional por empresa (solo cuando el cliente lo desee):</strong> con tu sesión activa en el estudio puedes registrar la <strong>Clave Tributaria SII</strong> del contribuyente (el certificado digital <code>.pfx</code> llegará pronto) para sincronizar RCV, resumen F29 y BHE en un clic y enviar Acuses de Recibo Ley 19.983.</li>
 <li><strong>Cifrado y control de revocación:</strong> las credenciales del SII viajan por HTTPS, se cifran con <strong>AES-256-GCM</strong> en servidor (nunca se guardan en <code>localStorage</code> ni se vuelven a mostrar) y puedes desconectarlas o eliminar la empresa del conector cuando quieras.</li>
-<li><strong>Previred, Mi DT y bancos siempre por archivo:</strong> nunca solicitamos claves de Previred, ClaveÚnica laboral ni accesos de scraping bancario; esos módulos operan 100% con archivos revisados por el contador.</li>
+<li><strong>Mi DT y bancos siempre por archivo; PreviRed por archivo y clave opcional:</strong> nunca pedimos ClaveÚnica laboral ni accesos bancarios. La nómina para Previred se genera como archivo; solo para consultar el estado de pago en PreviRed puedes guardar, si el estudio quiere, la clave de PreviRed de una empresa (cifrada y revocable).</li>
 </ul>
 </div>
 </section>
 
 <section id="copiloto-mcp" class="ls-section">
 <h2>Conecta tu IA directo al SII y a tus alertas laborales, sin cambiar de ERP</h2>
-<p>A diferencia de los sistemas cerrados que exigen migrar toda tu contabilidad para hablar con una IA, nuestro Conector MCP conecta <strong>Claude, ChatGPT, Gemini o Copilot</strong> directamente a tus empresas sincronizadas del SII, PreviRed y TGR, en modo solo lectura, con <strong>tokens revocables y registro de consultas</strong>. Revisa la guía técnica en <a href="conector-mcp-contadores-chile" class="font-semibold text-[#00382E] underline">Conector MCP para contadores en Chile</a>.</p>
+<p>Sin cambiar de ERP, nuestro Conector MCP conecta <strong>Claude, ChatGPT u otros asistentes compatibles con MCP</strong> a tus empresas sincronizadas del SII, PreviRed y TGR, en modo solo lectura, con <strong>tokens revocables y registro de consultas</strong>. Revisa la guía técnica en <a href="conector-mcp-contadores-chile" class="font-semibold text-[#00382E] underline">Conector MCP para contadores en Chile</a>.</p>
 
 <div class="sc-table-wrap" style="margin:1.1rem 0 1.25rem;">
 <table class="sc-table">
@@ -952,8 +952,8 @@ Tu navegador no puede reproducir el video. <a href="https://calculolaboral.cl/as
 <td>Corremos en servidor propio en Chile: sin tarifas por llamada ni recargos al crecer tu cartera en el plan Ilimitado</td>
 </tr>
 <tr>
-<td><strong>Turno Nocturno 24/7 y Vigía 8 días</strong></td>
-<td>Sincronización automática de madrugada (03:30) + vigía de acuses Ley 19.983 (8 días), PreviRed/Ley Bustos y reporte matutino</td>
+<td><strong>Turno Nocturno y Vigía 8 días (en validación)</strong></td>
+<td>Sincronización automática de madrugada + vigía de acuses Ley 19.983 (8 días), PreviRed/Ley Bustos y reporte matutino. Hoy en validación con RUT reales; la conexión de cada empresa desde Conexiones ya está disponible.</td>
 <td>Incluido sin costo por consulta en planes Estudio e Ilimitado</td>
 </tr>
 </tbody>
@@ -961,42 +961,36 @@ Tu navegador no puede reproducir el video. <a href="https://calculolaboral.cl/as
 </div>
 <p class="ls-note">Condiciones aplicables a Suite Contadores en calculolaboral.cl según planes vigentes a noviembre de 2026.</p>
 
-<h3 style="font-size:1.15rem;font-weight:800;color:#0f172a;margin:1.75rem 0 .65rem;">Suite Contadores vs. lo habitual en el mercado</h3>
-<p>Diferencias concretas que impactan el costo mensual y la operación diaria de un estudio contable en Chile:</p>
+<h3 style="font-size:1.15rem;font-weight:800;color:#0f172a;margin:1.75rem 0 .65rem;">Cómo cobra y opera Suite Contadores</h3>
+<p>Lo que impacta el costo mensual y la operación diaria de un estudio contable:</p>
 <div class="sc-table-wrap">
 <table class="sc-table">
 <thead>
 <tr>
 <th scope="col">Criterio</th>
-<th scope="col">Cálculo Laboral (Suite Contadores)</th>
-<th scope="col">Lo habitual en el mercado</th>
+<th scope="col">Suite Contadores</th>
 </tr>
 </thead>
 <tbody>
 <tr class="sc-dest">
 <td><strong>Conector IA (MCP)</strong></td>
-<td>Incluido desde plan Estudio (o add-on en CLP) y funciona directo con SII/laboral sin obligarte a mudar tu ERP.</td>
-<td>Cobro adicional mensual en UF y solo funciona si migras toda tu cartera a su ERP.</td>
+<td>Incluido desde el plan Estudio (o como add-on en pesos) y funciona con tus empresas conectadas al SII, sin mudar tu ERP.</td>
 </tr>
 <tr>
 <td><strong>Seguridad MCP</strong></td>
 <td>Solo lectura por diseño, tokens revocables en 1 clic y registro de consultas por estudio.</td>
-<td>Copilotos cerrados o accesos sin trazabilidad clara de qué consultó cada usuario.</td>
 </tr>
 <tr>
 <td><strong>Bancos y pasarelas</strong></td>
-<td>Cartolas CSV/Excel sin claves ni cobro por banco + Split Transbank / Getnet / MercadoPago.</td>
-<td>Cobro mensual extra en UF por cada cuenta bancaria conectada.</td>
+<td>Cartolas CSV/Excel sin claves ni cobro por banco, con separación de comisiones Transbank / Getnet / MercadoPago.</td>
 </tr>
 <tr>
-<td><strong>Turno Nocturno 24/7</strong></td>
-<td>Sincronización de madrugada + Vigía 8 días (Ley 19.983) + semáforo PreviRed/TGR/Ley Bustos.</td>
-<td>Descargas manuales o alertas sin cruce laboral-previsional.</td>
+<td><strong>Turno Nocturno (en validación)</strong></td>
+<td>Sincronización de madrugada + Vigía 8 días (Ley 19.983) + semáforo PreviRed/TGR/Ley Bustos, en validación con RUT reales.</td>
 </tr>
 <tr>
 <td><strong>Costo al escalar</strong></td>
-<td>Tarifa plana en pesos (mensual o anual) y opción de empresas ilimitadas en servidor propio en Chile.</td>
-<td>Precios en UF con recargos mensuales por cada empresa, usuario, banco y módulo extra.</td>
+<td>Tarifa plana en pesos (mensual o anual), sin cobro por consulta SII ni por documento, y opción de empresas ilimitadas.</td>
 </tr>
 </tbody>
 </table>
@@ -1042,7 +1036,7 @@ Tu navegador no puede reproducir el video. <a href="https://calculolaboral.cl/as
 <div>
 <div style="font-size:.78rem;font-weight:700;color:#00382E;text-transform:uppercase;letter-spacing:.04em;">Plan recomendado</div>
 <div id="calc-plan-nombre" style="font-size:1.1rem;font-weight:800;color:#0f172a;">Estudio (hasta 30 empresas · 3 usuarios)</div>
-<div id="calc-plan-detalle" style="font-size:.85rem;color:#475569;margin-top:.15rem;">Incluye MCP, Turno Nocturno 24/7, Monitor Tributario y Portal Marca Blanca · $0 por banco o consulta SII.</div>
+<div id="calc-plan-detalle" style="font-size:.85rem;color:#475569;margin-top:.15rem;">Incluye MCP, Turno Nocturno (en validación), Monitor Tributario y Portal Marca Blanca · $0 por banco o consulta SII.</div>
 </div>
 <div style="text-align:right;">
 <div id="calc-plan-precio-anual" class="font-mono-num" style="font-size:1.35rem;font-weight:800;color:#00382E;">$299.900 + IVA/año</div>
@@ -1076,7 +1070,7 @@ Tu navegador no puede reproducir el video. <a href="https://calculolaboral.cl/as
 <li>Hasta 30 empresas clientes (extra: $1.200/mes o $9.900/año + IVA)</li>
 <li>Hasta 3 usuarios del estudio (extra: $6.900/mes o $59.900/año + IVA)</li>
 <li>Incluye el <a href="monitor-tributario-previsional" class="font-semibold text-[#00382E] underline">Monitor Tributario y Previsional</a> por empresa cliente</li>
-<li>Incluye Portal Cliente Marca Blanca, conexión SII opcional, <strong>Turno Nocturno 24/7 (Vigía 8d + Reporte Matutino)</strong> y conector MCP</li>
+<li>Incluye Portal Cliente Marca Blanca, conexión SII opcional, <strong>Turno Nocturno (Vigía 8d + Reporte Matutino, en validación)</strong> y conector MCP</li>
 </ul>
 </div>
 <div class="ap-plan">
@@ -1087,12 +1081,12 @@ Tu navegador no puede reproducir el video. <a href="https://calculolaboral.cl/as
 <li>Empresas clientes sin tope</li>
 <li>Hasta 5 usuarios del estudio (extra: $6.900/mes o $59.900/año + IVA)</li>
 <li>Incluye el <a href="monitor-tributario-previsional" class="font-semibold text-[#00382E] underline">Monitor Tributario y Previsional</a> por empresa cliente</li>
-<li>Incluye Portal Cliente Marca Blanca, conexión SII opcional, <strong>Turno Nocturno 24/7 (Vigía 8d + Reporte Matutino)</strong> y conector MCP</li>
+<li>Incluye Portal Cliente Marca Blanca, conexión SII opcional, <strong>Turno Nocturno (Vigía 8d + Reporte Matutino, en validación)</strong> y conector MCP</li>
 <li>Pensado para carteras amplias con cierres mensuales en lote y soporte prioritario</li>
 </ul>
 </div>
 </div>
-<p class="ls-note">Pago mensual sin permanencia (mes a mes, sin cargos automáticos) o prepago anual único (equivalencia mensual dividida por 12). Costo de habilitación: $0. Usuario adicional en cualquier tramo: $6.900 + IVA/mes o $59.900 + IVA/año. Habilitación de planes pagados mediante facturación manual dentro de 24 horas hábiles; al sumar integraciones automáticas, los nuevos ingresos se publicarán con tarifa actualizada.</p>
+<p class="ls-note">Pago mensual sin permanencia (mes a mes, sin cargos automáticos) o prepago anual único (equivalencia mensual dividida por 12). Costo de habilitación: $0. Usuario adicional en cualquier tramo: $6.900 + IVA/mes o $59.900 + IVA/año. Hoy cada estudio trabaja con 1 usuario en la Suite: el trabajo en equipo (varios usuarios en un mismo estudio) está en desarrollo y los usuarios de cada plan se habilitan cuando esté disponible. Habilitación de planes pagados mediante facturación manual dentro de 24 horas hábiles; al sumar integraciones automáticas, los nuevos ingresos se publicarán con tarifa actualizada.</p>
 
 <div id="acceso-anticipado" class="sc-form-box">
 <p style="margin:0 0 .25rem;font-weight:800;color:#0f172a;font-size:1.05rem;">Postular a los 90 días de acceso anticipado</p>
@@ -1133,7 +1127,7 @@ Tu navegador no puede reproducir el video. <a href="https://calculolaboral.cl/as
 <li><strong>No presenta ni paga declaraciones por ti en SII, Previred o Mi DT:</strong> genera los archivos y borradores listos para revisar y cargar (TXT Previred 105 campos, CSV LRE 147 columnas, F29 y DDJJ). La conexión SII opcional sincroniza datos y solo envía acuses Ley 19.983 tras confirmación expresa.</li>
 <li><strong>No hace scraping bancario ni pide claves bancarias:</strong> la conciliación trabaja únicamente con cartolas CSV que tú subes; no se conecta directo a tu banco.</li>
 <li><strong>No es un ERP de facturación ni bodegas:</strong> <strong>no emite DTE</strong> (facturas, boletas ni guías), <strong>no incluye módulo de inventario, multi-bodega, punto de venta ni Activo Fijo con depreciación tributaria completa</strong>, y no reemplaza la revisión legal o contable profesional.</li>
-<li><strong>Integraciones y módulos en validación o etapa siguiente:</strong> el backend <strong>SII Gateway</strong> ya opera en Chile con bóveda AES-256-GCM, pero la captura en vivo de TGR, DDJJ y F22 sigue en validación con RUT reales (en modo demo sin sesión todo corre 100% local en tu navegador, sin persistencia multi-usuario en tiempo real ni app móvil nativa). Los borradores DDJJ corresponden a AT 2026 y el marco definitivo AT 2027 quedará bloqueado hasta que el SII publique los factores IPC en enero de 2027 (<a href="calendario-declaraciones-juradas-at-2027-chile" class="font-semibold text-[#00382E] underline">Calendario DDJJ AT 2027 Res. Ex. N° 135</a>).</li>
+<li><strong>Integraciones y módulos en validación o etapa siguiente:</strong> el backend <strong>SII Gateway</strong> ya opera en Chile con bóveda AES-256-GCM, pero el Turno Nocturno con Reporte Matutino y la captura en vivo de TGR, DDJJ y F22 siguen en validación con RUT reales, y el certificado digital <code>.pfx</code> y el trabajo de varios usuarios en un mismo estudio están en desarrollo. Sin sesión, la demo corre 100% en tu navegador; con tu cuenta, el estudio se guarda cifrado en el servidor (no hay app móvil nativa). Los borradores DDJJ corresponden a AT 2026 y el marco definitivo AT 2027 quedará bloqueado hasta que el SII publique los factores IPC en enero de 2027 (<a href="calendario-declaraciones-juradas-at-2027-chile" class="font-semibold text-[#00382E] underline">Calendario DDJJ AT 2027 Res. Ex. N° 135</a>).</li>
 </ul>
 </div>
 
@@ -1157,7 +1151,7 @@ Tu navegador no puede reproducir el video. <a href="https://calculolaboral.cl/as
 </details>
 <details>
 <summary>¿La plataforma pide la clave del SII, de Previred o del banco?</summary>
-<p>De bancos <strong>nunca</strong>: la conciliación trabaja 100% con cartolas Excel o CSV que tú cargas. Para el <strong>SII es opcional por empresa</strong>: si no quieres entregar claves, cargas tus CSV manualmente igual que siempre; si el usuario o su cliente decide conectar la empresa al SII (para sincronizar RCV/F29/BHE/TGR o enviar Acuses de Recibo Ley 19.983), puede usar Clave Tributaria SII o Certificado Digital (<code>.pfx</code> / <code>.p12</code>). Para consultar el estado previsional en PreviRed también puedes vincular credenciales opcionales por empresa si el estudio lo decide. Todas las credenciales se cifran con AES-256-GCM en servidor y se pueden revocar en cualquier momento.</p>
+<p>De bancos <strong>nunca</strong>: la conciliación trabaja 100% con cartolas Excel o CSV que tú cargas. Para el <strong>SII es opcional por empresa</strong>: si no quieres entregar claves, cargas tus CSV manualmente igual que siempre; si el usuario o su cliente decide conectar la empresa al SII (para sincronizar RCV/F29/BHE/TGR o enviar Acuses de Recibo Ley 19.983), puede usar la Clave Tributaria SII (el certificado digital <code>.pfx</code> / <code>.p12</code> llegará pronto). Para consultar el estado previsional en PreviRed también puedes vincular credenciales opcionales por empresa si el estudio lo decide. Todas las credenciales se cifran con AES-256-GCM en servidor y se pueden revocar en cualquier momento.</p>
 </details>
 <details>
 <summary>¿Qué incluye exactamente la conexión SII, el Acuse masivo y el Portal Marca Blanca?</summary>
@@ -1330,12 +1324,12 @@ document.addEventListener('DOMContentLoaded', function () {
         var mensual = '';
         if (emp > 30 || usr > 3) {
             nombre = 'Estudio ilimitado (empresas sin tope · hasta 5 usuarios)';
-            detalle = 'Incluye MCP, Turno Nocturno 24/7, Monitor Tributario y Portal Marca Blanca · $0 por empresa, banco o consulta SII.';
+            detalle = 'Incluye MCP, Turno Nocturno (en validación), Monitor Tributario y Portal Marca Blanca · $0 por empresa, banco o consulta SII.';
             anual = '$549.900 + IVA/año';
             mensual = 'o $59.900 + IVA/mes sin permanencia ($45.742/mes anual)';
         } else if (emp > 10 || usr > 1 || mcp) {
             nombre = 'Estudio (hasta 30 empresas · hasta 3 usuarios)';
-            detalle = 'Incluye MCP, Turno Nocturno 24/7, Monitor Tributario y Portal Marca Blanca · $0 por banco o consulta SII.';
+            detalle = 'Incluye MCP, Turno Nocturno (en validación), Monitor Tributario y Portal Marca Blanca · $0 por banco o consulta SII.';
             anual = '$299.900 + IVA/año';
             mensual = 'o $32.900 + IVA/mes sin permanencia ($24.992/mes anual)';
         } else {

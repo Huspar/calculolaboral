@@ -690,7 +690,7 @@
     if (vpsLine) {
       const gwOk = !!state.gatewayConnected;
       vpsLine.innerHTML = gwOk
-        ? `<span>VPS activa · Barrido 04:45</span><strong>13 tools MCP →</strong>`
+        ? `<span>Gateway SII conectado</span><strong>13 tools MCP →</strong>`
         : `<span>${state.accountMode === 'studio' ? `Mi estudio (${state.clients.length} RUT)` : `Modo Demo (${state.clients.length} empresas)`}</span><strong>Conectar SII/VPS →</strong>`;
     }
     if (btnAcc) {
@@ -4042,7 +4042,7 @@
 
     const gwConnected = !!state.gatewayConnected;
     const mr = state.morningReportLive;
-    const lastSweep = (mr && mr.generatedAt) ? String(mr.generatedAt).slice(0, 16).replace('T', ' ') : 'Hoy 04:45 · Turno Nocturno';
+    const lastSweep = (mr && mr.generatedAt) ? String(mr.generatedAt).slice(0, 16).replace('T', ' ') : 'Sin barrido nocturno todavía (en validación)';
 
     $('v2-canvas').innerHTML = `
       <div class="v2-tape">
