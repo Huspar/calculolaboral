@@ -32,6 +32,11 @@ function normalizarCorreo(valor) {
     return c;
 }
 
+/** Desde dónde se pidió entrar: 'suite' (Suite Contadores) o 'app' (Asistente Pyme, por defecto). Lista cerrada: nunca una URL. */
+function normalizarDestino(valor) {
+    return valor === 'suite' ? 'suite' : 'app';
+}
+
 /** "ana.perez@ejemplo.cl" → "a***@e***.cl" (para mostrar en la pagina de confirmacion). */
 function enmascarar(correo) {
     const [local, dominio] = correo.split('@');
@@ -74,8 +79,10 @@ function crear(deps) {
     /**
      * Devuelve { ok: true } siempre que el correo sea valido, se haya enviado o no (no revela nada de la cuenta).
      * { ok: false, motivo: 'correo' } si el formato no es de correo, { ok: false, motivo: 'limite' } si esta IP pidio demasiados enlaces.
+     * destino: 'suite' cuando se pide desde la Suite Contadores (el correo y la vuelta son los de la Suite); cualquier otro valor = Asistente.
      */
-    async function solicitarAcceso({ email, ip }) {
+    async function solicitarAcceso({ email, ip, destino }) {
+        const dest = normalizarDestino(destino);
         const correo = normalizarCorreo(email);
         if (!correo) return { ok: false, motivo: 'correo' };
         const ms = ahora();
@@ -100,7 +107,8 @@ function crear(deps) {
         const tokenHash = T.huellaToken(secreto, 'acceso', token);
         await almacen.crearEnlace({ email: correo, tokenHash, creado: new Date(ms).toISOString(), vence: vence.toISOString() });
         // clave: identifica este envio (el servicio de correo descarta un duplicado con la misma clave)
-        await enviarCorreo({ to: correo, enlace: `${siteUrl}/api/pyme/verificar?t=${token}`, vence, clave: tokenHash.slice(0, 40) });
+        const sufijo = dest === 'suite' ? '&d=suite' : '';
+        await enviarCorreo({ to: correo, enlace: `${siteUrl}/api/pyme/verificar?t=${token}${sufijo}`, vence, clave: tokenHash.slice(0, 40), destino: dest });
         await auditar('acceso_solicitado', null, ip);
         const existente = await almacen.buscarCuentaPorEmail(correo);
         await avisarRegistro({
@@ -109,6 +117,7 @@ function crear(deps) {
             esNueva: !existente,
             cuentaId: existente ? existente.id : null,
             fecha: new Date(ms).toISOString(),
+            destino: dest,
             clave: 'reg-sol-' + tokenHash.slice(0, 32)
         });
         return { ok: true };
@@ -198,6 +207,6 @@ function crear(deps) {
 }
 
 module.exports = {
-    crear, normalizarCorreo, enmascarar,
+    crear, normalizarCorreo, normalizarDestino, enmascarar,
     MINUTOS_ENLACE, DIAS_SESION, LIMITE_CORREO_POR_HORA, LIMITE_IP_POR_HORA, LIMITE_ESCRITURAS_POR_HORA
 };

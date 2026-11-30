@@ -695,7 +695,7 @@
 
   async function syncRangeFromGateway(companyId, fromPeriod, toPeriod, jobType = 'RCV_COMPRAS') {
     const res = await gatewayCall('POST', `/api/v1/accounting/${encodeURIComponent(companyId)}/sync-range`, { fromPeriod, toPeriod, jobType });
-    if (!res) { toast(gwNeedsLogin() ? 'Modo demo local: entra con tu cuenta en /app para sincronizar el SII en vivo' : 'Modo demo local: la conexión SII no está disponible'); return null; }
+    if (!res) { toast(gwNeedsLogin() ? 'Modo demo local: entra con tu correo en Conexiones para sincronizar el SII en vivo' : 'Modo demo local: la conexión SII no está disponible'); return null; }
     if (!res.ok) {
       toast((res.data && (res.data.message || res.data.error)) || `Error sync-range (${res.status})`);
       return res;
@@ -734,15 +734,41 @@
         return data;
       }
       state.gateway = data || { mode: 'demo-local', configured: false };
+      // Sin sesión: Conexiones muestra el acceso por correo en vez del formulario de RUT
+      if (gwNeedsLogin() && state.level === 'studio' && state.studioView === 'conexiones') renderStudioConexiones();
       return state.gateway;
     } catch (_) {
       return { mode: 'demo-local', configured: false };
     }
   }
 
-  // Gateway configurado en el servidor pero sin sesión: falta entrar con la cuenta del Asistente (/app).
+  // Gateway configurado en el servidor pero sin sesión: falta entrar con el correo (misma cuenta que el Asistente Pyme).
   function gwNeedsLogin() {
     return !state.gatewayConnected && !!(state.gateway && state.gateway.configured && state.gateway.sessionRequired && !state.gateway.authenticated);
+  }
+
+  function escapeHtmlLite(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  }
+
+  // Pide el enlace de acceso por correo; al confirmarlo, la persona vuelve a esta Suite con sesión (destino 'suite').
+  async function requestSuiteLoginLink(email) {
+    const correo = String(email || '').trim();
+    if (!/^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]{2,}$/.test(correo)) return { ok: false, error: 'Escribe un correo válido.' };
+    try {
+      const res = await fetch('/api/pyme/entrar', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json', 'x-cl-pyme': '1' },
+        body: JSON.stringify({ email: correo, destino: 'suite' })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data.ok) return { ok: false, error: data.error || 'No pudimos enviar el enlace. Intenta de nuevo.' };
+      state.loginLinkSentTo = correo;
+      return { ok: true };
+    } catch (_) {
+      return { ok: false, error: 'Sin conexión con el servidor. Intenta de nuevo.' };
+    }
   }
 
   window.CLStudioGateway = { call: gatewayCall, syncRange: syncRangeFromGateway, probe: probeStudioGateway };
@@ -3580,7 +3606,7 @@
                 <td><span class="tag ${lc.hasCredentials ? 'tag--in' : 'tag--out'}">${lc.hasCredentials ? 'Credencial en bóveda' : 'Sin credencial'}</span></td>
                 <td class="num"><button type="button" class="btn btn--sm" data-sync-live-company="${lc.id}">Sincronizar ahora</button></td>
               </tr>
-            `).join('') : `<tr><td colspan="4" class="muted" style="text-align:center;padding:14px">${gwConnected ? 'Gateway conectado y listo. Conecta tu primer RUT real en el panel derecho para descargar RCV, BHE y F29 automáticamente.' : (gwNeedsLogin() ? 'Modo demo local. Para conectar el SII con tus RUT reales, <a href="/app" style="text-decoration:underline">entra con tu cuenta</a> y vuelve a esta página.' : 'Modo demo local activo.')}</td></tr>`}
+            `).join('') : `<tr><td colspan="4" class="muted" style="text-align:center;padding:14px">${gwConnected ? 'Gateway conectado y listo. Conecta tu primer RUT real en el panel derecho para descargar RCV, BHE y F29 automáticamente.' : (gwNeedsLogin() ? 'Modo demo local. Para conectar el SII con tus RUT reales, entra con tu correo en el recuadro «Entra con tu correo».' : 'Modo demo local activo.')}</td></tr>`}
           </tbody>
         </table>
       </div>
@@ -3678,6 +3704,26 @@
               </div>
             `).join('')}
           </div>
+        </div>
+      `;
+    } else if (gwNeedsLogin()) {
+      const sentTo = state.loginLinkSentTo || '';
+      $('v2-inspector').innerHTML = `
+        <div class="v2-ins-block">
+          <div class="v2-ins-head">
+            <h2 class="v2-ins-title">Entra con tu correo</h2>
+            <span class="tag tag--out">Sin sesión</span>
+          </div>
+          <p class="muted" style="margin:0;font-size:12px;line-height:1.45">Para conectar tus empresas reales al SII necesitas una cuenta. Te enviamos un enlace de un solo uso (vence en 15 minutos): al abrirlo vuelves a esta Suite ya conectado. Sin contraseñas.</p>
+          ${sentTo
+            ? `<div class="v2-ins-note" style="margin-top:8px;font-size:12px" role="status">Enviamos el enlace a <strong>${escapeHtmlLite(sentTo)}</strong>. Revisa también el spam. ¿No llegó? Puedes pedirlo de nuevo.</div>`
+            : ''}
+          <form id="form-suite-login" style="display:flex;flex-direction:column;gap:6px;margin-top:8px" novalidate>
+            <label for="inp-suite-login-email" class="muted" style="font-size:12px">Correo del estudio</label>
+            <input type="email" id="inp-suite-login-email" class="v2-ins-select" autocomplete="email" inputmode="email" placeholder="contacto@tuestudio.cl" value="${escapeHtmlLite(sentTo || state.accountEmail || '')}">
+            <button type="submit" class="btn btn--primary btn--sm">${sentTo ? 'Enviar el enlace de nuevo' : 'Enviarme el enlace'}</button>
+          </form>
+          <p class="muted" style="margin:8px 0 0;font-size:11.5px;line-height:1.45">Es la misma cuenta del Asistente Laboral Pyme: si ya usas el asistente, entra con ese correo.</p>
         </div>
       `;
     } else {
@@ -4651,7 +4697,7 @@
       if (!rut || !password) { toast('Ingresa RUT y clave para guardar en bóveda AES-256-GCM'); return; }
       if (passEl) passEl.value = '';
       (async () => {
-        let compRes = await gatewayCall('POST', '/api/v1/companies', { rut, name });
+        let compRes = await gatewayCall('POST', '/api/v1/companies', { rut, razonSocial: name, siiEnv: 'PRODUCTION', syncEnabled: true });
         let companyId = compRes && compRes.data && (compRes.data.id || (compRes.data.company && compRes.data.company.id));
         if (!companyId) {
           const list = await loadLiveCompanies();
@@ -4663,7 +4709,10 @@
           toast((compRes && compRes.data && (compRes.data.message || compRes.data.error)) || 'No se pudo registrar empresa en el gateway');
           return;
         }
-        const credRes = await gatewayCall('POST', `/api/v1/companies/${encodeURIComponent(companyId)}/credentials`, { type: kind, rut, password });
+        const credBody = kind === 'PREVIRED_CREDENTIALS'
+          ? { kind, siiEnv: 'PRODUCTION', rutUsuario: rut, password }
+          : { kind, siiEnv: 'PRODUCTION', claveTributaria: password };
+        const credRes = await gatewayCall('POST', `/api/v1/companies/${encodeURIComponent(companyId)}/credentials`, credBody);
         if (!credRes || !credRes.ok) {
           toast((credRes && credRes.data && (credRes.data.message || credRes.data.error)) || 'Error guardando credencial en bóveda');
           return;
@@ -5111,7 +5160,7 @@
       if (state.level === 'studio' && state.studioView === 'conexiones') {
         probeStudioGateway().then((info) => {
           state.gateway = info || { mode: 'demo-local', configured: false };
-          toast(state.gatewayConnected ? 'Gateway SII verificado y operativo' : (gwNeedsLogin() ? 'Entra con tu cuenta en /app para conectar el SII' : 'Gateway en modo Demo local'));
+          toast(state.gatewayConnected ? 'Gateway SII verificado y operativo' : (gwNeedsLogin() ? 'Entra con tu correo en Conexiones para conectar el SII' : 'Gateway en modo Demo local'));
           render();
         });
         return;
@@ -5783,6 +5832,25 @@
   $('v2-sidebar-backdrop')?.addEventListener('click', closeMobileSidebar);
   $('v2-brand-home').addEventListener('click', (e) => { e.preventDefault(); enterStudio('hoy'); });
 
+  // Acceso por correo desde Conexiones (el panel se vuelve a dibujar, por eso el escucha va en document)
+  document.addEventListener('submit', (e) => {
+    if (!e.target || e.target.id !== 'form-suite-login') return;
+    e.preventDefault();
+    const inp = $('inp-suite-login-email');
+    const btn = e.target.querySelector('button[type="submit"]');
+    if (btn) { btn.disabled = true; btn.textContent = 'Enviando…'; }
+    requestSuiteLoginLink(inp ? inp.value : '').then((r) => {
+      if (r.ok) {
+        toast('Te enviamos el enlace de acceso. Ábrelo desde este mismo navegador.');
+        renderStudioConexiones();
+      } else {
+        toast(r.error);
+        if (btn) { btn.disabled = false; btn.textContent = 'Enviarme el enlace'; }
+        if (inp) inp.focus();
+      }
+    });
+  });
+
   $('form-create-account')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const sName = ($('acc-studio-name')?.value || '').trim();
@@ -5802,7 +5870,15 @@
     saveAccountState();
     e.target.reset();
     closeAccountDrawer();
-    toast(`¡Bienvenido, ${sName}! Sigue los 3 pasos para configurar tu estudio.`);
+    if (gwNeedsLogin()) {
+      requestSuiteLoginLink(sEmail).then((r) => {
+        toast(r.ok
+          ? `¡Bienvenido, ${sName}! Te enviamos a ${sEmail} el enlace para activar tu cuenta y conectar el SII.`
+          : `¡Bienvenido, ${sName}! No pudimos enviar el enlace de acceso: pídelo de nuevo en Conexiones.`);
+      });
+    } else {
+      toast(`¡Bienvenido, ${sName}! Sigue los 3 pasos para configurar tu estudio.`);
+    }
     enterStudio('hoy');
     fetch('/api/send-lead', {
       method: 'POST',
@@ -5895,6 +5971,10 @@
   else render();
   if (new URLSearchParams(location.search).get('crear') === '1' && state.accountMode !== 'studio') {
     openAccountDrawer();
+  }
+  if (new URLSearchParams(location.search).get('entrar') === '1') {
+    state.selectedConn = 'sii';
+    enterStudio('conexiones');
   }
   probeStudioGateway();
 })();

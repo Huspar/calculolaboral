@@ -9,6 +9,8 @@
  * - No envia correos: el enlace de acceso se imprime en la terminal y queda en http://localhost:3000/__dev/ultimo-enlace
  * - http://localhost:3000/__dev/pase?email=ana@ejemplo.cl[&producto=pyme12]  da un pase de 30 dias a esa cuenta (para probar el limite de 5).
  * - http://localhost:3000/__dev/avisos  corre la tarea diaria de avisos por correo (los correos se imprimen y quedan en /__dev/ultimos-avisos).
+ * - Suite Contadores: http://localhost:3000/demo-contadores usa /api/studio-proxy (el de produccion) con la misma sesion de memoria
+ *   y un SII Gateway SIMULADO en memoria (empresas por cuenta). /__dev/gateway muestra lo guardado; las claves no se guardan.
  * - El piloto gratuito (hasta el 31-dic-2026) esta activo: toda cuenta tiene el cupo y los beneficios del Pase de 12 meses. Para probar
  *   el limite de 1 trabajador sin pase: PYME_PILOTO_FIN=1 node tools/dev_pyme.js
  * - Las opiniones del piloto (boton «Tu opinion») se guardan en memoria; el aviso por correo se imprime y queda en /__dev/ultimas-opiniones.
@@ -134,6 +136,36 @@ function estatico(url, res) {
     fs.createReadStream(archivo).pipe(res);
 }
 
+// SII Gateway simulado para la Suite: mismas rutas que connect.calculolaboral.cl, aislado por x-account-id
+const gatewayDev = {};
+async function fetchGatewayDev(urlTexto, o) {
+    const u = new URL(urlTexto);
+    const cuenta = o.headers['x-account-id'];
+    const lista = gatewayDev[cuenta] = gatewayDev[cuenta] || [];
+    const cuerpo = o.body ? JSON.parse(o.body) : {};
+    const responder = (status, data) => ({ status, headers: { get: () => null }, text: async () => JSON.stringify(data) });
+    let m;
+    if (u.pathname === '/api/v1/me') return responder(200, { accountId: cuenta });
+    if (u.pathname === '/api/v1/companies' && o.method === 'GET') return responder(200, { items: lista });
+    if (u.pathname === '/api/v1/companies' && o.method === 'POST') {
+        if (!cuerpo.rut || !cuerpo.razonSocial) return responder(400, { error: 'rut y razonSocial son obligatorios' });
+        const c = { id: 'emp' + (lista.length + 1), rut: cuerpo.rut, razonSocial: cuerpo.razonSocial, name: cuerpo.razonSocial, siiEnv: cuerpo.siiEnv || 'PRODUCTION' };
+        lista.push(c); console.log('[gateway simulado] ' + cuenta + ' crea empresa ' + c.rut);
+        return responder(201, c);
+    }
+    if ((m = /^\/api\/v1\/companies\/([^/]+)\/credentials$/.exec(u.pathname))) {
+        const c = lista.find((x) => x.id === m[1]);
+        if (!c) return responder(404, { error: 'empresa no encontrada' });
+        const tieneClave = cuerpo.kind === 'CLAVE_TRIBUTARIA' ? !!cuerpo.claveTributaria : !!cuerpo.password;
+        if (!cuerpo.kind || !tieneClave) return responder(400, { error: 'kind y la clave son obligatorios' });
+        c.credencial = cuerpo.kind; // la clave no se guarda ni se imprime
+        return responder(201, { id: 'cred-' + c.id, companyId: c.id, kind: cuerpo.kind, isActive: true });
+    }
+    if (/\/sync-range$/.test(u.pathname)) return responder(202, { enqueuedCount: 1 });
+    return responder(200, { ok: true, items: [] });
+}
+const studioProxy = require('../api/studio-proxy').createHandler({ env: { SII_GATEWAY_API_KEY: 'dev' }, fetchFn: fetchGatewayDev, pymeAuth: auth });
+
 http.createServer(async (req, res) => {
     try {
         const url = new URL(req.url, SITIO);
@@ -147,6 +179,12 @@ http.createServer(async (req, res) => {
             if (!cuenta) { res.statusCode = 404; return res.end('No hay cuenta con ese correo'); }
             almacen._estado.pases.push({ cuentaId: cuenta.id, producto: url.searchParams.get('producto') === 'pyme12' ? 'pyme12' : 'pyme3', ordenFlow: 'DEV-PASE-' + Date.now(), desde: new Date(Date.now() - 86400000).toISOString(), vence: new Date(Date.now() + 30 * 86400000).toISOString() });
             return res.end('Pase de 30 dias agregado a ' + correo);
+        }
+        if (url.pathname === '/__dev/gateway') { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify(gatewayDev, null, 2)); }
+        if (url.pathname === '/api/studio-proxy') {
+            req.query = Object.fromEntries(url.searchParams);
+            req.body = await leerCuerpo(req);
+            adaptar(res); return await studioProxy(req, res);
         }
         if (url.pathname === '/api/unlock') {
             // La misma funcion de produccion, con el pequeño adaptador de Vercel (res.status / res.json)

@@ -6,10 +6,18 @@ const { escapeHtml } = require('./http');
 
 const MARCA = '#00382E';
 
-function correoAcceso({ enlace, minutos }) {
-    const asunto = 'Tu enlace para entrar a Cálculo Laboral';
+/** Nombre y textos según desde dónde se pidió entrar ('suite' o 'app'). La cuenta es la misma en los dos. */
+function producto(destino) {
+    return destino === 'suite'
+        ? { nombre: 'Suite Contadores', articulo: 'a la', boton: 'Entrar a la Suite', volver: 'Volver a la Suite', url: '/demo-contadores' }
+        : { nombre: 'Asistente Laboral Pyme', articulo: 'al', boton: 'Entrar al asistente', volver: 'Volver al asistente', url: '/app' };
+}
+
+function correoAcceso({ enlace, minutos, destino }) {
+    const P = producto(destino);
+    const asunto = destino === 'suite' ? 'Tu enlace para entrar a la Suite Contadores' : 'Tu enlace para entrar a Cálculo Laboral';
     const texto = [
-        'Pediste entrar al Asistente Laboral Pyme.',
+        `Pediste entrar ${P.articulo} ${P.nombre}.`,
         '',
         `Este enlace sirve una sola vez y vence en ${minutos} minutos:`,
         enlace,
@@ -21,8 +29,8 @@ function correoAcceso({ enlace, minutos }) {
 <body style="margin:0;padding:24px;background:#F8FAF9;font-family:Arial,Helvetica,sans-serif;color:#0f172a;line-height:1.55">
 <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:28px">
   <p style="margin:0 0 20px;font-size:20px;font-weight:700;letter-spacing:-.01em">Cálculo<span style="color:${MARCA}">Laboral</span></p>
-  <p style="margin:0 0 16px;font-size:14px;color:#334155">Pediste entrar al <strong>Asistente Laboral Pyme</strong>. Este enlace sirve una sola vez y vence en ${minutos} minutos.</p>
-  <p style="margin:0 0 20px"><a href="${escapeHtml(enlace)}" style="display:inline-block;background:${MARCA};color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 20px;border-radius:12px">Entrar al asistente</a></p>
+  <p style="margin:0 0 16px;font-size:14px;color:#334155">Pediste entrar ${P.articulo} <strong>${P.nombre}</strong>. Este enlace sirve una sola vez y vence en ${minutos} minutos.</p>
+  <p style="margin:0 0 20px"><a href="${escapeHtml(enlace)}" style="display:inline-block;background:${MARCA};color:#ffffff;text-decoration:none;font-weight:700;font-size:14px;padding:12px 20px;border-radius:12px">${P.boton}</a></p>
   <p style="margin:0 0 16px;font-size:12px;color:#475569">Si el botón no funciona, copia esta dirección en tu navegador:<br><span style="word-break:break-all">${escapeHtml(enlace)}</span></p>
   <p style="margin:0 0 16px;font-size:12px;color:#475569">Si no fuiste tú, ignora este correo: no se hace ningún cambio en tu cuenta.</p>
   <p style="margin:0;font-size:13px;color:#64748b">¿Dudas? Responde este correo.</p>
@@ -102,22 +110,25 @@ function pagina(titulo, cuerpo) {
 }
 
 /** Pagina que abre el enlace del correo: pide confirmar (y aceptar la clausula la primera vez). */
-function paginaConfirmar({ token, correoEnmascarado, requiereAceptar, error }) {
+function paginaConfirmar({ token, correoEnmascarado, requiereAceptar, error, destino }) {
+    const P = producto(destino);
     const aceptar = requiereAceptar
         ? `<label><input type="checkbox" name="acepto" value="1" required> <span>Acepto los <a href="/terminos#asistente-pyme">Términos</a> y la cláusula de encargo de tratamiento de datos, y declaro haber leído la <a href="/privacidad#asistente-pyme">Política de Privacidad</a>.</span></label>`
         : '';
-    return pagina('Entrar al asistente', `<h1>Entrar al Asistente Laboral Pyme</h1>
+    return pagina(P.boton, `<h1>Entrar ${P.articulo} ${P.nombre}</h1>
 <p>Vas a entrar con la cuenta <span class="m">${escapeHtml(correoEnmascarado)}</span>. Si no pediste entrar, cierra esta página.</p>
 ${error ? `<p class="e">${escapeHtml(error)}</p>` : ''}
 <form method="post" action="/api/pyme/verificar">
 <input type="hidden" name="t" value="${escapeHtml(token)}">
+${destino === 'suite' ? '<input type="hidden" name="d" value="suite">' : ''}
 ${aceptar}
 <button type="submit">Entrar</button>
 </form>`);
 }
 
-function paginaMensaje(titulo, texto) {
-    return pagina(titulo, `<h1>${escapeHtml(titulo)}</h1><p>${escapeHtml(texto)}</p><p><a href="/app">Volver al asistente</a></p>`);
+function paginaMensaje(titulo, texto, destino) {
+    const P = producto(destino);
+    return pagina(titulo, `<h1>${escapeHtml(titulo)}</h1><p>${escapeHtml(texto)}</p><p><a href="${P.url}">${P.volver}</a></p>`);
 }
 
 /** Página pública con la liquidación compartida por enlace. "html" lo arma el servidor con liquidacion_documento.js. */
@@ -145,12 +156,12 @@ function paginaBajaAvisos({ token }) {
 }
 
 /** Aviso interno al dueño cuando alguien solicita acceso o activa una cuenta nueva (sin tokens ni enlaces). */
-function correoRegistroAdmin({ tipo, email, esNueva, cuentaId, fecha }) {
+function correoRegistroAdmin({ tipo, email, esNueva, cuentaId, fecha, destino }) {
     const esAct = tipo === 'activacion';
     const etiqueta = esAct
         ? 'Nueva cuenta activada'
         : (esNueva ? 'Nueva solicitud de acceso' : 'Solicitud de reingreso');
-    const asunto = `[Asistente Pyme] ${etiqueta}: ${email}`;
+    const asunto = `[${destino === 'suite' ? 'Suite Contadores' : 'Asistente Pyme'}] ${etiqueta}: ${email}`;
     const texto = [
         `${etiqueta} en el Asistente Laboral Pyme.`,
         '',

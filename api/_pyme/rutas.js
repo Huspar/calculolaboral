@@ -36,9 +36,12 @@ const H = require('./http');
 const PERM = require('./permisos');
 const C = require('./correo');
 const T = require('./tokens');
+const { normalizarDestino } = require('./auth');
 
 const DESTINO_PANEL = '/app';
-const MENSAJE_ENLACE_INVALIDO = 'El enlace venció o ya se usó. Pide uno nuevo desde el asistente.';
+// Adónde vuelve quien confirma el enlace: lista cerrada (nunca una URL que venga del navegador)
+const DESTINOS = { app: DESTINO_PANEL, suite: '/demo-contadores' };
+const MENSAJE_ENLACE_INVALIDO = 'El enlace venció o ya se usó. Pide uno nuevo desde la página donde lo solicitaste.';
 
 // Ruta:método → nombre de la actividad que se registra (nunca con montos ni datos de trabajadores)
 const ACTIVIDAD_RUTA = {
@@ -75,7 +78,8 @@ function crearRutas({ auth, datos, env, siteUrl, pase, avisos, enlaces, comentar
     async function entrar(req, res) {
         if (!metodo(req, res, 'POST')) return;
         if (!H.escrituraPermitida(req, env, siteUrl)) return H.json(res, 403, { ok: false, error: 'Solicitud no permitida.' });
-        const r = await auth.solicitarAcceso({ email: H.cuerpoDe(req).email, ip: H.ipDe(req) });
+        const b = H.cuerpoDe(req);
+        const r = await auth.solicitarAcceso({ email: b.email, ip: H.ipDe(req), destino: b.destino });
         if (r.ok) return H.json(res, 200, { ok: true, mensaje: 'Si el correo es correcto, te enviamos un enlace para entrar. Revisa también el spam.' });
         if (r.motivo === 'limite') return H.json(res, 429, { ok: false, error: 'Hiciste muchas solicitudes. Intenta de nuevo en una hora.' });
         return H.json(res, 400, { ok: false, error: 'Escribe un correo válido.' });
@@ -84,9 +88,10 @@ function crearRutas({ auth, datos, env, siteUrl, pase, avisos, enlaces, comentar
     async function verificar(req, res) {
         if (req.method === 'GET') {
             const token = typeof req.query?.t === 'string' ? req.query.t : '';
+            const destino = normalizarDestino(req.query?.d);
             const p = await auth.previsualizar(token);
-            if (!p.valido) return H.html(res, 400, C.paginaMensaje('Enlace no válido', MENSAJE_ENLACE_INVALIDO));
-            return H.html(res, 200, C.paginaConfirmar({ token, correoEnmascarado: p.correoEnmascarado, requiereAceptar: p.requiereAceptar }));
+            if (!p.valido) return H.html(res, 400, C.paginaMensaje('Enlace no válido', MENSAJE_ENLACE_INVALIDO, destino));
+            return H.html(res, 200, C.paginaConfirmar({ token, correoEnmascarado: p.correoEnmascarado, requiereAceptar: p.requiereAceptar, destino }));
         }
         if (req.method === 'POST') {
             // Formulario de nuestra propia pagina: si el navegador manda Origin, debe ser el del sitio
@@ -94,17 +99,18 @@ function crearRutas({ auth, datos, env, siteUrl, pase, avisos, enlaces, comentar
             if (origen && H.origenesPermitidos(env, siteUrl).indexOf(origen) < 0) return H.json(res, 403, { ok: false, error: 'Solicitud no permitida.' });
             const cuerpo = H.cuerpoDe(req);
             const token = typeof cuerpo.t === 'string' ? cuerpo.t : '';
+            const destino = normalizarDestino(cuerpo.d);
             const r = await auth.completar({ token, acepto: cuerpo.acepto, ip: H.ipDe(req) });
             if (r.ok) {
                 const cookie = H.cookieSesion(r.sesion.token, r.sesion.vence, Date.now());
-                return H.redirigir(res, DESTINO_PANEL, { cookie });
+                return H.redirigir(res, DESTINOS[destino], { cookie });
             }
             if (r.motivo === 'aceptar') {
                 const p = await auth.previsualizar(token);
-                if (!p.valido) return H.html(res, 400, C.paginaMensaje('Enlace no válido', MENSAJE_ENLACE_INVALIDO));
-                return H.html(res, 400, C.paginaConfirmar({ token, correoEnmascarado: p.correoEnmascarado, requiereAceptar: true, error: 'Para continuar debes aceptar los Términos y la cláusula de encargo.' }));
+                if (!p.valido) return H.html(res, 400, C.paginaMensaje('Enlace no válido', MENSAJE_ENLACE_INVALIDO, destino));
+                return H.html(res, 400, C.paginaConfirmar({ token, correoEnmascarado: p.correoEnmascarado, requiereAceptar: true, destino, error: 'Para continuar debes aceptar los Términos y la cláusula de encargo.' }));
             }
-            return H.html(res, 400, C.paginaMensaje('Enlace no válido', MENSAJE_ENLACE_INVALIDO));
+            return H.html(res, 400, C.paginaMensaje('Enlace no válido', MENSAJE_ENLACE_INVALIDO, destino));
         }
         res.setHeader('Allow', 'GET, POST');
         return H.json(res, 405, { ok: false, error: 'Método no permitido.' });

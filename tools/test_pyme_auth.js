@@ -398,4 +398,71 @@ caso('notificarRegistro avisa en solicitud nueva, reingreso y primera activació
     assert.deepStrictEqual(await authFalla.solicitarAcceso({ email: 'otra@ejemplo.cl', ip: '1.1.1.2' }), { ok: true });
 });
 
+// ---------- Entrar desde la Suite Contadores (misma cuenta, otra puerta) ----------
+console.log('Entrar desde la Suite Contadores');
+caso('destino: solo «suite» cambia algo; una URL u otro valor vuelve al asistente', () => {
+    assert.strictEqual(A.normalizarDestino('suite'), 'suite');
+    for (const v of [undefined, '', 'app', 'SUITE', 'https://malo.com', '/demo-contadores', '//malo.com', ['suite'], { d: 'suite' }]) {
+        assert.strictEqual(A.normalizarDestino(v), 'app', JSON.stringify(v));
+    }
+});
+caso('entrar con destino suite: el enlace lleva d=suite y el correo habla de la Suite', async () => {
+    const m = montarRutas();
+    const r = await pedir(m.rutas, { query: { ruta: 'entrar' }, metodo: 'POST', headers: JSON_OK, body: { email: 'estudio@ejemplo.cl', destino: 'suite' } });
+    assert.strictEqual(r.statusCode, 200);
+    const e = m.enviados[0];
+    assert.strictEqual(e.destino, 'suite');
+    const u = new URL(e.enlace);
+    assert.strictEqual(u.pathname, '/api/pyme/verificar');
+    assert.strictEqual(u.searchParams.get('d'), 'suite');
+    assert.strictEqual(u.searchParams.get('t').length, 43);
+    const c = C.correoAcceso({ enlace: e.enlace, minutos: 15, destino: 'suite' });
+    assert.ok(/Suite Contadores/.test(c.asunto));
+    assert.ok(c.html.indexOf('Entrar a la Suite') > 0 && c.html.indexOf('Asistente') < 0);
+    assert.ok(c.texto.indexOf('Pediste entrar a la Suite Contadores.') === 0);
+    // Sin destino (o con uno inventado) todo sigue como antes
+    await pedir(m.rutas, { query: { ruta: 'entrar' }, metodo: 'POST', headers: JSON_OK, body: { email: 'pyme@ejemplo.cl', destino: 'https://malo.com' } });
+    assert.strictEqual(m.enviados[1].destino, 'app');
+    assert.strictEqual(new URL(m.enviados[1].enlace).searchParams.get('d'), null);
+    assert.ok(C.correoAcceso({ enlace: m.enviados[1].enlace, minutos: 15 }).html.indexOf('Entrar al asistente') > 0);
+});
+caso('verificar con d=suite: la página dice Suite y al confirmar vuelve a /demo-contadores con la sesión', async () => {
+    const m = montarRutas();
+    await pedir(m.rutas, { query: { ruta: 'entrar' }, metodo: 'POST', headers: JSON_OK, body: { email: 'estudio@ejemplo.cl', destino: 'suite' } });
+    const token = m.tokenDe(m.enviados[0]);
+    const pag = await pedir(m.rutas, { query: { ruta: 'verificar', t: token, d: 'suite' } });
+    assert.strictEqual(pag.statusCode, 200);
+    assert.ok(pag.cuerpo.indexOf('Entrar a la Suite Contadores') > 0);
+    assert.ok(pag.cuerpo.indexOf('name="d" value="suite"') > 0);
+    const con = await pedir(m.rutas, { query: { ruta: 'verificar' }, metodo: 'POST', headers: { origin: SITIO }, body: { t: token, d: 'suite', acepto: '1' } });
+    assert.strictEqual(con.headers.location, '/demo-contadores');
+    assert.ok(cookieDe(con) && cookieDe(con).length === 43);
+    // La sesión es la misma cuenta que usaría el asistente
+    const ses = await m.auth.leerSesion(cookieDe(con));
+    assert.strictEqual(ses.autenticado, true);
+    assert.strictEqual(ses.email, 'estudio@ejemplo.cl');
+});
+caso('verificar: un destino inventado en el formulario vuelve a /app (nunca a otro sitio)', async () => {
+    const m = montarRutas();
+    await pedir(m.rutas, { query: { ruta: 'entrar' }, metodo: 'POST', headers: JSON_OK, body: { email: 'a@ejemplo.cl', destino: 'suite' } });
+    const token = m.tokenDe(m.enviados[0]);
+    const con = await pedir(m.rutas, { query: { ruta: 'verificar' }, metodo: 'POST', headers: { origin: SITIO }, body: { t: token, d: 'https://malo.com', acepto: '1' } });
+    assert.strictEqual(con.headers.location, '/app');
+});
+caso('verificar con d=suite y sin aceptar: vuelve a pedirlo manteniendo la Suite', async () => {
+    const m = montarRutas();
+    await pedir(m.rutas, { query: { ruta: 'entrar' }, metodo: 'POST', headers: JSON_OK, body: { email: 'b@ejemplo.cl', destino: 'suite' } });
+    const token = m.tokenDe(m.enviados[0]);
+    const sin = await pedir(m.rutas, { query: { ruta: 'verificar' }, metodo: 'POST', headers: { origin: SITIO }, body: { t: token, d: 'suite' } });
+    assert.strictEqual(sin.statusCode, 400);
+    assert.ok(sin.cuerpo.indexOf('Entrar a la Suite Contadores') > 0 && sin.cuerpo.indexOf('name="d" value="suite"') > 0);
+    const mala = await pedir(m.rutas, { query: { ruta: 'verificar', t: 'x'.repeat(43), d: 'suite' } });
+    assert.ok(mala.cuerpo.indexOf('href="/demo-contadores"') > 0 && mala.cuerpo.indexOf('Volver a la Suite') > 0);
+});
+caso('aviso al dueño: el asunto dice Suite Contadores cuando la solicitud viene de la Suite', () => {
+    const c = C.correoRegistroAdmin({ tipo: 'solicitud', email: 'e@ejemplo.cl', esNueva: true, fecha: '2026-11-30', destino: 'suite' });
+    assert.ok(c.asunto.indexOf('[Suite Contadores]') === 0);
+    assert.ok(C.correoRegistroAdmin({ tipo: 'solicitud', email: 'e@ejemplo.cl', esNueva: true, fecha: '2026-11-30' }).asunto.indexOf('[Asistente Pyme]') === 0);
+});
+
 pendientes.then(() => console.log('\n' + ok + ' pruebas correctas' + (process.exitCode ? ' (hay fallas)' : '')));

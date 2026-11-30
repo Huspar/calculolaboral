@@ -32,8 +32,8 @@ function armar() {
     const secreto = T.secretoDesdeEntorno();
     const almacen = Servicios.almacen();
 
-    async function enviarCorreo({ to, enlace, clave }) {
-        const c = C.correoAcceso({ enlace, minutos: MINUTOS_ENLACE });
+    async function enviarCorreo({ to, enlace, clave, destino }) {
+        const c = C.correoAcceso({ enlace, minutos: MINUTOS_ENLACE, destino });
         await sendEmail({ to: [to], reply_to: 'contacto@calculolaboral.cl', subject: c.asunto, html: c.html, text: c.texto }, 'pyme-acceso-' + clave);
     }
 
