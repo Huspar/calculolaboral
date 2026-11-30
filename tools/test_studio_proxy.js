@@ -63,7 +63,7 @@ const ORIGEN = 'https://calculolaboral.cl';
         const { pedir } = crearEntorno();
         const r = await pedir({ query: { action: 'status' } });
         assert.strictEqual(r.code, 200);
-        assert.deepStrictEqual([r.body.authenticated, r.body.mode, r.body.sessionRequired, r.body.loginUrl], [false, 'demo-local', true, '/app']);
+        assert.deepStrictEqual([r.body.authenticated, r.body.mode, r.body.sessionRequired, r.body.loginUrl, r.body.email], [false, 'demo-local', true, '/app', undefined]);
     });
 
     await caso('sin sesión no se reenvía nada (lectura y escrituras)', async () => {
@@ -84,7 +84,7 @@ const ORIGEN = 'https://calculolaboral.cl';
     await caso('con sesión del Asistente: conectado y la cuenta del Gateway es la del Asistente', async () => {
         const { pedir, llamadas } = crearEntorno();
         const st = await pedir({ headers: { cookie: 'cl_pyme=tok-valido' }, query: { action: 'status' } });
-        assert.deepStrictEqual([st.body.authenticated, st.body.mode], [true, 'connected']);
+        assert.deepStrictEqual([st.body.authenticated, st.body.mode, st.body.email], [true, 'connected', 'a@b.cl']);
         const r = await pedir({ headers: { cookie: 'otra=1; cl_pyme=tok-valido' }, query: { path: '/api/v1/companies' } });
         assert.strictEqual(r.code, 200);
         assert.strictEqual(llamadas.length, 1);

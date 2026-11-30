@@ -133,6 +133,7 @@ function createHandler({ env = process.env, fetchFn = globalThis.fetch, timeoutM
       const cuentaId = String(s.cuentaId);
       return {
         accountId: cuentaId,
+        email: s.email ? String(s.email) : '',
         permitirEscritura: typeof auth.permitirEscritura === 'function' ? () => auth.permitirEscritura(cuentaId) : null
       };
     } catch (_) {
@@ -170,6 +171,7 @@ function createHandler({ env = process.env, fetchFn = globalThis.fetch, timeoutM
         sessionRequired: true,
         authenticated: Boolean(session),
         mode: apiKey && session ? 'connected' : 'demo-local',
+        email: session && session.email ? session.email : undefined,
         loginUrl: '/app'
       });
     }

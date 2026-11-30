@@ -489,6 +489,8 @@
         studioName: state.studioName,
         accountEmail: state.accountEmail,
         clients: state.clients,
+        inbox: Array.isArray(state.inbox) ? state.inbox : [],
+        live: !!state.liveStudio,
         onboardingMinimized: !!state.onboardingMinimized,
         onboardingHidden: !!state.onboardingHidden,
         onboardingDone: state.onboardingDone
@@ -505,6 +507,7 @@
       state.studioName = saved.studioName;
       state.accountEmail = saved.accountEmail || '';
       state.clients = Array.isArray(saved.clients) ? saved.clients : [];
+      state.inbox = Array.isArray(saved.inbox) ? saved.inbox : [];
       state.studioClientsSaved = state.clients;
       state.onboardingMinimized = !!saved.onboardingMinimized;
       state.onboardingHidden = !!saved.onboardingHidden;
@@ -514,6 +517,51 @@
       return false;
     }
   }
+  // Con sesión (cuenta real) la Suite abre el estudio propio: sin empresas ni bandeja de ejemplo.
+  // El aviso local recuerda que hubo sesión para no mostrar el demo ni un instante al volver a cargar.
+  const SESSION_FLAG = 'cl_suite_sesion';
+  function readSavedAccount() {
+    try { return JSON.parse(localStorage.getItem(ACCOUNT_KEY) || 'null'); } catch (_) { return null; }
+  }
+  function enterLiveStudio(email) {
+    const correo = String(email || '').trim().toLowerCase();
+    const saved = readSavedAccount();
+    const mismoCorreo = saved && saved.studioName && (!saved.accountEmail || !correo || String(saved.accountEmail).toLowerCase() === correo);
+    if (mismoCorreo) {
+      loadSavedAccount();
+    } else {
+      state.accountMode = 'studio';
+      state.studioName = 'Mi estudio';
+      state.clients = [];
+      state.inbox = [];
+      state.studioClientsSaved = [];
+      state.onboardingMinimized = false;
+      state.onboardingHidden = false;
+      state.onboardingDone = { company: false, data: false, mcpOrDoc: false };
+    }
+    if (correo) state.accountEmail = correo;
+    state.liveStudio = true;
+    try { localStorage.setItem(SESSION_FLAG, correo || '1'); } catch (_) {}
+    saveAccountState();
+  }
+  function leaveLiveStudio() {
+    try { localStorage.removeItem(SESSION_FLAG); } catch (_) {}
+    if (!state.liveStudio) return;
+    state.liveStudio = false;
+    state.studioClientsSaved = null;
+    state.accountMode = 'demo';
+    state.studioName = 'Asesorías Pérez Ltda.';
+    state.clients = INITIAL_CLIENTS();
+    state.inbox = INITIAL_INBOX();
+  }
+  async function logoutSuite() {
+    try {
+      await fetch('/api/pyme/salir', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cl-pyme': '1' }, body: '{}' });
+    } catch (_) {}
+    try { localStorage.removeItem(SESSION_FLAG); } catch (_) {}
+    location.href = location.pathname;
+  }
+
   function markOnboardStep(key) {
     if (!state.onboardingDone) state.onboardingDone = { company: false, data: false, mcpOrDoc: false };
     state.onboardingDone[key] = true;
@@ -728,12 +776,20 @@
       if (data && data.ok && data.configured && (!data.sessionRequired || data.authenticated)) {
         state.gatewayConnected = true;
         state.gateway = data;
+        const eraDemo = !state.liveStudio;
+        enterLiveStudio(data.email);
         await loadLiveCompanies();
-        renderSidebar();
-        if (state.level === 'studio' && state.studioView === 'conexiones') renderStudioConexiones();
+        if (eraDemo) render();
+        else {
+          renderSidebar();
+          if (state.level === 'studio' && state.studioView === 'conexiones') renderStudioConexiones();
+        }
         return data;
       }
       state.gateway = data || { mode: 'demo-local', configured: false };
+      // La sesión venció o se cerró en otra pestaña: vuelve al demo
+      if (data && data.ok && data.sessionRequired && !data.authenticated && state.liveStudio) { leaveLiveStudio(); render(); return state.gateway; }
+      if (data && data.ok && !data.authenticated) { try { localStorage.removeItem(SESSION_FLAG); } catch (_) {} }
       // Sin sesión: Conexiones muestra el acceso por correo en vez del formulario de RUT
       if (gwNeedsLogin() && state.level === 'studio' && state.studioView === 'conexiones') renderStudioConexiones();
       return state.gateway;
@@ -3747,6 +3803,7 @@
             <button type="button" class="btn btn--sm" data-conn-action="morning-report">Generar Reporte Matutino ahora</button>
             <button type="button" class="btn btn--sm" data-conn-action="probe-gateway">Verificar estado del Gateway</button>
           </div>
+          ${gwConnected ? `<div class="v2-ins-note" style="margin-top:10px;font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>Conectado como <strong>${escapeHtmlLite(state.accountEmail || (state.gateway && state.gateway.email) || 'tu cuenta')}</strong></span><button type="button" class="btn btn--sm" data-conn-action="logout">Cerrar sesión</button></div>` : ''}
         </div>
       `;
     }
@@ -4663,6 +4720,7 @@
       emitDocument('copy-portal', targetC);
       return;
     }
+    if (t.dataset.connAction === 'logout') { logoutSuite(); return; }
     if (t.dataset.connAction === 'copy-mcp-json') {
       const snippet = JSON.stringify({
         mcpServers: {
@@ -5959,7 +6017,13 @@
     }
   });
 
-  loadSavedAccount();
+  // El estudio de una cuenta (live) solo se abre con sesión; el estudio local anónimo se abre como siempre
+  try {
+    const flag = localStorage.getItem(SESSION_FLAG);
+    const saved = readSavedAccount();
+    if (flag) enterLiveStudio(flag === '1' ? '' : flag);
+    else if (!(saved && saved.live)) loadSavedAccount();
+  } catch (_) { loadSavedAccount(); }
   if (location.hash === '#cliente-f29') enterClient('san-isidro', 'impuestos', 'f29');
   else if (location.hash === '#cliente-nomina') enterClient('san-isidro', 'remuneraciones', 'nomina');
   else if (location.hash === '#cliente-finiquitos') enterClient('san-isidro', 'remuneraciones', 'finiquitos');
