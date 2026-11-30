@@ -7,6 +7,8 @@ Este archivo define las reglas obligatorias e innegociables para el desarrollo d
 ## 1. REGLA DE ORO: Consistencia Invariable de Encabezado (Header) y Pie de Página (Footer)
 
 > **Única excepción:** el software del Asistente Laboral Pyme en `/app` (`app.html`, `assets/css/app.css`, `js/app_pyme.js`) tiene su propio marco de aplicación (menú lateral verde bosque con el logo oficial en su versión de pie de página, barra superior) y no lleva el encabezado, la franja de indicadores ni el pie del sitio, por decisión del dueño (13-oct-2026). Es `noindex` y no va en el sitemap. Plan y contrato de diseño: `docs/plan-app.md` y `.impeccable/surfaces/app-html.md`.
+>
+> **Mismo caso, de hecho (sin decisión escrita del dueño):** la Suite Contadores v2 en `demo-contadores.html` (`assets/css/suite_v2.css`, `js/suite_v2.js`) y el portal de marca blanca `portal-estudio.html` también tienen marco de aplicación propio, sin encabezado, franja ni pie del sitio. Ambos son `noindex` y no van en el sitemap. Los personalizadores de kits (`personalizar-kit-*.html`, `noindex`) sí llevan encabezado y pie, pero no la franja.
 
 > **ESTRICTO:** Ninguna página del sitio puede tener un encabezado o un pie de página con colores, tipografías, logotipos o estructuras distintas a la plantilla oficial de `index.html`. Está terminantemente prohibido utilizar fondos oscuros genéricos (`bg-slate-900` o similares) en el pie de página, inventar logotipos de texto plano (`CL`) o usar un color de marca distinto del verde bosque `#00382E` y el ámbar `#FFB703`.
 
@@ -78,30 +80,23 @@ El logotipo oficial está compuesto por un emblema de alto contraste con el **is
 ---
 
 ### B. Encabezado Oficial (Header / Navbar)
-* **Fondo y borde:** `bg-white border-b border-slate-200 shadow-sm sticky top-0 w-full z-50 no-print`
-* **Contenedor:** `max-w-[1200px] mx-auto px-6 h-16`
-* **Menú Desktop:**
-  * Dropdown *Calculadoras*: Debe incluir todas las herramientas vigentes:
-    * `simulador-despido-injustificado-chile` (Simulador Despido Injustificado)
-    * `sueldo_liquido` (Sueldo Líquido)
-    * `gratificacion-legal-chile` (Gratificación Legal)
-    * `impuesto-unico-segunda-categoria` (Impuesto Único)
-    * `finiquito_calculator` (Finiquito)
-    * `generador-finiquito-chile` (Generador Finiquito Word/PDF)
-    * `calculadora-horas-extras` (Horas Extras)
-    * `calculadora-sueldo-part-time` (Sueldo Part-Time)
-    * `calculadora-vacaciones` (Vacaciones Proporcionales)
-    * `calculadora-despido-articulo-160` (Despido Art. 160)
-  * Dropdown *Guías*
-  * Botón *Para Empleadores* (`bg-slate-100/90 text-slate-700`)
-  * Enlaces *Blog* y *Contacto*
-* **Menú Mobile:** Dropdown estándar con `<details class="md:hidden">` idéntico al de `index.html`.
+> **Fuente de verdad: el `<header>` de `index.html`.** Para una página nueva se copia ese bloque completo (incluido el cajón móvil); no se arma a mano.
+
+* **Fondo y borde:** `sticky top-0 w-full z-50 bg-white border-b border-slate-200/90 no-print shadow-xs`
+* **Contenedor:** `site-container max-w-[1240px] mx-auto px-4 sm:px-6`, fila `flex justify-between items-center h-14 sm:h-20`.
+* **Menú Desktop** (`<nav class="hidden lg:flex ...">`):
+  * Enlace *Simulador Finiquito* (`finiquito_calculator`).
+  * Desplegable *Herramientas* (`.nav-dropdown-group`, panel de 2 columnas): Finiquito, Sueldo Líquido, Gratificación Legal, Impuesto Único, Despido Injustificado, Horas Extras 42h, Calculadora F29, Vacaciones Proporcionales, Seguro Cesantía AFC, Despido Art. 160, Sueldo Part-Time, Costo Empresa, Generador de Contrato y, al pie, *Para Contadores* (`suite-contadores`).
+  * Desplegable *Guías*: reclamar despido, carta de renuncia, carta de despido, finiquito por renuncia, Art. 161, checklist DT, Ley 40 Horas, cierre de diciembre (aguinaldo) y enlace al `blog`.
+  * Botones en contorno (`btn-outline-pill`): *Portal Empleadores* (`para-empleadores`, desde `md`) y *Contacto* (desde `lg`).
+* **Menú Mobile:** botón hamburguesa `lg:hidden` que abre `#mobile-drawer` (cajón bajo el header, no `<details>`), con los mismos destinos.
+* **Menús cerrados por defecto:** los paneles `.nav-dropdown-menu` se ocultan con las reglas "TealHQ Mega Menu Dropdowns" del `<style>` de `index.html` (`opacity: 0; visibility: hidden` y se abren con `:hover` del `.nav-dropdown-group`). Al copiar el header hay que copiar también esas reglas: sin ellas los menús quedan abiertos (pasó en la DJ 1887, nov-2026).
 
 ---
 
 ### C. Barra de Indicadores Económicos (franja superior)
 Toda página lleva, sobre el header, la franja de indicadores de `index.html` (la antigua cuadrícula de micro-tarjetas `.indicators-carousel` ya no existe en el sitio):
-* **Contenedor:** `div` con `style="background-color: var(--teal-forest-deep);"` y clases `text-white text-xs py-2 border-b border-white/10 no-print`.
+* **Contenedor:** `div` con `style="background-color: var(--teal-forest-deep);"` y clases `text-white text-xs py-2 border-b border-white/10 no-print`. La variable sale de `tokens.css` (vía `polish.css`), así que la franja necesita `polish.css` para tener color.
 * **Contenido:** a la izquierda el eslogan (`hidden sm:flex`, oculto en móvil para que la franja quede en una sola fila) y a la derecha `UF`, `UTM` e `IMM` con las clases `uf-value` y `utm-value`.
 * **Datos en vivo:** la página carga `/js/constants.js` y `/js/indicators.js`, que reemplazan los valores estáticos por los del día. Los valores estáticos deben quedar al día al publicar (UF del SII, UTM e IMM vigentes).
 * **Móvil:** `polish.css` impide el salto de línea (`white-space: nowrap`) y baja el tamaño a 11px.
@@ -113,7 +108,7 @@ Toda página lleva, sobre el header, la franja de indicadores de `index.html` (l
 
 * **Contenedor:** `<footer class="no-print mt-16">` con un `div.teal-footer-curve` interno. La clase `.teal-footer-curve` (definida en el CSS de cada página) aplica `background-color: #00382E`, texto blanco y `border-top-left-radius` y `border-top-right-radius` de 40px (96px desde 1024px de ancho, como en `index.html`).
 * **Logo del footer:** contenedor ámbar `#FFB703`, isotipo `#00382E`, "Cálculo" en blanco y "Laboral" en `#FFB703` (ver sección 1.A).
-* **Estructura:** cuadrícula de 4 columnas (`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4`): Marca, Calculadoras (6 enlaces), Guías Legales (5 enlaces + "Ver todas las guías →") y Para Empresas (6 enlaces).
+* **Estructura:** cuadrícula de 4 columnas (`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4`): Marca (con la línea "Versión 2.6 · Actualizada <mes> 2026"), Calculadoras (6 enlaces), Guías Legales (6 enlaces + "Ver todas las guías") y Para Empresas (8 enlaces, incluida Suite Contadores y la guía Previred/LRE/F29). Títulos de columna en `text-xs font-bold text-white/70`, sin mayúsculas forzadas.
 * **Enlaces:** `text-white/80` con `hover:text-[#FFB703]`; enlaces destacados en `text-white` o `text-[#FFB703]`.
 * **Barra inferior:** `border-t border-white/10`, con leyenda legal, Términos, Privacidad, Disclaimer y el sello `Basado en el Código del Trabajo` en `text-emerald-400`.
 * **Prohibido:** fondos `bg-slate-900` u otros oscuros distintos a `#00382E`, y el footer blanco antiguo. Copiar siempre el bloque de `index.html`.
@@ -153,17 +148,17 @@ Toda página lleva, sobre el header, la franja de indicadores de `index.html` (l
                             </div>
                             <span class="font-bold text-xl tracking-tight text-white leading-none">Cálculo<span style="color: #FFB703;">Laboral</span></span>
                         </a>
-                        <p class="text-xs text-white/75 leading-relaxed max-w-xs">
+                        <p class="text-sm text-white/75 leading-relaxed max-w-xs">
                             Plataforma independiente con herramientas laborales y simuladores legales actualizados para trabajadores y pymes en Chile (2026).
                         </p>
-                        <div class="pt-1 text-[11px] font-mono-num text-white/50">
-                            Versión 2.6 · Actualizada Octubre 2026
+                        <div class="pt-1 text-xs font-mono-num text-white/50">
+                            Versión 2.6 · Actualizada Noviembre 2026
                         </div>
                     </div>
 
                     <!-- Col 2: Calculadoras -->
                     <div class="space-y-3">
-                        <p class="text-xs font-bold text-white/60 uppercase tracking-wider mb-0">Calculadoras</p>
+                        <p class="text-xs font-bold text-white/70 mb-0">Calculadoras</p>
                         <ul class="space-y-2 text-xs">
                             <li><a href="finiquito_calculator" class="text-white hover:text-[#FFB703] font-bold transition-colors">Finiquito Legal</a></li>
                             <li><a href="simulador-despido-injustificado-chile" class="text-white/80 hover:text-[#FFB703] transition-colors">Despido Injustificado</a></li>
@@ -176,22 +171,25 @@ Toda página lleva, sobre el header, la franja de indicadores de `index.html` (l
 
                     <!-- Col 3: Guías Legales -->
                     <div class="space-y-3">
-                        <p class="text-xs font-bold text-white/60 uppercase tracking-wider mb-0">Guías Legales</p>
+                        <p class="text-xs font-bold text-white/70 mb-0">Guías Legales</p>
                         <ul class="space-y-2 text-xs">
                             <li><a href="reclamar-despido-injustificado-chile" class="text-white/80 hover:text-[#FFB703] transition-colors">Cómo Reclamar Despido</a></li>
                             <li><a href="carta-de-renuncia-chile" class="text-white/80 hover:text-[#FFB703] transition-colors">Carta de Renuncia</a></li>
                             <li><a href="despido-necesidades-empresa-articulo-161" class="text-white/80 hover:text-[#FFB703] transition-colors">Art. 161 Necesidades</a></li>
                             <li><a href="checklist-fiscalizacion-dt-pymes-chile" class="text-white/80 hover:text-[#FFB703] transition-colors">Checklist Fiscalización DT</a></li>
                             <li><a href="ley-40-horas-chile-2026" class="text-white/80 hover:text-[#FFB703] transition-colors">Ley 40 Horas</a></li>
-                            <li><a href="blog" class="text-[#FFB703] hover:underline font-semibold block pt-1">Ver todas las guías →</a></li>
+                            <li><a href="aguinaldo-navidad-cierre-laboral-diciembre-2026" class="text-white/80 hover:text-[#FFB703] transition-colors">Cierre de Diciembre (Aguinaldo)</a></li>
+                            <li><a href="blog" class="text-[#FFB703] hover:underline font-semibold block pt-1">Ver todas las guías</a></li>
                         </ul>
                     </div>
 
                     <!-- Col 4: Para Empresas -->
                     <div class="space-y-3">
-                        <p class="text-xs font-bold text-white/60 uppercase tracking-wider mb-0">Para Empresas</p>
+                        <p class="text-xs font-bold text-white/70 mb-0">Para Empresas</p>
                         <ul class="space-y-2 text-xs">
                             <li><a href="para-empleadores" class="text-white/80 hover:text-[#FFB703] transition-colors">Portal Empleadores</a></li>
+                            <li><a href="suite-contadores" class="text-white/80 hover:text-[#FFB703] transition-colors">Suite Contadores</a></li>
+                            <li><a href="como-generar-archivo-previred-lre-f29-chile" class="text-white/80 hover:text-[#FFB703] transition-colors">Guía Previred, LRE y F29</a></li>
                             <li><a href="kit-cumplimiento-ley-datos-personales-chile" class="text-white/80 hover:text-[#FFB703] transition-colors">Kit Ley 21.719 Datos</a></li>
                             <li><a href="kit-cumplimiento-laboral-pymes" class="text-white/80 hover:text-[#FFB703] transition-colors">Kit Blindaje Laboral</a></li>
                             <li><a href="generador-finiquito-chile" class="text-white/80 hover:text-[#FFB703] transition-colors">Generador Finiquito</a></li>
@@ -209,9 +207,7 @@ Toda página lleva, sobre el header, la franja de indicadores de `index.html` (l
                     </div>
                     <div class="flex flex-wrap items-center justify-center gap-4">
                         <a href="terminos" class="hover:text-white transition-colors">Términos</a>
-                        <span>·</span>
                         <a href="privacidad" class="hover:text-white transition-colors">Privacidad</a>
-                        <span>·</span>
                         <a href="disclaimer" class="hover:text-white transition-colors">Disclaimer</a>
                         <span>·</span>
                         <span class="inline-flex items-center gap-1 text-emerald-400 font-medium">
@@ -230,11 +226,12 @@ Toda página lleva, sobre el header, la franja de indicadores de `index.html` (l
 
 ## 2. Directrices de Estilo Visual (Taste & Design System)
 1. **Tipografía:**
-   * Textos generales, títulos y botones: `font-sans` (**Geist** o **Inter**).
+   * Textos generales, títulos y botones: `font-sans` (**Geist**; Inter solo como respaldo).
    * Valores monetarios, porcentajes, fechas y cifras matemáticas: `font-mono` (**Geist Mono**) para alineación y legibilidad financiera.
+   * Escala de H1/H2: `--cl-text-h1` y `--cl-text-h2` de `tokens.css` (restyle "Hallmark", nov-2026). No inventar tamaños de título por página.
 2. **Paleta de Colores:**
-   * **Marca:** verde bosque `#00382E` (hover `#002820`, deep `#00261F`) y ámbar `#FFB703`. Definidos como `--teal-forest`, `--teal-yellow` y relacionados en `index.html`.
-   * **Base:** `bg-canvas` (`#F8FAF9`) para el fondo del body en todas las páginas y `bg-white` para las tarjetas y bandas.
+   * **Fuente única de tokens:** `/assets/css/tokens.css` (lo importa `polish.css`). Define `--cl-forest` `#00382E`, `--cl-forest-hover` `#002820`, `--cl-forest-deep` `#00261F`, `--cl-amber` `#FFB703`, `--cl-canvas` `#F8FAF9` y las tintas y bordes, más los alias antiguos (`--teal-forest`, `--teal-forest-deep`, etc.). Un color nuevo se agrega ahí, no en el `<style>` de una página.
+   * **Base:** fondo del body canvas `#F8FAF9` en todas las páginas (con la clase `bg-canvas` o con el CSS de la página; lo que cuenta es el color resultante) y `bg-white` para las tarjetas y bandas.
    * **Bordes:** `border-slate-200/90` o `border-slate-200`.
    * **Texto principal:** `text-slate-900` para títulos principales y `text-slate-700` / `text-slate-600` para textos secundarios.
    * **Acentos:** el verde bosque es el color de marca, con su escala `forest-50` a `forest-950` en `tailwind.config.js`. Enlaces y acciones secundarias en `text-forest-600`. **Prohibido** usar `sky-*`, `blue-*`, `indigo-*`, `violet-*`, `purple-*` u `orange-*`, y los degradados de color (usar `.cl-forest-panel`).
@@ -253,20 +250,48 @@ Los kits y generadores son modelos de referencia; los textos de venta no pueden 
 * **Precios:** sin precios tachados, "precio normal" ni "ahorras X%": nunca se vendió a otro precio.
 * **Contenido:** describir solo lo que trae el producto. Kit Blindaje: 21 Word + manual PDF (Ley Karin, anexos 42h, pactos y cláusulas por rubro, checklist y guía DT; no trae contratos, finiquitos ni anexo de sala cuna). Kit Ley 21.719: 7 instrumentos + manual; la ley rige desde el 1 de diciembre de 2026.
 * **Pago:** todo enlace o redirección a Flow pasa por `js/checkout_consent.js` (aviso de retracto con casilla). Enlaces `<a href="https://www.flow.cl/btn.php?token=...">` se interceptan solos; las redirecciones por JS llaman a `window.CLCheckout.go(url)`.
-* **Generadores pagados (Finiquito $12.990, Contrato $12.990, Informe $4.990, Liquidación de sueldo $2.990):** también por la API de Flow (`CLCheckout.buyKit('finiquito' | 'contrato' | 'informe' | 'liquidacion', ...)`, con `askEmail` si la página no pide correo). Al volver, la página llama a `CLCheckout.unlockFromUrl(producto)`, que valida con `/api/unlock` el desbloqueo firmado (48 h). **Prohibido** desbloquear por parámetros como `?pago=exito`. `/api/send-finiquito` solo envía con ese desbloqueo.
-* **Kits pagados (Blindaje $19.990 y Ley 21.719 $29.990):** se cobran con la API de Flow, no con botones. La página llama a `window.CLCheckout.buyKit('blindaje' | 'datos', comprador)`; el servidor crea el pago (`/api/checkout`), Flow confirma (`/api/flow-confirm`, que envía el kit por correo) y el comprador vuelve a `/compra-exitosa` con un enlace firmado a `/api/download`. Otras páginas enlazan a `kit-cumplimiento-laboral-pymes#comprar-kit`, nunca a Flow directo. **Prohibido** dejar archivos de los kits en `/assets` u otra ruta pública: viven solo en `api/assets/`. Requiere `FLOW_API_KEY` y `FLOW_SECRET_KEY` en Vercel (ver `api/_flow.js`).
+* **Catálogo y precios:** la única fuente de verdad es `PRODUCTS` en `api/_flow.js` (Flow cobra ese monto y `flow-confirm` rechaza un pago cuyo monto no coincida). Si se cambia un precio, se cambia ahí y en todas las páginas que lo muestran, en el mismo commit. Estado al 29-nov-2026:
 
-* **Pase Pyme ($19.990 por 3 meses y $59.990 por 12 meses, pago único):** se compra desde el software `/app` (sección Mi cuenta) con `window.CLCheckout.buyKit('pyme3' | 'pyme12', {}, { endpoint: '/api/pyme/comprar', headers: { 'X-CL-Pyme': '1' }, variante: 'servicio' })`. No usa `/api/checkout` (lo rechaza): el pago se crea con la cuenta de la sesión y `flow-confirm` registra la vigencia en la tabla `pases`. El aviso previo es el de servicio: describe el acceso y ofrece reembolso total de 14 días corridos desde la compra (decisión del dueño del 12-oct-2026, más generosa que el retracto legal; tras reembolsar en Flow se da de baja con `tools/revocar_pase.js`); no usa el texto de retracto de los productos descargables. Textos de venta: "equivale a $X al mes", sin "ahorras X %" ni precios tachados, sin prometer validez de los documentos. **La venta está cerrada por defecto:** se abre con `PYME_PASE_VENTA=1` en Vercel, tras las pruebas con la base real y el sandbox de Flow. Los textos legales del Asistente no tienen revisión de abogado por decisión del dueño (12-oct-2026); lo que necesitaría uno está en `docs/brief-abogado-laboral.html`.
+  | Clave | Producto | Precio | Entrega |
+  |---|---|---|---|
+  | `finiquito` | Finiquito para notaría (Word + PDF) | $9.990 (prueba de precio; antes $12.990) | desbloqueo 48 h |
+  | `contrato` | Contrato de trabajo a la medida | $12.990 | desbloqueo 48 h |
+  | `anexo` | Anexo de contrato (Word + PDF) | $7.990 | desbloqueo 48 h |
+  | `informe` | Informe ejecutivo de costo empresa (PDF) | $4.990 | desbloqueo 48 h |
+  | `finiquito_reserva` | Informe de finiquito + carta de reserva de derechos | $2.490 | desbloqueo 48 h |
+  | `liquidacion` / `liquidacion5` | Liquidación de sueldo PDF / pack de 5 | $2.990 / $9.990 | desbloqueo 48 h |
+  | `casahogar` | Pack Asesora del Hogar (contrato + 1.ª liquidación) | $14.990 | desbloqueo 48 h |
+  | `blindaje` | Kit Blindaje Laboral Pyme | $19.990 | correo con ZIP |
+  | `datos` | Kit Ley 21.719 | $29.990 | correo con ZIP |
+  | `despido` | Pack Cartas de Despido por Causal | $9.990 | correo con ZIP |
+  | `monitor12` / `monitor1` | Monitor Tributario y Previsional 12 meses / 1 mes | $79.900 / $9.990 | acceso con activación manual |
+  | `mcp12` / `mcp1` | Add-on Conector MCP 12 meses / 1 mes | $35.581 / $4.153 (IVA incluido) | acceso con activación manual |
+  | `pyme3` / `pyme12` | Pase Pyme 3 / 12 meses | $19.990 / $59.990 | vigencia en la tabla `pases` |
+
+* **Servicios con activación manual (Monitor y Conector MCP):** el correo de confirmación dice que se coordina la conexión por correo y que el período pagado corre desde que queda activo. La página de venta tiene que decir lo mismo antes de pagar (conexión en validación, activación manual); no venderlos como automáticos mientras no lo sean. Los planes de la Suite Contadores publicados en `suite-contadores#planes` no tienen producto en `api/_flow.js`: no se cobran por Flow.
+* **Generadores pagados:** se cobran por la API de Flow (`CLCheckout.buyKit('finiquito' | 'contrato' | 'anexo' | 'informe' | 'finiquito_reserva' | 'liquidacion' | 'liquidacion5' | 'casahogar', ...)`, con `askEmail` si la página no pide correo). Al volver, la página llama a `CLCheckout.unlockFromUrl(producto)`, que valida con `/api/unlock` el desbloqueo firmado (48 h). **Prohibido** desbloquear por parámetros como `?pago=exito`. `/api/send-finiquito` solo envía con ese desbloqueo.
+* **Kits pagados (Blindaje, Ley 21.719 y Pack Cartas de Despido):** se cobran con la API de Flow, no con botones. La página llama a `window.CLCheckout.buyKit('blindaje' | 'datos' | 'despido', comprador)`; el servidor crea el pago (`/api/checkout`), Flow confirma (`/api/flow-confirm`, que envía el kit por correo) y el comprador vuelve a `/compra-exitosa` con un enlace firmado a `/api/download`. Otras páginas enlazan a `kit-cumplimiento-laboral-pymes#comprar-kit`, nunca a Flow directo. **Prohibido** dejar archivos de los kits en `/assets` u otra ruta pública: viven solo en `api/assets/` (ZIP) y `api/_assets/` (los mismos en base64 para las funciones). Requiere `FLOW_API_KEY` y `FLOW_SECRET_KEY` en Vercel (ver `api/_flow.js`).
+
+* **Pase Pyme ($19.990 por 3 meses y $59.990 por 12 meses, pago único):** se compra desde el software `/app` (sección Mi cuenta) con `window.CLCheckout.buyKit('pyme3' | 'pyme12', {}, { endpoint: '/api/pyme/comprar', headers: { 'X-CL-Pyme': '1' }, variante: 'servicio' })`. No usa `/api/checkout` (lo rechaza): el pago se crea con la cuenta de la sesión y `flow-confirm` registra la vigencia en la tabla `pases`. El aviso previo es el de servicio: describe el acceso y ofrece reembolso total de 14 días corridos desde la compra (decisión del dueño del 12-oct-2026, más generosa que el retracto legal; tras reembolsar en Flow se da de baja con `tools/revocar_pase.js`); no usa el texto de retracto de los productos descargables. Textos de venta: "equivale a $X al mes", sin "ahorras X %" ni precios tachados, sin prometer validez de los documentos. **La venta está cerrada por defecto en el código** y se abre con `PYME_PASE_VENTA=1` en Vercel; esa variable existe en producción desde el 22-nov-2026 (commit `ce3b503`, "Pase Pyme a la venta"). Los textos legales del Asistente no tienen revisión de abogado por decisión del dueño (12-oct-2026); lo que necesitaría uno está en `docs/brief-abogado-laboral.html`.
+
+---
+
+## 2.2 Servidor (Vercel) y conexión con el SII
+* **Límite de funciones:** el plan Hobby permite 12 funciones y `api/` ya tiene 12 (todo `.js` fuera de carpetas o archivos que empiezan con `_`; `api/pyme/[ruta].js` cuenta como una). **Prohibido** agregar un archivo nuevo en `api/` sin quitar o fusionar otro: el deploy falla. Las rutas nuevas van dentro de un enrutador existente (como `api/pyme/[ruta].js`) y los módulos auxiliares en carpetas `_` (`api/_pyme/`, `api/_estudio/`, `api/_assets/`).
+* **Proxy del SII Gateway (`api/studio-proxy.js`):** reenvía a `connect.calculolaboral.cl` con `SII_GATEWAY_API_KEY`, que nunca llega al navegador. Está **cerrado por defecto**: toda llamada reenviada exige la cookie `cl_studio_session` firmada con `APP_SESSION_SECRET`; sin ella responde 401 (desde el 29-nov-2026; antes quedaba abierto si faltaba el secreto). Hoy ninguna página emite esa cookie, así que la Suite funciona en modo demo local. **Prohibido** volver a abrirlo sin sesión, aunque sea "solo lectura" o para una demo: la clave del Gateway permite crear tokens MCP, borrar empresas y sincronizar. Para conexión en vivo hay que emitir la sesión desde un inicio de sesión real (por ejemplo, el del Asistente Pyme).
+* **Publicación:** `main` se publica sola en Vercel. Antes de subir, `git fetch` y fusionar `main`: varias personas y agentes empujan directo.
+
 ---
 
 ## 3. Checklist Pre-Despliegue para Nuevas Páginas
 Antes de dar por terminada la creación de cualquier página o herramienta:
 - [ ] ¿El header tiene el logotipo oficial con el SVG de la balanza?
-- [ ] ¿El header es de fondo blanco y contiene la navegación oficial?
+- [ ] ¿El header es el de `index.html` (fondo blanco, Simulador Finiquito, Herramientas, Guías, Portal Empleadores, Contacto y `#mobile-drawer`) con las reglas CSS que cierran los menús?
 - [ ] ¿La franja superior de indicadores es la de `index.html` (eslogan `hidden sm:flex`, `uf-value`/`utm-value` y `indicators.js` cargado)?
 - [ ] ¿El footer es el curvado verde `.teal-footer-curve` (`#00382E`) idéntico al de `index.html`, con las 4 columnas oficiales?
 - [ ] ¿Todo cobro pasa por `CLCheckout.buyKit` (API de Flow, sin botones `flow.cl/btn.php`) y la página carga `js/checkout_consent.js`? ¿Ningún contenido pagado se desbloquea o descarga sin firma del servidor?
-- [ ] ¿Los textos de venta cumplen la sección 2.1 (sin "oficial", sin abogados, sin precios tachados, contenido real del kit)?
-- [ ] ¿Enlaza `polish.css` y `motion.js`, usa `bg-canvas` en el body y no tiene clases `sky/blue/indigo/violet/purple/orange`?
+- [ ] ¿Los textos de venta cumplen la sección 2.1 (sin "oficial", sin abogados, sin precios tachados, contenido real del kit)? ¿El precio mostrado es el de `api/_flow.js`?
+- [ ] ¿Enlaza `polish.css` (que trae `tokens.css`) y `motion.js`, el fondo del body es canvas `#F8FAF9` y no tiene clases `sky/blue/indigo/violet/purple/orange`?
+- [ ] ¿Si toca `api/`, sigue habiendo 12 funciones o menos (sección 2.2)?
 - [ ] ¿Se añadió la página a `sitemap.xml` con su respectiva prioridad?
 - [ ] ¿Se verificó en vista desktop (1200px) y móvil (390px)?
