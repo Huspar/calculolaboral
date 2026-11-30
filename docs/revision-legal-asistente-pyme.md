@@ -21,7 +21,7 @@ El correo con el enlace de acceso (`correoAcceso` en el mismo archivo) no contie
 
 ## 3. Preguntas concretas para el abogado
 
-1. **Roles.** ¿Es correcto tratar a la empresa cliente como responsable y a Cálculo Laboral como encargado de tratamiento? ¿Qué contenido mínimo exige la ley para el encargo, y basta una casilla aceptada al crear la cuenta? (La Ley 21.719 rige desde el 1 de diciembre de 2026; mientras tanto aplica la Ley 19.628.)
+1. **Roles.** ¿Es correcto tratar a la empresa cliente como responsable y a Cálculo Laboral como encargado de tratamiento? ¿Qué contenido mínimo exige la ley para el encargo, y basta una casilla aceptada al crear la cuenta? (La Ley 21.719 rige desde el 15 de octubre de 2027, por la Ley 21.855; mientras tanto aplica la Ley 19.628.)
 2. **Transferencia internacional.** La base de datos está en Neon, región São Paulo (Brasil); Vercel (alojamiento) y Resend (correos) operan en Estados Unidos. ¿Qué exige la ley para esas transferencias y basta lo que dice la Política?
 3. **Incidentes de seguridad.** El texto promete avisar "al correo de la cuenta" cuando se detecte y confirme un incidente. ¿Qué plazo y contenido exige la ley, y qué debe hacer el encargado frente al responsable y frente a la Agencia?
 4. **Datos de salud.** Se guarda el sistema de salud del trabajador (Fonasa o Isapre). Más adelante podrían guardarse licencias médicas. ¿Se trata como dato sensible con reglas especiales?
@@ -36,7 +36,7 @@ Se buscó el texto de la ley, pero **no se pudo leer el texto oficial** (BCN / D
 
 | Tema | Lo que dicen las fuentes secundarias | Efecto en los textos |
 | :--- | :--- | :--- |
-| Vigencia | Las modificaciones a la Ley 19.628 rigen desde el 1 de diciembre de 2026 | Los textos ya lo indican |
+| Vigencia | Las modificaciones a la Ley 19.628 rigen desde el 15 de octubre de 2027 (Ley 21.855) | Los textos ya lo indican |
 | Encargo (art. 15 bis, según blogs) | El tratamiento por un encargado debe regirse por un contrato que defina objeto, duración, naturaleza del tratamiento y obligaciones de seguridad; el encargado actúa según las instrucciones del responsable; el responsable sigue siendo responsable ante el titular y la Agencia | Se agregó a los Términos el "objeto y duración" y que se trata solo según instrucciones. **Duda abierta:** si una casilla aceptada basta como contrato, y qué otro contenido mínimo falta (por ejemplo, el registro de actividades de tratamiento que algunas plantillas atribuyen al encargado) |
 | Incidentes de seguridad (art. 14 sexies, según fuentes) | Se informa a la Agencia "sin dilaciones indebidas", sin un número de horas; una fuente aislada menciona 72 horas y no coincide con las demás. No se encontró qué debe hacer el encargado frente al responsable | Los textos pasaron de "cuando detecte y confirme" a "sin dilaciones indebidas desde que tome conocimiento". **Duda abierta:** plazo y forma exactos |
 | Transferencia internacional (arts. 27 y 28, según fuentes) | Es lícita en los casos que fija el artículo 27, entre ellos el uso de cláusulas contractuales tipo; mientras no existan países declarados "adecuados" se apoya en esas cláusulas. La Subsecretaría de Economía aprobó cláusulas modelo en diciembre de 2025 (publicadas en el Diario Oficial el 19-dic-2025) | **No es solo un problema de redacción.** La Política informa de la transferencia a Brasil y EE. UU., pero puede que se necesite además un mecanismo contractual con Neon, Vercel y Resend. Pendiente de confirmar con el abogado y de revisar qué acuerdos de tratamiento de datos (DPA) ofrece cada proveedor |
@@ -54,7 +54,7 @@ Los modelos están en `js/pyme_docs.js` y se arman con los datos de la empresa y
 | Amonestación escrita | Que la redacción no dé a entender una sanción donde el reglamento interno no existe (art. 154 N°10 y 11) |
 | Comprobante de feriado | Reintegro cuando el trabajador labora de lunes a sábado (el sábado es inhábil para el feriado, art. 69, pero puede ser día de trabajo); el saldo de días lo escribe el usuario |
 | Certificados de antigüedad y de remuneraciones | Fórmulas de certificación; el promedio del líquido sale de las liquidaciones guardadas por el propio usuario |
-| Anexo de protección de datos | Está basado en el anexo del Kit Ley 21.719 (ya vendido); con cláusulas opcionales de biometría, herramientas corporativas y encargados. La Ley 21.719 rige desde el 1-dic-2026 |
+| Anexo de protección de datos | Está basado en el anexo del Kit Ley 21.719 (ya vendido); con cláusulas opcionales de biometría, herramientas corporativas y encargados. La Ley 21.719 rige desde el 15-oct-2027 (Ley 21.855) |
 
 El registro de documentos emitidos guarda solo el tipo y la fecha, nunca el texto.
 

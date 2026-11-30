@@ -248,7 +248,7 @@ Los kits y generadores son modelos de referencia; los textos de venta no pueden 
 * **"Oficial":** no usarlo para productos o herramientas propias (sugiere que los emite la DT o la Agencia). Sí para fuentes o valores de la autoridad ("Diario Oficial", "valor oficial de la UTM").
 * **Promesas:** nada de "evita multas", "garantiza validez", "cumplimiento pleno/total" o "100% conforme". Usar "reduce el riesgo de multas", "basado en el Código del Trabajo".
 * **Precios:** sin precios tachados, "precio normal" ni "ahorras X%": nunca se vendió a otro precio.
-* **Contenido:** describir solo lo que trae el producto. Kit Blindaje: 21 Word + manual PDF (Ley Karin, anexos 42h, pactos y cláusulas por rubro, checklist y guía DT; no trae contratos, finiquitos ni anexo de sala cuna). Kit Ley 21.719: 7 instrumentos + manual; la ley rige desde el 1 de diciembre de 2026.
+* **Contenido:** describir solo lo que trae el producto. Kit Blindaje: 21 Word + manual PDF (Ley Karin, anexos 42h, pactos y cláusulas por rubro, checklist y guía DT; no trae contratos, finiquitos ni anexo de sala cuna). Kit Ley 21.719: 7 instrumentos + manual; la ley rige desde el 15 de octubre de 2027 (Ley N° 21.855).
 * **Pago:** todo enlace o redirección a Flow pasa por `js/checkout_consent.js` (aviso de retracto con casilla). Enlaces `<a href="https://www.flow.cl/btn.php?token=...">` se interceptan solos; las redirecciones por JS llaman a `window.CLCheckout.go(url)`.
 * **Catálogo y precios:** la única fuente de verdad es `PRODUCTS` en `api/_flow.js` (Flow cobra ese monto y `flow-confirm` rechaza un pago cuyo monto no coincida). Si se cambia un precio, se cambia ahí y en todas las páginas que lo muestran, en el mismo commit. Estado al 29-nov-2026:
 

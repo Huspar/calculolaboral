@@ -259,7 +259,7 @@ El despido motivado por causales imputables al trabajador (conductas graves de f
 - Finiquito Trabajadora de Casa Particular (Art. 163, 4,11% AFP): `https://calculolaboral.cl/finiquito-trabajadora-casa-particular-chile`
 
 ### Kits y documentos para empleadores (modelos de referencia, sin revisión de abogados):
-- Kit Ley 21.719 Datos Personales (7 documentos Word, matriz RAT Excel y manual PDF, $29.990; personalizador web en /personalizar-kit-datos; la ley rige desde el 1 de diciembre de 2026): `https://calculolaboral.cl/kit-cumplimiento-ley-datos-personales-chile`
+- Kit Ley 21.719 Datos Personales (7 documentos Word, matriz RAT Excel y manual PDF, $29.990; personalizador web en /personalizar-kit-datos; la ley rige desde el 15 de octubre de 2027 (Ley N° 21.855)): `https://calculolaboral.cl/kit-cumplimiento-ley-datos-personales-chile`
 - Kit Blindaje Laboral Pymes (21 documentos Word, Excel de control DT/Ley Karin y manual PDF, $19.990; personalizador web en /personalizar-kit-blindaje): `https://calculolaboral.cl/kit-cumplimiento-laboral-pymes`
 - Pack de Cartas de Despido por Causal (22 documentos Word y Excel control Art. 162/Ley Bustos, $9.990; personalizador web en /personalizar-kit-despido): `https://calculolaboral.cl/pack-cartas-despido-chile`
 - Generador de Finiquito Legal Word/PDF ($12.990): `https://calculolaboral.cl/generador-finiquito-chile`
@@ -270,7 +270,7 @@ El despido motivado por causales imputables al trabajador (conductas graves de f
 - Asistente Laboral Pyme (piloto gratis hasta 31-12-2026, 50 trabajadores activos, descargas Previred y LRE): `https://calculolaboral.cl/asistente-laboral-pyme`
 - Portal Para Empleadores: `https://calculolaboral.cl/para-empleadores`
 - Checklist Fiscalización DT Pymes: `https://calculolaboral.cl/checklist-fiscalizacion-dt-pymes-chile`
-- Checklist Ley 21.719 al 1 de diciembre de 2026: `https://calculolaboral.cl/checklist-ley-21719-1-diciembre-2026`
+- Checklist Ley 21.719 para pymes (vigencia desde el 15 de octubre de 2027): `https://calculolaboral.cl/checklist-ley-21719-1-diciembre-2026`
 - Solicitud Reconsideración Multas DT: `https://calculolaboral.cl/reconsideracion-multas-dt-art-511`
 
 ### Guías:
