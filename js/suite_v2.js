@@ -1488,7 +1488,7 @@
           <td><span class="tag ${it.tag}">${it.vence}</span></td>
           <td><button type="button" class="btn btn--sm btn--primary" data-ola-acuse="${it.cid}:${it.did}">Aceptar</button></td>
         </tr>
-      `).join('') : `<tr><td colspan="6" style="padding:24px;text-align:center" class="muted">Todos los acuses de 8 días están al día. No hay Crédito Fiscal IVA en riesgo.</td></tr>`;
+      `).join('') : `<tr><td colspan="6" style="padding:24px;text-align:center" class="muted">Todos los acuses de 8 días están al día. No hay facturas por vencer el plazo de reclamo.</td></tr>`;
     } else if (tab === 'lre') {
       headCols = `<tr><th style="width:32px"></th><th>Empresa</th><th class="num">Dotación</th><th>PreviRed (105 campos)</th><th>LRE Mi DT (147 cols)</th><th>Acción</th></tr>`;
       rowsHtml = state.clients.map((c) => {
@@ -2296,7 +2296,7 @@
       $('v2-canvas').innerHTML = `
         ${pendDocs.length ? `
           <div class="v2-f29-hint" style="margin-bottom:8px;border-color:#fecaca;background:#fff5f5">
-            <span><strong>${pendDocs.length} factura(s) en riesgo de perder IVA:</strong> en Chile tienes 8 días corridos para aceptar facturas a crédito en el SII. Pulsa <strong>Dar acuse</strong> en cada fila o acúsalas juntas.</span>
+            <span><strong>${pendDocs.length} factura(s) por revisar antes de 8 días:</strong> desde que la factura llega al SII tienes 8 días corridos para aceptarla o reclamarla; si el plazo vence, queda aceptada y ya no puedes reclamarla. Pulsa <strong>Dar acuse</strong> en cada fila o acúsalas juntas.</span>
             <button type="button" class="btn btn--primary btn--sm" data-acuse-all="1">Acusar las ${pendDocs.length} pendientes</button>
           </div>
         ` : `
@@ -2504,7 +2504,7 @@
               <div class="v2-ins-row">
                 <div>
                   <div>Facturas sin acuse (plazo 8 días SII)</div>
-                  ${c.rcv.pendingAcuses ? `<div class="muted" style="font-size:11px">Acúsalas en Compras para no perder el Crédito IVA.</div>` : ''}
+                  ${c.rcv.pendingAcuses ? `<div class="muted" style="font-size:11px">Revísalas en Compras antes de que venza el plazo para reclamar.</div>` : ''}
                 </div>
                 ${c.rcv.pendingAcuses
                   ? `<button type="button" class="tag tag--danger" style="cursor:pointer;border:1px solid #fecaca" data-client-sub="rcv" title="Ver facturas con acuse pendiente">${c.rcv.pendingAcuses} en riesgo →</button>`
@@ -3581,7 +3581,7 @@
       {
         num: 1,
         title: '1. Compras, Ventas (RCV) y Acuses 8 días',
-        sub: 'Revisa compras y da acuse antes de 8 días para no perder Crédito Fiscal IVA.',
+        sub: 'Revisa compras y acepta o reclama cada factura antes de 8 días: después quedan aceptadas y ya no se pueden reclamar.',
         done: c.rcv.state !== 'alerta' && !c.rcv.pendingAcuses,
         tagClass: c.rcv.state === 'alerta' ? 'tag--danger' : 'tag--in',
         status: c.rcv.label,
@@ -3661,7 +3661,7 @@
         <h2 class="v2-ins-title">Qué revisar antes de cerrar (Normativa)</h2>
         <div class="v2-ins-list" style="font-size:12px">
           <button type="button" class="v2-ins-row-btn" data-open-client="${c.id}" data-open-area="impuestos" data-open-sub="rcv">
-            <span><strong>Acuses 8d:</strong> sin acuse pierdes Crédito Fiscal IVA.</span>
+            <span><strong>Acuses 8d:</strong> pasado el plazo, la factura queda aceptada y pierdes el reclamo.</span>
             <span class="tag ${c.rcv.pendingAcuses ? 'tag--danger' : 'tag--in'}">${c.rcv.pendingAcuses ? `${c.rcv.pendingAcuses} pend. →` : 'OK'}</span>
           </button>
           <button type="button" class="v2-ins-row-btn" data-open-client="${c.id}" data-open-area="impuestos" data-open-sub="f29">
@@ -4130,9 +4130,9 @@
       return `
         <div class="v2-plain-alert is-urgent">
           <span class="v2-plain-alert-k">Qué resolver primero</span>
-          <p><strong>${c.rcv.pendingAcuses} factura(s) de compra vencen el plazo de 8 días.</strong> Sin aceptar el acuse pierdes ese Crédito Fiscal de IVA este mes.</p>
+          <p><strong>${c.rcv.pendingAcuses} factura(s) de compra vencen el plazo de 8 días.</strong> Revísalas: si no las reclamas a tiempo, quedan aceptadas y ya no puedes rechazar errores ni compras que no recibiste.</p>
           <button type="button" class="btn btn--primary btn--sm" data-acuse-all="1">Aceptar ${c.rcv.pendingAcuses} acuse(s) ahora</button>
-          <details><summary>¿Qué significa esto? (Ley 19.983)</summary><p>Las facturas a crédito tienen 8 días corridos en el SII para confirmar recibo de mercaderías o servicios y aprovechar el 19% de IVA crédito.</p></details>
+          <details><summary>¿Qué significa esto? (Ley 19.983)</summary><p>El comprador tiene 8 días corridos desde que la factura llega al SII para aceptarla o reclamarla, por su contenido o por falta de entrega. Si no hace nada, la factura se entiende irrevocablemente aceptada y pasa al Registro de Compras. El crédito fiscal no se pierde (se registra en el mes de esa aceptación), pero ya no se puede reclamar la factura.</p></details>
         </div>
       `;
     }

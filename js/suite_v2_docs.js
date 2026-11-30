@@ -319,7 +319,7 @@
             <tr><td>Retención Boletas de Honorarios (Ley 21.133 · 2026)</td><td class="num">15,25%</td></tr>
           </tbody>
         </table>
-        ${c.rcv.pendingAcuses ? `<div class="doc-note is-warn">Existen ${c.rcv.pendingAcuses} documento(s) con acuse de recibo pendiente. Confirmar antes del vencimiento de 8 días para asegurar el Crédito Fiscal IVA.</div>` : `<div class="doc-note">Control Pre-SII sin reparos pendientes. ${c.f29.postergar ? 'Para postergar IVA (Art. 64 D.L. 825) debes marcar Cód. 756 dentro de plazo legal (el SII traspasa el IVA a giro Cód. 755; fuera de plazo se pierde el beneficio y PPM/retenciones no se postergan).' : 'Borrador listo para declaración y pago en SII / TGR (Cód. 048 IUSC y Cód. 151 BHE declarados por separado).'}</div>`}
+        ${c.rcv.pendingAcuses ? `<div class="doc-note is-warn">Existen ${c.rcv.pendingAcuses} documento(s) con acuse de recibo pendiente. Revisar antes del vencimiento de 8 días: pasado el plazo quedan aceptadas y ya no se pueden reclamar.</div>` : `<div class="doc-note">Control Pre-SII sin reparos pendientes. ${c.f29.postergar ? 'Para postergar IVA (Art. 64 D.L. 825) debes marcar Cód. 756 dentro de plazo legal (el SII traspasa el IVA a giro Cód. 755; fuera de plazo se pierde el beneficio y PPM/retenciones no se postergan).' : 'Borrador listo para declaración y pago en SII / TGR (Cód. 048 IUSC y Cód. 151 BHE declarados por separado).'}</div>`}
       </section>
 
       ${docFooter(studioName, c)}
