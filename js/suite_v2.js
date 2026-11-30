@@ -905,6 +905,46 @@
     return String(v == null ? '' : v).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
   }
 
+  // ---------- Datos seguros para el HTML ----------
+  // La Suite arma su HTML como texto con los datos del estudio: nombres, RUT, glosas y títulos que escribe el usuario,
+  // que vienen de archivos (CSV, LRE, cartolas, nombres de archivo), del servidor o del equipo. Antes de dibujar y de
+  // emitir documentos, todo texto del estado se limpia: «<» seguido de una letra, «/», «!» o «?» (lo que abre una
+  // etiqueta) pasa a «‹», y las comillas dobles (que cierran un atributo) a «”». Así ningún dato puede inyectar HTML
+  // ni código, y el texto legítimo («2 acuses < 48h», «> 60 días», «Pérez & Cía.») se ve igual.
+  const UNSAFE_TEXT = /<(?=[A-Za-z\/!?])|"/;
+  const UNSAFE_TEXT_ALL = /<(?=[A-Za-z\/!?])|"/g;
+  function cleanText(v) {
+    if (typeof v !== 'string' || !UNSAFE_TEXT.test(v)) return v;
+    return v.replace(UNSAFE_TEXT_ALL, (ch) => (ch === '"' ? '”' : '‹'));
+  }
+  function cleanDeep(o, depth) {
+    const d = depth || 0;
+    if (!o || typeof o !== 'object' || d > 14) return o;
+    if (Array.isArray(o)) {
+      for (let i = 0; i < o.length; i++) {
+        if (typeof o[i] === 'string') o[i] = cleanText(o[i]);
+        else if (o[i] && typeof o[i] === 'object') cleanDeep(o[i], d + 1);
+      }
+      return o;
+    }
+    const proto = Object.getPrototypeOf(o);
+    if (proto !== Object.prototype && proto !== null) return o; // Set, Date, etc. no llevan texto del usuario
+    Object.keys(o).forEach((k) => {
+      const v = o[k];
+      if (typeof v === 'string') o[k] = cleanText(v);
+      else if (v && typeof v === 'object') cleanDeep(v, d + 1);
+    });
+    return o;
+  }
+  // Una sola pasada por ciclo de dibujo (render llama a varias funciones de dibujo seguidas)
+  let cleanStatePending = false;
+  function cleanState() {
+    if (cleanStatePending) return;
+    cleanStatePending = true;
+    Promise.resolve().then(() => { cleanStatePending = false; });
+    cleanDeep(state);
+  }
+
   // Pide el enlace de acceso por correo; al confirmarlo, la persona vuelve a esta Suite con sesión (destino 'suite').
   async function requestSuiteLoginLink(email) {
     const correo = String(email || '').trim();
@@ -1020,6 +1060,7 @@
 
   /* ==================== SIDEBAR + TOPBAR ==================== */
   function renderSidebar() {
+    cleanState();
     const wsBox = $('v2-ws-box');
     const nav = $('v2-nav');
     const mob = $('v2-mobile-nav');
@@ -1117,6 +1158,7 @@
   }
 
   function renderTopbar() {
+    cleanState();
     $('v2-period-label').textContent = currentPeriod().label;
     const titleEl = $('v2-page-title');
     const tabsEl = $('v2-subtabs');
@@ -1299,6 +1341,7 @@
   }
 
   function renderStudioHoy() {
+    cleanState();
     const counts = {
       todos: state.clients.length,
       critico: state.clients.filter((c) => c.status === 'critico').length,
@@ -1456,6 +1499,7 @@
   }
 
   function renderStudioOlas() {
+    cleanState();
     const tab = state.olaTab;
     let headCols = '';
     let rowsHtml = '';
@@ -1597,6 +1641,7 @@
   }
 
   function renderStudioBandeja() {
+    cleanState();
     const list = state.inbox.filter((i) => state.inboxTab === 'pendientes' ? i.state === 'Por revisar' : i.state === 'Resuelto');
     const active = list.find((i) => i.id === state.selectedInboxId) || list[0] || null;
     if (active) state.selectedInboxId = active.id;
@@ -1688,6 +1733,7 @@
   }
 
   function renderStudioEmpresas() {
+    cleanState();
     if (state.empresasTab === 'migrador') {
       const targetC = state.clients.find((x) => x.id === state.migratorClientId) || state.clients[0];
       if (targetC) state.migratorClientId = targetC.id;
@@ -2243,6 +2289,7 @@
   }
 
   function renderClientImpuestos(c) {
+    cleanState();
     const iva = Math.max(0, c.f29.debito - c.f29.credito);
     const total = f29Total(c);
     if (!state.selectedF29Code) state.selectedF29Code = '538';
@@ -2588,6 +2635,7 @@
   }
 
   function renderClientRemuneraciones(c) {
+    cleanState();
     const iso = currentPeriod().iso;
     const computed = c.workers.map((w) => ({ w, calc: calcularWorkerReal(w, iso) }));
     const selectedObj = computed.find((x) => x.w.id === state.selectedWorkerId) || computed[0];
@@ -3014,6 +3062,7 @@
   }
 
   function renderClientBancos(c) {
+    cleanState();
     if (state.clientSub === 'cxc') {
       const allAux = ensureAuxDocs(c);
       const openAux = allAux.filter((d) => d.status === 'Abierto');
@@ -3322,6 +3371,7 @@
   }
 
   function renderClientContabilidad(c) {
+    cleanState();
     const { asientos, mayor, bal } = buildAccountingReal(c);
     const t = bal.totales || {};
     const cuadra = t.debito === t.credito;
@@ -3576,6 +3626,7 @@
   }
 
   function renderClientResumen(c) {
+    cleanState();
     const blockers = getClientPayrollBlockers(c);
     const steps = [
       {
@@ -3714,6 +3765,7 @@
   }
 
   function renderStudioConexiones() {
+    cleanState();
     if (!state.selectedConn) state.selectedConn = 'sii';
     const gwConnected = !!state.gatewayConnected;
     const liveList = Array.isArray(state.liveCompanies) ? state.liveCompanies : [];
@@ -3972,6 +4024,7 @@
   }
 
   function renderStudioMonitor() {
+    cleanState();
     if (!state.monitorFilter) state.monitorFilter = 'todas';
     const evaluated = state.clients.map(evaluateMonitorRow);
     const counts = {
@@ -4419,6 +4472,7 @@
   }
 
   function emitDocument(docType, c) {
+    cleanState();
     if (docType === 'copy-portal') {
       savePortalSnapshot(c);
       const url = `${window.location.origin}/portal-estudio?cliente=${encodeURIComponent(c.id)}&preview=1`;
@@ -4675,6 +4729,7 @@
     });
   }
   function renderCmdk(q) {
+    cleanState();
     const term = q.trim().toLowerCase();
     const entries = [
       { label: 'Volver a Mesa de Cierre (Estudio)', meta: 'Estudio', run: () => enterStudio('hoy') },
