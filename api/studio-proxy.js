@@ -4,7 +4,9 @@
  * - Mantiene SII_GATEWAY_API_KEY exclusivamente en variables de entorno del servidor.
  * - Reenvía x-api-key + x-account-id hacia SII_GATEWAY_BASE_URL (https://connect.calculolaboral.cl).
  * - Aplica lista blanca estricta de rutas y query params permitidos (sin SSRF).
- * - Protege escrituras sensibles y verifica sesión firmada cuando APP_SESSION_SECRET está configurado.
+ * - Exige siempre una sesión firmada (cookie cl_studio_session, firmada con APP_SESSION_SECRET).
+ *   Sin APP_SESSION_SECRET o sin sesión válida no reenvía nada: queda cerrado por defecto y la Suite
+ *   sigue en modo demo local. Antes, sin el secreto, cualquiera podía usar la clave del Gateway.
  */
 'use strict';
 
@@ -109,10 +111,15 @@ function createHandler({ env = process.env, fetchFn = globalThis.fetch, timeoutM
       return res.status(200).json({
         ok: true,
         configured: Boolean(apiKey),
-        sessionRequired: Boolean(sessionSecret),
+        sessionRequired: true,
         authenticated: Boolean(session),
-        mode: apiKey ? 'connected' : 'demo-local'
+        mode: apiKey && session ? 'connected' : 'demo-local'
       });
+    }
+
+    // Cerrado por defecto: sin sesión firmada válida no se reenvía nada al Gateway.
+    if (!session) {
+      return res.status(401).json({ ok: false, error: 'SESSION_REQUIRED' });
     }
 
     if (!apiKey) {
@@ -132,13 +139,6 @@ function createHandler({ env = process.env, fetchFn = globalThis.fetch, timeoutM
     const isStandardRoute = ALLOWED_PATH_PATTERNS.some((re) => re.test(parsed.pathname));
     if (!isStandardRoute && !isCredsRoute) {
       return res.status(403).json({ ok: false, error: 'PATH_NOT_ALLOWED' });
-    }
-
-    if (sessionSecret && !session) {
-      return res.status(401).json({ ok: false, error: 'SESSION_REQUIRED' });
-    }
-    if (isCredsRoute && !session) {
-      return res.status(401).json({ ok: false, error: 'SESSION_REQUIRED_FOR_CREDENTIALS' });
     }
 
     const accountId = (session && session.accountId) ? String(session.accountId) : defaultAccountId;
