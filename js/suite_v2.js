@@ -972,6 +972,35 @@
     if (st === 'listo') return 'Listo para declarar';
     return 'En revisión';
   }
+  // F29: la Suite no declara en el SII. «Aprobar» deja el F29 contabilizado y listo para declarar;
+  // «Declarado» exige el folio real que entrega el SII (lo escribe el contador). Nunca se inventa un folio.
+  function approveF29(c) {
+    if (!c || !c.f29) return false;
+    if (c.f29.state !== 'listo' && c.f29.state !== 'contabilizado') return false;
+    c.f29.contabilizado = true;
+    c.f29.state = 'contabilizado';
+    c.cierre = 'Contabilizado';
+    recomputeClientStatus(c);
+    return true;
+  }
+  function readF29Folio(c) {
+    const inp = $('inp-f29-folio');
+    const raw = String((inp && inp.value) || '').replace(/[\s.]/g, '');
+    if (/^\d{6,12}$/.test(raw)) return raw;
+    toast(raw ? 'El folio del SII son solo números (6 a 12 dígitos). Revísalo en el comprobante del F29.' : 'Escribe el folio que te dio el SII al presentar el F29 para marcarlo como declarado.');
+    if (inp) inp.focus();
+    return null;
+  }
+  function todayCl() {
+    const d = new Date();
+    return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+  }
+  function f29ApprovedToast(ok) {
+    return ok
+      ? `${ok} F29 aprobado(s): quedan contabilizados y listos para declarar. Al presentarlos en el SII, márcalos como declarados con su folio.`
+      : 'No hay F29 en estado Listo o Contabilizado';
+  }
+
   function isPeriodClosed(c) {
     if (typeof c.periodClosed === 'boolean') return c.periodClosed;
     return c.f29.state === 'declarado' || c.f29.state === 'pagado';
@@ -1133,7 +1162,7 @@
         resumen: { title: 'Resumen y Cierre', cta: 'Emitir Paquete PDF', tabs: [{ id: 'estado', label: 'Ruta de cierre 1→4' }] },
         impuestos: {
           title: 'Impuestos',
-          cta: c.f29.state === 'pagado' ? 'Emitir Hoja F29 PDF' : c.f29.state === 'declarado' ? 'Registrar pago TGR' : c.f29.state === 'contabilizado' ? 'Declarar F29' : 'Contabilizar F29',
+          cta: c.f29.state === 'pagado' ? 'Emitir Hoja F29 PDF' : c.f29.state === 'declarado' ? 'Registrar pago TGR' : c.f29.state === 'contabilizado' ? 'Marcar declarado (con folio)' : 'Contabilizar F29',
           tabs: [
             { id: 'f29', label: 'Hoja F29' },
             { id: 'rcv', label: 'Compras y Acuses' },
@@ -2519,7 +2548,8 @@
             <div style="display:flex;flex-direction:column;gap:8px;margin-top:2px">
               ${!isContab ? `<button type="button" class="btn btn--primary btn--sm" data-f29-step="contabilizar">1. Contabilizar IVA y PPM</button>` : ''}
               ${isContab && !isDecl ? `
-                <input type="text" id="inp-f29-folio" class="v2-ins-select mono" placeholder="Folio SII (ej. 84920311)" value="${c.f29.folio || ''}" aria-label="Folio SII F29">
+                <label for="inp-f29-folio" class="muted" style="font-size:11.5px">Folio que te dio el SII al presentar el F29</label>
+                <input type="text" id="inp-f29-folio" class="v2-ins-select mono" inputmode="numeric" autocomplete="off" placeholder="Solo números" value="${c.f29.folio || ''}">
                 <button type="button" class="btn btn--primary btn--sm" data-f29-step="declarar">2. Marcar declarado (SII)</button>
               ` : ''}
               ${isDecl && !isPag ? `<button type="button" class="btn btn--primary btn--sm" data-f29-step="pagar">3. Registrar pago TGR</button>` : ''}
@@ -5001,13 +5031,9 @@
     if (t.dataset.olaApproveF29) {
       const targetC = state.clients.find((x) => x.id === t.dataset.olaApproveF29);
       if (targetC) {
-        targetC.f29.contabilizado = true;
-        targetC.f29.state = 'declarado';
-        targetC.f29.folio = targetC.f29.folio || String(84920200 + Math.floor(Math.random() * 800));
-        targetC.periodClosed = true;
-        recomputeClientStatus(targetC);
+        const ok = approveF29(targetC);
         state.selectedIds.delete(targetC.id);
-        toast(`F29 aprobado para ${targetC.name} · Folio SII ${targetC.f29.folio}`);
+        toast(ok ? `F29 de ${targetC.name} aprobado: listo para declarar en el SII` : `El F29 de ${targetC.name} no está en estado Listo o Contabilizado`);
         render();
       }
       return;
@@ -5254,17 +5280,10 @@
         if (state.olaTab === 'f29') {
           let ok = 0;
           state.clients.forEach((c) => {
-            if (ids.includes(c.id) && (c.f29.state === 'listo' || c.f29.state === 'contabilizado')) {
-              c.f29.contabilizado = true;
-              c.f29.state = 'declarado';
-              c.f29.folio = c.f29.folio || String(84920300 + ok);
-              c.periodClosed = true;
-              recomputeClientStatus(c);
-              ok++;
-            }
+            if (ids.includes(c.id) && approveF29(c)) ok++;
           });
           state.selectedIds.clear();
-          toast(ok ? `${ok} F29 aprobados en lote` : 'Ninguna de las seleccionadas está en estado «Listo» o «Contabilizado»');
+          toast(ok ? f29ApprovedToast(ok) : 'Ninguna de las seleccionadas está en estado «Listo» o «Contabilizado»');
           render(); return;
         }
       }
@@ -5372,16 +5391,9 @@
         }
         let ok = 0;
         state.clients.forEach((c) => {
-          if (c.f29.state === 'listo' || c.f29.state === 'contabilizado') {
-            c.f29.contabilizado = true;
-            c.f29.state = 'declarado';
-            c.f29.folio = c.f29.folio || String(84920200 + ok);
-            c.periodClosed = true;
-            recomputeClientStatus(c);
-            ok++;
-          }
+          if (approveF29(c)) ok++;
         });
-        toast(ok ? `${ok} F29 aprobados en lote` : 'No hay F29 en estado Listo o Contabilizado');
+        toast(f29ApprovedToast(ok));
         render(); return;
       }
       if (state.level === 'studio' && state.studioView === 'bandeja') {
@@ -5408,8 +5420,8 @@
       }
       if (state.level === 'studio' && state.studioView === 'hoy') {
         let ok = 0;
-        state.clients.forEach((c) => { if (c.f29.state === 'listo') { c.f29.state = 'declarado'; c.f29.folio = String(84920200 + ok); c.periodClosed = true; recomputeClientStatus(c); ok++; } });
-        toast(ok ? `${ok} declaraciones F29 aprobadas en lote` : 'No hay F29 pendientes en estado listo');
+        state.clients.forEach((c) => { if (c.f29.state === 'listo' && approveF29(c)) ok++; });
+        toast(ok ? f29ApprovedToast(ok) : 'No hay F29 pendientes en estado listo');
         render(); return;
       }
       if (state.level === 'client' && state.clientArea === 'resumen') {
@@ -5422,13 +5434,14 @@
           emitDocument('f29-pdf', c);
         } else if (c.f29.state === 'declarado') {
           c.f29.state = 'pagado';
-          c.f29.paidDate = '12/12/2026';
+          c.f29.paidDate = todayCl();
           c.periodClosed = true;
           c.status = 'cerrado';
           c.cierre = 'Pagado y cerrado';
           toast(`Pago TGR registrado para Folio ${c.f29.folio}`);
         } else if (c.f29.state === 'contabilizado') {
-          const folioVal = ($('inp-f29-folio') && $('inp-f29-folio').value.trim()) || c.f29.folio || '84920311';
+          const folioVal = readF29Folio(c);
+          if (!folioVal) return;
           c.f29.state = 'declarado';
           c.f29.folio = folioVal;
           c.f29.contabilizado = true;
@@ -5641,7 +5654,8 @@
         c.cierre = 'Contabilizado';
         toast('Asiento F29 (IVA + PPM) contabilizado en Contabilidad');
       } else if (step === 'declarar') {
-        const folioVal = ($('inp-f29-folio') && $('inp-f29-folio').value.trim()) || c.f29.folio || '84920311';
+        const folioVal = readF29Folio(c);
+        if (!folioVal) return;
         c.f29.contabilizado = true;
         c.f29.state = 'declarado';
         c.f29.folio = folioVal;
@@ -5651,7 +5665,7 @@
         toast(`F29 marcado declarado · Folio SII ${folioVal}`);
       } else if (step === 'pagar') {
         c.f29.state = 'pagado';
-        c.f29.paidDate = '12/12/2026';
+        c.f29.paidDate = todayCl();
         c.periodClosed = true;
         c.status = 'cerrado';
         c.cierre = 'Pagado y cerrado';
