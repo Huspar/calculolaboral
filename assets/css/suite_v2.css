@@ -110,18 +110,21 @@ a:hover { text-decoration-color: var(--ink-accent); }
   font-size: 14.5px;
   letter-spacing: -0.02em;
 }
+/* Logo oficial (AGENTS.md 1.A, versión encabezado): contenedor verde bosque, balanza ámbar */
 .v2-brand-mark {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
-  background: var(--ink);
-  color: var(--ink-paper);
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: #00382E;
+  color: #FFB703;
   display: grid;
   place-items: center;
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
+.v2-brand-mark svg { width: 20px; height: 20px; display: block; }
+.v2-brand-word { color: #0F172A; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
+.v2-brand-word-accent { color: #00382E; }
 .v2-kbd-btn {
   display: inline-flex;
   align-items: center;
