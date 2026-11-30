@@ -134,7 +134,7 @@ Reglas:
 
 **Alertas.** Riesgo en rose, éxito o certificación DT en emerald. Siempre con icono y texto, nunca solo color.
 
-**Botones de pago Flow.cl.** Mantener los tokens y precios vigentes ($12.990, $19.990, $29.990) sin alterar.
+**Botones de pago.** Ya no hay botones `flow.cl/btn.php`: todo cobro llama a `CLCheckout.buyKit('<clave>', ...)` (`js/checkout_consent.js`) y el monto lo fija el servidor. Los precios vigentes están en `PRODUCTS` de `api/_flow.js` y en la tabla de `AGENTS.md`, sección 2.1 (van de $2.490 a $79.900). Un cambio de estilo no toca el precio mostrado ni la clave del `buyKit`; si cambia un precio, se cambia en `api/_flow.js` y en todas las páginas que lo muestran, en el mismo commit.
 
 ## Capa compartida y movimiento
 
@@ -170,7 +170,7 @@ Toda página enlaza, al final del `<head>`, `/assets/css/polish.css` y, antes de
 - `btn-dark-pill` (verde bosque) solo para acciones de apoyo dentro de bloques oscuros o formularios; nunca compite con el ámbar en la misma vista.
 - Grupos de precios: título de grupo `.cl-group-title`, una sola tarjeta destacada con borde `forest-800` y la etiqueta `.cl-recommend` ("Recomendado"). El resto de las etiquetas de producto son `.cl-tag` (texto, sin fondo).
 - Nunca rojo/rose en botones de compra ni en cajas de venta cruzada: el rojo es solo para riesgo (multas, nulidad).
-- No modificar los enlaces ni tokens de Flow.cl al cambiar estilos.
+- Al cambiar estilos, no modificar las llamadas a `CLCheckout.buyKit` ni los precios mostrados (ver "Botones de pago").
 
 ## Documentos imprimibles
 
