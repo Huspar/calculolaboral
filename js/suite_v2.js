@@ -537,7 +537,7 @@
     if (nameEl) nameEl.textContent = state.studioName;
     if (countEl) countEl.textContent = state.accountMode === 'studio' ? `Mi estudio · ${state.clients.length} RUT` : `Demo · ${state.clients.length} RUT`;
     if (vpsLine) {
-      const gwOk = !!state.gatewayConnected || !!(state.gateway && state.gateway.configured);
+      const gwOk = !!state.gatewayConnected;
       vpsLine.innerHTML = gwOk
         ? `<span>VPS activa · Barrido 04:45</span><strong>13 tools MCP →</strong>`
         : `<span>${state.accountMode === 'studio' ? `Mi estudio (${state.clients.length} RUT)` : `Modo Demo (${state.clients.length} empresas)`}</span><strong>Conectar SII/VPS →</strong>`;
@@ -695,7 +695,7 @@
 
   async function syncRangeFromGateway(companyId, fromPeriod, toPeriod, jobType = 'RCV_COMPRAS') {
     const res = await gatewayCall('POST', `/api/v1/accounting/${encodeURIComponent(companyId)}/sync-range`, { fromPeriod, toPeriod, jobType });
-    if (!res) { toast('Modo demo local: configura /api/studio-proxy para sincronizar SII en vivo'); return null; }
+    if (!res) { toast(gwNeedsLogin() ? 'Modo demo local: entra con tu cuenta en /app para sincronizar el SII en vivo' : 'Modo demo local: la conexión SII no está disponible'); return null; }
     if (!res.ok) {
       toast((res.data && (res.data.message || res.data.error)) || `Error sync-range (${res.status})`);
       return res;
@@ -738,6 +738,11 @@
     } catch (_) {
       return { mode: 'demo-local', configured: false };
     }
+  }
+
+  // Gateway configurado en el servidor pero sin sesión: falta entrar con la cuenta del Asistente (/app).
+  function gwNeedsLogin() {
+    return !state.gatewayConnected && !!(state.gateway && state.gateway.configured && state.gateway.sessionRequired && !state.gateway.authenticated);
   }
 
   window.CLStudioGateway = { call: gatewayCall, syncRange: syncRangeFromGateway, probe: probeStudioGateway };
@@ -3500,7 +3505,7 @@
 
   function renderStudioConexiones() {
     if (!state.selectedConn) state.selectedConn = 'sii';
-    const gwConnected = !!state.gatewayConnected || !!(state.gateway && (state.gateway.mode === 'connected' || state.gateway.configured));
+    const gwConnected = !!state.gatewayConnected;
     const liveList = Array.isArray(state.liveCompanies) ? state.liveCompanies : [];
     const mcpTools = [
       'list_companies', 'get_rcv_documents', 'get_bhe_documents',
@@ -3515,7 +3520,7 @@
         sub: 'RCV Compras/Ventas · BHE 15,25% · F29 · Acuses 8d · sync-range',
         endpoint: 'connect.calculolaboral.cl · /api/studio-proxy',
         statusTag: gwConnected ? 'tag--in' : 'tag--out',
-        statusLabel: gwConnected ? `Gateway conectado · ${liveList.length} RUT real(es)` : 'Demo local (sin proxy)'
+        statusLabel: gwConnected ? `Gateway conectado · ${liveList.length} RUT real(es)` : (gwNeedsLogin() ? 'Entra con tu cuenta para conectar' : 'Demo local (sin proxy)')
       },
       {
         id: 'previred',
@@ -3575,7 +3580,7 @@
                 <td><span class="tag ${lc.hasCredentials ? 'tag--in' : 'tag--out'}">${lc.hasCredentials ? 'Credencial en bóveda' : 'Sin credencial'}</span></td>
                 <td class="num"><button type="button" class="btn btn--sm" data-sync-live-company="${lc.id}">Sincronizar ahora</button></td>
               </tr>
-            `).join('') : `<tr><td colspan="4" class="muted" style="text-align:center;padding:14px">${gwConnected ? 'Gateway conectado y listo. Conecta tu primer RUT real en el panel derecho para descargar RCV, BHE y F29 automáticamente.' : 'Modo demo local activo.'}</td></tr>`}
+            `).join('') : `<tr><td colspan="4" class="muted" style="text-align:center;padding:14px">${gwConnected ? 'Gateway conectado y listo. Conecta tu primer RUT real en el panel derecho para descargar RCV, BHE y F29 automáticamente.' : (gwNeedsLogin() ? 'Modo demo local. Para conectar el SII con tus RUT reales, <a href="/app" style="text-decoration:underline">entra con tu cuenta</a> y vuelve a esta página.' : 'Modo demo local activo.')}</td></tr>`}
           </tbody>
         </table>
       </div>
@@ -3751,7 +3756,7 @@
     const sel = rows.find((r) => r.c.id === state.selectedMonitorId) || rows[0] || evaluated[0] || null;
     if (sel) state.selectedMonitorId = sel.c.id;
 
-    const gwConnected = !!state.gatewayConnected || !!(state.gateway && state.gateway.configured);
+    const gwConnected = !!state.gatewayConnected;
     const mr = state.morningReportLive;
     const lastSweep = (mr && mr.generatedAt) ? String(mr.generatedAt).slice(0, 16).replace('T', ' ') : 'Hoy 04:45 · Turno Nocturno';
 
@@ -4876,7 +4881,7 @@
       return;
     }
     if (t.dataset.olaAction === 'batch-sync-sii') {
-      const gwConnected = !!state.gatewayConnected || !!(state.gateway && state.gateway.configured);
+      const gwConnected = !!state.gatewayConnected;
       if (!gwConnected || !(state.liveCompanies && state.liveCompanies.length)) {
         state.liveSyncBatch = {
           batchId: 'demo-' + String(Date.now()).slice(-4),
@@ -5106,7 +5111,7 @@
       if (state.level === 'studio' && state.studioView === 'conexiones') {
         probeStudioGateway().then((info) => {
           state.gateway = info || { mode: 'demo-local', configured: false };
-          toast(state.gateway.configured ? 'Gateway SII verificado y operativo' : 'Gateway en modo Demo local');
+          toast(state.gatewayConnected ? 'Gateway SII verificado y operativo' : (gwNeedsLogin() ? 'Entra con tu cuenta en /app para conectar el SII' : 'Gateway en modo Demo local'));
           render();
         });
         return;

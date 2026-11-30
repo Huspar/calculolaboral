@@ -4,9 +4,10 @@
  * - Mantiene SII_GATEWAY_API_KEY exclusivamente en variables de entorno del servidor.
  * - Reenvía x-api-key + x-account-id hacia SII_GATEWAY_BASE_URL (https://connect.calculolaboral.cl).
  * - Aplica lista blanca estricta de rutas y query params permitidos (sin SSRF).
- * - Exige siempre una sesión firmada (cookie cl_studio_session, firmada con APP_SESSION_SECRET).
- *   Sin APP_SESSION_SECRET o sin sesión válida no reenvía nada: queda cerrado por defecto y la Suite
- *   sigue en modo demo local. Antes, sin el secreto, cualquiera podía usar la clave del Gateway.
+ * - Exige siempre una sesión: la del Asistente Pyme (cookie cl_pyme, la de /app) o una cl_studio_session
+ *   firmada con APP_SESSION_SECRET. La cuenta del Gateway (x-account-id) es la de esa sesión, nunca una
+ *   cuenta común. Sin sesión no reenvía nada (cerrado por defecto) y la Suite queda en modo demo local.
+ * - Escrituras: Origin propio obligatorio y límite por hora de la cuenta.
  */
 'use strict';
 
@@ -28,6 +29,8 @@ const ALLOWED_PATH_PATTERNS = [
   /^\/api\/v1\/mcp\/access-logs$/,
   /^\/api\/v1\/sync\/batch(\/[a-zA-Z0-9_-]{1,100})?$/
 ];
+
+const PYME_COOKIE = 'cl_pyme';
 
 const CREDENTIALS_PATH_PATTERN = /^\/api\/v1\/companies\/[a-zA-Z0-9_-]{1,100}\/credentials$/;
 
@@ -82,7 +85,61 @@ function splitPathAndQuery(rawPath) {
   return { pathname, search };
 }
 
-function createHandler({ env = process.env, fetchFn = globalThis.fetch, timeoutMs = TIMEOUT_MS } = {}) {
+/**
+ * Sesión del Asistente Pyme (cookie cl_pyme, la misma de /app). Se arma una vez por instancia y solo si
+ * hay cookie: necesita Neon (DATABASE_URL) y PYME_SESSION_SECRET. Si falta algo, no hay sesión (cerrado).
+ */
+let pymeAuthMemo = null;
+function defaultPymeAuth(env) {
+  if (pymeAuthMemo) return pymeAuthMemo;
+  const T = require('./_pyme/tokens');
+  const Servicios = require('./_pyme/servicios');
+  const { crear } = require('./_pyme/auth');
+  pymeAuthMemo = crear({
+    almacen: Servicios.almacen(),
+    enviarCorreo: async () => {},
+    notificarRegistro: null,
+    secreto: T.secretoDesdeEntorno(env),
+    siteUrl: 'https://calculolaboral.cl'
+  });
+  return pymeAuthMemo;
+}
+
+function createHandler({ env = process.env, fetchFn = globalThis.fetch, timeoutMs = TIMEOUT_MS, pymeAuth = null } = {}) {
+  function getPymeAuth() {
+    return pymeAuth || defaultPymeAuth(env);
+  }
+
+  /**
+   * Devuelve { accountId, permitirEscritura? } o null.
+   * 1) cl_studio_session firmada con APP_SESSION_SECRET (debe traer accountId).
+   * 2) Sesión del Asistente Pyme (cl_pyme): la cuenta del Gateway es la cuenta del Asistente, la misma
+   *    que usan las rutas /api/pyme/sii-*, así cada estudio ve solo sus empresas.
+   */
+  async function resolveSession(cookies, sessionSecret, res) {
+    const studio = sessionSecret ? verifySessionToken(cookies.cl_studio_session, sessionSecret) : null;
+    if (studio && studio.accountId) return { accountId: String(studio.accountId) };
+
+    const pymeToken = cookies[PYME_COOKIE];
+    if (!pymeToken) return null;
+    try {
+      const auth = getPymeAuth();
+      const s = await auth.leerSesion(pymeToken);
+      if (!s || !s.autenticado || !s.cuentaId) return null;
+      if (s.renovada) {
+        const segundos = Math.max(0, Math.floor((s.renovada.vence - Date.now()) / 1000));
+        res.setHeader('Set-Cookie', `${PYME_COOKIE}=${s.renovada.token}; Path=/; Max-Age=${segundos}; HttpOnly; Secure; SameSite=Lax`);
+      }
+      const cuentaId = String(s.cuentaId);
+      return {
+        accountId: cuentaId,
+        permitirEscritura: typeof auth.permitirEscritura === 'function' ? () => auth.permitirEscritura(cuentaId) : null
+      };
+    } catch (_) {
+      return null; // sin base o sin secreto: cerrado
+    }
+  }
+
   return async function studioProxyHandler(req, res) {
     res.setHeader('Cache-Control', 'no-store, max-age=0');
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -100,12 +157,11 @@ function createHandler({ env = process.env, fetchFn = globalThis.fetch, timeoutM
 
     const baseUrl = String(env.SII_GATEWAY_BASE_URL || env.SII_GATEWAY_URL || DEFAULT_BASE_URL).trim().replace(/\/+$/, '');
     const apiKey = String(env.SII_GATEWAY_API_KEY || '').trim();
-    const defaultAccountId = String(env.SII_GATEWAY_ACCOUNT_ID || 'calculo-laboral').trim();
     const sessionSecret = String(env.APP_SESSION_SECRET || '').trim();
 
     const query = req.query || {};
     const cookies = parseCookies(req.headers && req.headers.cookie);
-    const session = sessionSecret ? verifySessionToken(cookies.cl_studio_session, sessionSecret) : null;
+    const session = await resolveSession(cookies, sessionSecret, res);
 
     if (query.action === 'status' && method === 'GET') {
       return res.status(200).json({
@@ -113,13 +169,25 @@ function createHandler({ env = process.env, fetchFn = globalThis.fetch, timeoutM
         configured: Boolean(apiKey),
         sessionRequired: true,
         authenticated: Boolean(session),
-        mode: apiKey && session ? 'connected' : 'demo-local'
+        mode: apiKey && session ? 'connected' : 'demo-local',
+        loginUrl: '/app'
       });
     }
 
-    // Cerrado por defecto: sin sesión firmada válida no se reenvía nada al Gateway.
+    // Cerrado por defecto: sin sesión válida no se reenvía nada al Gateway.
     if (!session) {
-      return res.status(401).json({ ok: false, error: 'SESSION_REQUIRED' });
+      return res.status(401).json({ ok: false, error: 'SESSION_REQUIRED', loginUrl: '/app' });
+    }
+
+    // Escrituras: solo desde páginas propias (Origin presente y permitido) y con límite por hora de la cuenta.
+    if (method !== 'GET') {
+      const writeOrigin = req.headers && req.headers.origin;
+      if (!writeOrigin || !isAllowedOrigin(writeOrigin)) {
+        return res.status(403).json({ ok: false, error: 'ORIGIN_REQUIRED' });
+      }
+      if (session.permitirEscritura && !(await session.permitirEscritura())) {
+        return res.status(429).json({ ok: false, error: 'WRITE_RATE_LIMIT' });
+      }
     }
 
     if (!apiKey) {
@@ -141,7 +209,7 @@ function createHandler({ env = process.env, fetchFn = globalThis.fetch, timeoutM
       return res.status(403).json({ ok: false, error: 'PATH_NOT_ALLOWED' });
     }
 
-    const accountId = (session && session.accountId) ? String(session.accountId) : defaultAccountId;
+    const accountId = String(session.accountId);
     const upstreamUrl = baseUrl + parsed.pathname + parsed.search;
 
     if (typeof fetchFn !== 'function') {
