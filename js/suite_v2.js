@@ -548,6 +548,7 @@
     try { localStorage.removeItem(SESSION_FLAG); } catch (_) {}
     if (!state.liveStudio) return;
     state.liveStudio = false;
+    state.serverStudioLoaded = false;
     state.studioClientsSaved = null;
     state.accountMode = 'demo';
     state.studioName = 'Asesorías Pérez Ltda.';
@@ -555,11 +556,113 @@
     state.inbox = INITIAL_INBOX();
   }
   async function logoutSuite() {
+    try { await flushStudioSave({ final: true }); } catch (_) {}
     try {
       await fetch('/api/pyme/salir', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', 'x-cl-pyme': '1' }, body: '{}' });
     } catch (_) {}
     try { localStorage.removeItem(SESSION_FLAG); } catch (_) {}
     location.href = location.pathname;
+  }
+
+  // ---------- Estudio guardado en la cuenta (servidor, cifrado) ----------
+  // Se guarda solo: tras cada cambio espera 2,5 s y, como máximo, una vez cada 15 s (el servidor limita 300 escrituras por hora).
+  // Al cerrar o esconder la pestaña se intenta un último guardado. Copia local siempre, por si falla la red.
+  const STUDIO_SAVE_DELAY_MS = 2500;
+  const STUDIO_SERVER_MIN_MS = 15000;
+  let studioLastSaved = null;
+  let studioSaveTimer = null;
+  let studioLastServerSave = 0;
+  let studioSaving = false;
+  let studioSaveErrorShown = false;
+  function studioSnapshot() {
+    return JSON.stringify({
+      v: 1,
+      studioName: state.studioName,
+      clients: state.clients,
+      inbox: Array.isArray(state.inbox) ? state.inbox : [],
+      onboardingDone: state.onboardingDone,
+      onboardingMinimized: !!state.onboardingMinimized,
+      onboardingHidden: !!state.onboardingHidden
+    });
+  }
+  function applyStudioData(d) {
+    state.studioName = d.studioName || 'Mi estudio';
+    state.clients = Array.isArray(d.clients) ? d.clients : [];
+    state.inbox = Array.isArray(d.inbox) ? d.inbox : [];
+    state.studioClientsSaved = state.clients;
+    state.onboardingDone = Object.assign({ company: state.clients.length > 0, data: false, mcpOrDoc: false }, d.onboardingDone || {});
+    state.onboardingMinimized = !!d.onboardingMinimized;
+    state.onboardingHidden = !!d.onboardingHidden;
+  }
+  function canSaveStudioToServer() {
+    return !!(state.liveStudio && state.gatewayConnected && state.serverStudioLoaded && state.accountMode === 'studio');
+  }
+  function scheduleStudioSave() {
+    if (state.accountMode !== 'studio') return;
+    clearTimeout(studioSaveTimer);
+    studioSaveTimer = setTimeout(flushStudioSave, STUDIO_SAVE_DELAY_MS);
+  }
+  async function flushStudioSave(opts) {
+    if (state.accountMode !== 'studio') return;
+    const final = !!(opts && opts.final);
+    const snap = studioSnapshot();
+    if (snap === studioLastSaved) return;
+    saveAccountState();
+    if (!canSaveStudioToServer()) return;
+    const espera = studioLastServerSave + STUDIO_SERVER_MIN_MS - Date.now();
+    if (!final && (espera > 0 || studioSaving)) {
+      clearTimeout(studioSaveTimer);
+      studioSaveTimer = setTimeout(flushStudioSave, Math.max(espera, 1000) + 50);
+      return;
+    }
+    studioSaving = true;
+    studioLastServerSave = Date.now();
+    try {
+      const res = await fetch('/api/pyme/estudio', {
+        method: 'PUT',
+        credentials: 'same-origin',
+        keepalive: final && snap.length < 60000,
+        headers: { 'content-type': 'application/json', 'x-cl-pyme': '1' },
+        body: '{"suite":' + snap + '}'
+      });
+      if (res.ok) {
+        studioLastSaved = snap;
+        studioSaveErrorShown = false;
+        state.studioSavedAt = new Date();
+      } else {
+        const d = await res.json().catch(() => ({}));
+        if (res.status === 401) { state.serverStudioLoaded = false; return; }
+        if (!studioSaveErrorShown) { toast(d.error || 'No pudimos guardar el estudio en tu cuenta. Lo reintentaremos.'); studioSaveErrorShown = true; }
+        if (res.status !== 413) { clearTimeout(studioSaveTimer); studioSaveTimer = setTimeout(flushStudioSave, 30000); }
+      }
+    } catch (_) {
+      clearTimeout(studioSaveTimer);
+      studioSaveTimer = setTimeout(flushStudioSave, 30000);
+    } finally {
+      studioSaving = false;
+    }
+  }
+  async function loadStudioFromServer() {
+    try {
+      const res = await fetch('/api/pyme/estudio', { credentials: 'same-origin', headers: { accept: 'application/json' } });
+      if (!res.ok) return false;
+      const d = await res.json().catch(() => null);
+      if (!d || !d.ok) return false;
+      if (d.suite && typeof d.suite === 'object') {
+        applyStudioData(d.suite);
+        studioLastSaved = studioSnapshot();
+        state.studioSavedAt = d.actualizado ? new Date(d.actualizado) : null;
+      } else {
+        // Cuenta sin estudio guardado: lo que haya en este navegador para esta cuenta se sube en el primer guardado
+        studioLastSaved = null;
+      }
+      state.serverStudioLoaded = true;
+      saveAccountState();
+      if (!d.suite && (state.clients.length || (state.inbox && state.inbox.length) || state.studioName !== 'Mi estudio')) scheduleStudioSave();
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   function markOnboardStep(key) {
@@ -776,14 +879,9 @@
       if (data && data.ok && data.configured && (!data.sessionRequired || data.authenticated)) {
         state.gatewayConnected = true;
         state.gateway = data;
-        const eraDemo = !state.liveStudio;
         enterLiveStudio(data.email);
-        await loadLiveCompanies();
-        if (eraDemo) render();
-        else {
-          renderSidebar();
-          if (state.level === 'studio' && state.studioView === 'conexiones') renderStudioConexiones();
-        }
+        await Promise.all([loadStudioFromServer(), loadLiveCompanies()]);
+        render();
         return data;
       }
       state.gateway = data || { mode: 'demo-local', configured: false };
@@ -3803,7 +3901,7 @@
             <button type="button" class="btn btn--sm" data-conn-action="morning-report">Generar Reporte Matutino ahora</button>
             <button type="button" class="btn btn--sm" data-conn-action="probe-gateway">Verificar estado del Gateway</button>
           </div>
-          ${gwConnected ? `<div class="v2-ins-note" style="margin-top:10px;font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>Conectado como <strong>${escapeHtmlLite(state.accountEmail || (state.gateway && state.gateway.email) || 'tu cuenta')}</strong></span><button type="button" class="btn btn--sm" data-conn-action="logout">Cerrar sesión</button></div>` : ''}
+          ${gwConnected ? `<div class="v2-ins-note" style="margin-top:10px;font-size:12px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span>Conectado como <strong>${escapeHtmlLite(state.accountEmail || (state.gateway && state.gateway.email) || 'tu cuenta')}</strong>${state.studioSavedAt ? ` · estudio guardado en tu cuenta a las ${String(state.studioSavedAt.getHours()).padStart(2, '0')}:${String(state.studioSavedAt.getMinutes()).padStart(2, '0')}` : (state.serverStudioLoaded ? ' · el estudio se guarda solo en tu cuenta' : '')}</span><button type="button" class="btn btn--sm" data-conn-action="logout">Cerrar sesión</button></div>` : ''}
         </div>
       `;
     }
@@ -4043,6 +4141,7 @@
   }
 
   function render() {
+    scheduleStudioSave();
     renderSidebar();
     renderTopbar();
     renderBatchBar();
@@ -5889,6 +5988,10 @@
   $('v2-account-drawer-wrap')?.addEventListener('click', (e) => { if (e.target.id === 'v2-account-drawer-wrap') closeAccountDrawer(); });
   $('v2-sidebar-backdrop')?.addEventListener('click', closeMobileSidebar);
   $('v2-brand-home').addEventListener('click', (e) => { e.preventDefault(); enterStudio('hoy'); });
+
+  ['click', 'change', 'submit', 'drop', 'keyup'].forEach((ev) => document.addEventListener(ev, () => scheduleStudioSave(), { capture: true, passive: true }));
+  window.addEventListener('pagehide', () => { flushStudioSave({ final: true }); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushStudioSave({ final: true }); });
 
   // Acceso por correo desde Conexiones (el panel se vuelve a dibujar, por eso el escucha va en document)
   document.addEventListener('submit', (e) => {

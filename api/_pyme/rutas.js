@@ -28,6 +28,7 @@
  *   POST /api/pyme/desbloqueo  { producto }      desbloqueo firmado del generador de contrato o finiquito para quien tiene pase
  *   POST /api/pyme/importar           { empresa, trabajadores }  trae datos de otro lugar (el generador de liquidaciones)
  *   GET  /api/pyme/exportar                        descarga todos los datos en un archivo JSON
+ *   GET|PUT /api/pyme/estudio         { suite }    estudio de la Suite Contadores (cifrado en `estudios`; PUT lo reemplaza)
  *   POST /api/pyme/borrar-cuenta      { confirmar }  elimina la cuenta y todo lo que contiene
  *
  * crearRutas({ auth, datos, env, siteUrl }) devuelve (req, res) => Promise; recibe todo por parametro para probarlo sin servidor.
@@ -63,8 +64,8 @@ const ACTIVIDAD_RUTA = {
     'portal-estudio:POST': 'portal_estudio_creado',
     'portal-estudio:DELETE': 'portal_estudio_revocado',
     'portal-estudio-buzon:PUT': 'portal_buzon_estado',
-    'portal-estudio-buzon:DELETE': 'portal_buzon_borrado',
-    'estudio:PUT': 'estudio_guardado'
+    'portal-estudio-buzon:DELETE': 'portal_buzon_borrado'
+    // estudio:PUT no se registra: la Suite guarda sola cada pocos segundos y llenaría la actividad
 };
 
 function crearRutas({ auth, datos, env, siteUrl, pase, avisos, enlaces, comentarios, estudio, equipo, portal, siiGateway }) {
@@ -495,6 +496,37 @@ function crearRutas({ auth, datos, env, siteUrl, pase, avisos, enlaces, comentar
         return H.json(res, 200, { ok: true }, { cookie: H.cookieBorrada() });
     }
 
+    // ---------- Estudio de la Suite Contadores (fila cifrada de `estudios`) ----------
+    // GET devuelve { suite, actualizado }; PUT { suite } la reemplaza. Lo demás de la fila (webhooks del Gateway) se conserva.
+    async function estudioRuta(req, res) {
+        if (!estudio) return H.json(res, 503, { ok: false, codigo: 'estudio_no_disponible', error: 'El guardado del estudio no está disponible en este servidor.' });
+        if (req.method === 'GET') {
+            const s = await conSesion(req, res);
+            if (!s) return;
+            const r = await estudio.leer(s.cuentaId);
+            if (!r.ok) return responder(res, r);
+            const suite = r.datos && typeof r.datos === 'object' && r.datos.suite && typeof r.datos.suite === 'object' ? r.datos.suite : null;
+            return H.json(res, 200, { ok: true, suite, actualizado: suite ? (r.datos.suiteActualizado || r.actualizado || null) : null });
+        }
+        if (req.method === 'PUT') {
+            const s = await sesionParaEscribir(req, res);
+            if (!s) return;
+            const b = H.cuerpoDe(req);
+            const suite = b && b.suite;
+            if (!suite || typeof suite !== 'object' || Array.isArray(suite)) return H.json(res, 400, { ok: false, codigo: 'datos_invalidos', error: 'Faltan los datos del estudio.' });
+            const er = await estudio.leer(s.cuentaId);
+            if (!er.ok) return responder(res, er);
+            const base = er.datos && typeof er.datos === 'object' && !Array.isArray(er.datos) ? er.datos : {};
+            base.suite = suite;
+            base.suiteActualizado = new Date().toISOString();
+            const r = await estudio.guardar(s.cuentaId, base);
+            if (!r.ok) return responder(res, r);
+            return H.json(res, 200, { ok: true, actualizado: base.suiteActualizado });
+        }
+        res.setHeader('Allow', 'GET, PUT');
+        return H.json(res, 405, { ok: false, error: 'Método no permitido.' });
+    }
+
     // ---------- Proxy SII Gateway (Suite Contadores) ----------
     function faltaGateway(res) {
         return H.json(res, 503, { ok: false, codigo: 'sii_gateway_no_configurado', error: 'Conexión SII no disponible en este servidor.' });
@@ -899,38 +931,7 @@ function crearRutas({ auth, datos, env, siteUrl, pase, avisos, enlaces, comentar
         return H.json(res, 405, { ok: false, error: 'Método no permitido.' });
     }
 
-    const tabla = { entrar, verificar, sesion, salir, estado, empresa, empresas, 'datos-personales': datosPersonales, actividad, equipo: equipoRuta, 'portal-gestion': portalGestion, 'portal-datos': portalDatos, trabajador, prestamos, ausencias, meses, mes, honorarios, 'enlace-liquidacion': enlaceLiquidacion, 'enlaces-liquidacion': enlacesLiquidacion, liquidacion: liquidacionPublica, comentario, 'avisos-correo': avisosCorreo, 'avisos-cron': avisosCron, 'avisos-baja': avisosBaja, documento, documentos, vacaciones, vacacion, comprar, desbloqueo, importar, exportar, 'borrar-cuenta': borrarCuenta, 'sii-empresas': siiEmpresas, 'sii-estado': siiEstado, 'sii-credenciales': siiCredenciales, 'sii-sync': siiSync, 'sii-sync-all': siiSyncAll, 'sii-datos': siiDatos, 'sii-acuse': siiAcuse, 'mcp-tokens': mcpTokens, 'sii-webhooks': siiWebhooks, 'gateway-webhook': gatewayWebhook, 'portal-estudio': portalEstudioRuta, 'portal-estudio-buzon': portalEstudioBuzonRuta };
-
-    // Capa de cuentas del contador: su estudio (clientes, nóminas, historial) en una fila cifrada (compatible con equipo multiusuario via X-CL-Estudio).
-    if (estudio) {
-        tabla.estudio = async function (req, res) {
-            if (req.method === 'GET') {
-                const s = await conSesion(req, res);
-                if (!s) return;
-                try {
-                    const r = await estudio.leer(s.cuentaId);
-                    if (!r.ok) return H.json(res, r.estado || 500, { ok: false, error: r.error });
-                    return H.json(res, 200, { ok: true, email: s.email, estudioId: s.cuentaId, rol: s.rol || 'titular', datos: r.datos, actualizado: r.actualizado });
-                } catch (e) {
-                    return H.json(res, 500, { ok: false, error: 'No pudimos leer tu estudio.' });
-                }
-            }
-            if (req.method === 'PUT') {
-                const s = await sesionParaEscribir(req, res);
-                if (!s) return;
-                try {
-                    const cuerpo = H.cuerpoDe(req);
-                    const r = await estudio.guardar(s.cuentaId, cuerpo.datos);
-                    if (!r.ok) return H.json(res, r.estado || 500, { ok: false, codigo: r.codigo, error: r.error });
-                    return H.json(res, 200, { ok: true, estudioId: s.cuentaId, actualizado: new Date().toISOString() });
-                } catch (e) {
-                    return H.json(res, 500, { ok: false, error: 'No pudimos guardar tu estudio.' });
-                }
-            }
-            res.setHeader('Allow', 'GET, PUT');
-            return H.json(res, 405, { ok: false, error: 'Método no permitido.' });
-        };
-    }
+    const tabla = { entrar, verificar, sesion, salir, estado, empresa, empresas, 'datos-personales': datosPersonales, actividad, equipo: equipoRuta, 'portal-gestion': portalGestion, 'portal-datos': portalDatos, trabajador, prestamos, ausencias, meses, mes, honorarios, 'enlace-liquidacion': enlaceLiquidacion, 'enlaces-liquidacion': enlacesLiquidacion, liquidacion: liquidacionPublica, comentario, 'avisos-correo': avisosCorreo, 'avisos-cron': avisosCron, 'avisos-baja': avisosBaja, documento, documentos, vacaciones, vacacion, comprar, desbloqueo, importar, exportar, 'borrar-cuenta': borrarCuenta, 'sii-empresas': siiEmpresas, 'sii-estado': siiEstado, 'sii-credenciales': siiCredenciales, 'sii-sync': siiSync, 'sii-sync-all': siiSyncAll, 'sii-datos': siiDatos, 'sii-acuse': siiAcuse, 'mcp-tokens': mcpTokens, 'sii-webhooks': siiWebhooks, 'gateway-webhook': gatewayWebhook, 'portal-estudio': portalEstudioRuta, 'portal-estudio-buzon': portalEstudioBuzonRuta, estudio: estudioRuta };
 
     return async function manejar(req, res) {
         const ruta = typeof req.query?.ruta === 'string' ? req.query.ruta : '';

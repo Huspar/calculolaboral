@@ -11,6 +11,7 @@
  * - http://localhost:3000/__dev/avisos  corre la tarea diaria de avisos por correo (los correos se imprimen y quedan en /__dev/ultimos-avisos).
  * - Suite Contadores: http://localhost:3000/demo-contadores usa /api/studio-proxy (el de produccion) con la misma sesion de memoria
  *   y un SII Gateway SIMULADO en memoria (empresas por cuenta). /__dev/gateway muestra lo guardado; las claves no se guardan.
+ *   El estudio de la Suite se guarda cifrado en memoria (GET|PUT /api/pyme/estudio); /__dev/estudios dice cuantos hay y su tamaño.
  * - El piloto gratuito (hasta el 31-dic-2026) esta activo: toda cuenta tiene el cupo y los beneficios del Pase de 12 meses. Para probar
  *   el limite de 1 trabajador sin pase: PYME_PILOTO_FIN=1 node tools/dev_pyme.js
  * - Las opiniones del piloto (boton «Tu opinion») se guardan en memoria; el aviso por correo se imprime y queda en /__dev/ultimas-opiniones.
@@ -93,7 +94,20 @@ const comentarios = require('../api/_pyme/comentarios').crear({
     almacen, destino: ['contacto@calculolaboral.cl'],
     enviar: async (m) => { opiniones.push(m); console.log('\n[correo simulado] opinion para ' + m.to + ' | ' + m.asunto + (m.reply_to ? ' | responder a ' + m.reply_to : '') + '\n'); }
 });
-const rutas = crearRutas({ auth, datos, env: { VERCEL_ENV: 'development' }, siteUrl: SITIO, pase, avisos, enlaces, comentarios });
+// Estudio de la Suite: el mismo servicio de produccion (api/_estudio/datos.js) con el cifrado real y filas en memoria
+const filasEstudio = new Map();
+const estudio = require('../api/_estudio/datos').crear({
+    cifrado,
+    consulta: async (texto, params) => {
+        if (/^\s*SELECT/i.test(texto)) {
+            const f = filasEstudio.get(params[0]);
+            return f ? [{ datos_cifrados: f.datos, version_clave: f.version, actualizado: f.actualizado }] : [];
+        }
+        filasEstudio.set(params[0], { datos: params[1], version: params[2], actualizado: new Date().toISOString() });
+        return [];
+    }
+});
+const rutas = crearRutas({ auth, datos, env: { VERCEL_ENV: 'development' }, siteUrl: SITIO, pase, avisos, enlaces, comentarios, estudio });
 // Los manejadores de produccion (flow-confirm) piden el servicio del Pase a servicios.js: se les entrega el de memoria
 if (SANDBOX) { const rs = require.resolve('../api/_pyme/servicios'); require.cache[rs] = { id: rs, filename: rs, loaded: true, exports: { pase: () => pase, almacen: () => almacen } }; }
 
@@ -180,6 +194,7 @@ http.createServer(async (req, res) => {
             almacen._estado.pases.push({ cuentaId: cuenta.id, producto: url.searchParams.get('producto') === 'pyme12' ? 'pyme12' : 'pyme3', ordenFlow: 'DEV-PASE-' + Date.now(), desde: new Date(Date.now() - 86400000).toISOString(), vence: new Date(Date.now() + 30 * 86400000).toISOString() });
             return res.end('Pase de 30 dias agregado a ' + correo);
         }
+        if (url.pathname === '/__dev/estudios') { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify([...filasEstudio].map(([cuenta, f]) => ({ cuenta, bytesCifrados: f.datos.length, actualizado: f.actualizado })))); }
         if (url.pathname === '/__dev/gateway') { res.setHeader('Content-Type', 'application/json'); return res.end(JSON.stringify(gatewayDev, null, 2)); }
         if (url.pathname === '/api/studio-proxy') {
             req.query = Object.fromEntries(url.searchParams);

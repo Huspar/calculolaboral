@@ -84,12 +84,12 @@ caso('GET y PUT /api/pyme/estudio respetan X-CL-Estudio y permisos lectura vs co
         estudio: {
             async leer(cuentaId) {
                 vistoCuentaId = cuentaId;
-                return guardado || { ok: true, datos: { clientes: [{ id: 'c1', razonSocial: 'Demo' }] }, actualizadoEn: '2026-11-18T12:00:00Z' };
+                return guardado || { ok: true, datos: { suite: { clients: [{ id: 'c1', name: 'Demo' }] } }, actualizado: '2026-11-18T12:00:00Z' };
             },
             async guardar(cuentaId, body) {
                 vistoCuentaId = cuentaId;
-                guardado = { ok: true, datos: body, actualizadoEn: '2026-11-18T12:05:00Z' };
-                return { ok: true, actualizadoEn: '2026-11-18T12:05:00Z' };
+                guardado = { ok: true, datos: body, actualizado: '2026-11-18T12:05:00Z' };
+                return { ok: true };
             }
         }
     });
@@ -101,7 +101,7 @@ caso('GET y PUT /api/pyme/estudio respetan X-CL-Estudio y permisos lectura vs co
     );
     assert.strictEqual(getRes.out.status, 200, JSON.stringify(getRes.out.body));
     assert.strictEqual(vistoCuentaId, OWNER_UUID);
-    assert.strictEqual(getRes.out.body.datos.clientes[0].id, 'c1');
+    assert.strictEqual(getRes.out.body.suite.clients[0].id, 'c1');
 
     const putRes = resMock();
     await manejar(
@@ -109,12 +109,13 @@ caso('GET y PUT /api/pyme/estudio respetan X-CL-Estudio y permisos lectura vs co
             method: 'PUT',
             query: { ruta: 'estudio' },
             headers: { cookie: 'cl_pyme=tok', 'x-cl-pyme': '1', 'content-type': 'application/json', 'x-cl-estudio': OWNER_UUID, origin: 'https://calculolaboral.cl' },
-            body: { datos: { clientes: [{ id: 'c1', razonSocial: 'Actualizada' }] } }
+            body: { suite: { clients: [{ id: 'c1', name: 'Actualizada' }] } }
         },
         putRes
     );
     assert.strictEqual(putRes.out.status, 200, JSON.stringify(putRes.out.body));
-    assert.strictEqual(guardado.datos.clientes[0].razonSocial, 'Actualizada');
+    assert.strictEqual(vistoCuentaId, OWNER_UUID);
+    assert.strictEqual(guardado.datos.suite.clients[0].name, 'Actualizada');
 
     // Rol lectura no puede escribir (403)
     rolColega = 'lectura';
@@ -124,7 +125,7 @@ caso('GET y PUT /api/pyme/estudio respetan X-CL-Estudio y permisos lectura vs co
             method: 'PUT',
             query: { ruta: 'estudio' },
             headers: { cookie: 'cl_pyme=tok', 'x-cl-pyme': '1', 'content-type': 'application/json', 'x-cl-estudio': OWNER_UUID, origin: 'https://calculolaboral.cl' },
-            body: { datos: { clientes: [] } }
+            body: { suite: { clients: [] } }
         },
         denyRes
     );
