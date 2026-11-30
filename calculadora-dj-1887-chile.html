@@ -149,6 +149,21 @@ window.addEventListener('load', function () {
     <link rel="stylesheet" href="/assets/css/polish.css?v=1.8.0">
 </head>
 <body class="min-h-screen flex flex-col">
+<!-- 1. TOP TICKER: Live Official Economic Indicators (Pine Forest Deep) -->
+    <div style="background-color: var(--teal-forest-deep);" class="text-white text-xs py-2 border-b border-white/10 no-print">
+        <div class="site-container max-w-[1240px] mx-auto px-4 sm:px-6 flex flex-col sm:flex-row justify-between items-center gap-2">
+            <div class="hidden sm:flex items-center gap-2">
+                <span class="font-medium text-slate-200">Ley 40 Horas (42h en 2026), fórmulas según el Código del Trabajo</span>
+            </div>
+            <div class="flex items-center gap-4 font-mono-num text-xs text-slate-300">
+                <span>UF: <strong class="uf-value text-white font-bold">$41.322,93</strong></span>
+                <span class="text-white/50">|</span>
+                <span>UTM: <strong class="utm-value text-white font-bold">$72.440</strong></span>
+                <span class="text-white/50">|</span>
+                <span>IMM: <strong class="text-white font-bold">$553.553</strong></span>
+            </div>
+        </div>
+    </div>
 
     <header class="sticky top-0 w-full z-50 bg-white border-b border-slate-200/90 no-print shadow-xs">
         <div class="site-container max-w-[1240px] mx-auto px-4 sm:px-6">
@@ -648,6 +663,8 @@ window.addEventListener('load', function () {
     <script src="/js/print_brand.js?v=1.3.0"></script>
     <script src="/js/medir_promo.js?v=1.0.0" defer></script>
     <script src="/js/dj1887_web.js?v=1.1.0" defer></script>
+    <script src="/js/constants.js?v=2.2.0"></script>
+    <script src="/js/indicators.js?v=2.10.0"></script>
     <script src="/js/origen.js?v=1.0.0" defer></script>
     <script src="/js/motion.js?v=1.0.0" defer></script>
 </body>
