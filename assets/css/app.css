@@ -2527,6 +2527,8 @@ a.cal-ev:hover { filter: brightness(0.97); }
 .rs-bor-cuenta { margin: 4px 0 8px; }
 .rs-bor-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 .rs-bor-desde-paso { margin: 14px 0 0; }
+.rs-bor-campos input[aria-invalid="true"] { border-color: #e11d48; }
+.rs-bor-mes-aviso { margin: 6px 0 0; }
 @media (max-width: 640px) {
     .rs-consulta-form .campo-mini, .rs-consulta-form .campo-mini input[type="text"], .rs-consulta-form .campo-mini input[type="date"] { width: 100%; }
     .rs-consulta-form .btn { width: 100%; }

@@ -27,6 +27,11 @@
         // dibujar() rehace toda la pantalla, así que todo lo escrito se lee de aquí y no del DOM.
         var bor = { abierto: false, caso: '', datos: {}, texto: '', editado: false, copiado: false };
         var formCons = { codigo: '', tema: '', fecha: '', insistir: '' };
+        var claveEmpresa = null; // si cambia la empresa (o la cuenta), el borrador y el registro a medio escribir se descartan
+        function vaciarBorrador() {
+            bor = { abierto: false, caso: '', datos: {}, texto: '', editado: false, copiado: false };
+            formCons = { codigo: '', tema: '', fecha: '', insistir: '' };
+        }
 
         function $(id) { return document.getElementById(id); }
         function ruta() { var e = ctx.getEstado(); return R.normalizar(e && e.rutaSii); }
@@ -130,6 +135,8 @@
             if (rh) rh.hidden = !bor.editado || bor.caso === 'libre';
         }
 
+        function mesesMalos() { return ['desde', 'hasta'].some(function (k) { return bor.datos[k] && !R.mesIso(bor.datos[k]); }); }
+
         function campoBorrador(f) {
             var v = bor.datos[f.id], id = 'rs-bor-' + f.id;
             if (f.tipo === 'medios') {
@@ -139,7 +146,10 @@
                 }).join('') + '</fieldset>';
             }
             var val = esc(v || '');
-            if (f.tipo === 'mes') return '<label class="campo-mini">' + esc(f.etiqueta) + '<input type="month" id="' + id + '" data-rs-bor-campo="' + f.id + '" value="' + val + '" max="' + esc(ctx.hoyIso().slice(0, 7)) + '"></label>';
+            if (f.tipo === 'mes') {
+                var malo = v && !R.mesIso(v);
+                return '<label class="campo-mini">' + esc(f.etiqueta) + '<input type="month" id="' + id + '" data-rs-bor-campo="' + f.id + '" data-rs-bor-mes="1" value="' + val + '" max="' + esc(ctx.hoyIso().slice(0, 7)) + '" placeholder="MM/AAAA"' + (malo ? ' aria-invalid="true"' : '') + '></label>';
+            }
             if (f.tipo === 'numero' || f.tipo === 'pesos') return '<label class="campo-mini">' + esc(f.etiqueta) + '<input type="text" id="' + id + '" data-rs-bor-campo="' + f.id + '" value="' + val + '" maxlength="' + (f.max + 4) + '" inputmode="numeric" autocomplete="off"></label>';
             return '<label class="campo-mini rs-bor-largo">' + esc(f.etiqueta) + '<input type="text" id="' + id + '" data-rs-bor-campo="' + f.id + '" value="' + val + '" maxlength="' + f.max + '" autocomplete="off"></label>';
         }
@@ -150,12 +160,14 @@
                 return '<div class="rs-borrador rs-borrador-cerrado"><button type="button" class="btn btn-chico" data-rs-bor-abrir="1"><span class="material-icons" aria-hidden="true">edit_note</span>Armar el borrador de una consulta</button>' +
                     '<span class="texto-ayuda">Te ayudamos a escribirla dentro de los 1.500 caracteres que admite el formulario del SII.</span></div>';
             }
+            if (!bor.editado) regenerar(r); // así el texto sigue a las respuestas y pasos marcados de este momento
             var c = casoDef(bor.caso), cont = textoContador();
             var h = '<div class="rs-borrador" id="rs-borrador"><div class="rs-borrador-head"><p class="h-seccion">Borrador de consulta</p><button type="button" class="btn-texto" data-rs-bor-cerrar="1">Cerrar</button></div>' +
                 '<label class="campo-mini rs-bor-caso">Sobre qué es tu consulta<select id="rs-bor-caso" data-rs-bor-caso="1"><option value=""' + (c ? '' : ' selected') + '>Elige una opción</option>' +
                 R.CASOS_CONSULTA.map(function (k) { return '<option value="' + k.id + '"' + (bor.caso === k.id ? ' selected' : '') + '>' + esc(k.titulo) + '</option>'; }).join('') + '</select></label>';
             if (c) {
-                if (c.campos.length) h += '<div class="rs-bor-campos">' + c.campos.map(campoBorrador).join('') + '</div>';
+                if (c.campos.length) h += '<div class="rs-bor-campos">' + c.campos.map(campoBorrador).join('') + '</div>' +
+                    '<p class="texto-ayuda pm-error rs-bor-mes-aviso" id="rs-bor-mes-aviso"' + (mesesMalos() ? '' : ' hidden') + '>No entendimos uno de los meses. Escríbelo como 08/2026; mientras tanto no aparece en el borrador.</p>';
                 if (c.id !== 'libre') h += '<p class="texto-ayuda rs-bor-nota">El borrador usa tus respuestas de «Tu situación» y los pasos que marcaste. Lo que respondiste «No sé» o dejaste en blanco no aparece. No pongas tu RUT ni tu clave: el formulario del SII ya sabe quién eres.</p>';
                 h += '<label class="rs-bor-texto-label" for="rs-bor-texto">Texto para pegar en el SII' + (c.id === 'libre' ? '' : ' (puedes corregirlo)') + '</label>' +
                     '<textarea id="rs-bor-texto" rows="10" spellcheck="true"' + (c.id === 'libre' ? ' placeholder="Cuenta tu caso en pocas líneas: qué vendes, desde cuándo, cuánto y qué documentos tienes autorizados. Termina con tus preguntas, numeradas."' : '') + '>' + esc(bor.texto) + '</textarea>' +
@@ -243,6 +255,10 @@
         function dibujar() {
             var caja = $('rs-cuerpo');
             if (!caja) return;
+            var est = ctx.getEstado() || {};
+            var clave = String(est.empresaId || '');
+            if (claveEmpresa !== null && clave !== claveEmpresa) vaciarBorrador();
+            claveEmpresa = clave;
             var r = ruta(), e = R.estados(r), res = R.resumen(r);
             var av = $('rs-avance');
             if (av) {
@@ -306,6 +322,11 @@
             var campo = t.getAttribute('data-rs-bor-campo');
             if (campo) {
                 bor.datos[campo] = t.value;
+                if (t.hasAttribute('data-rs-bor-mes')) {
+                    if (t.value && !R.mesIso(t.value)) t.setAttribute('aria-invalid', 'true'); else t.removeAttribute('aria-invalid');
+                    var av = $('rs-bor-mes-aviso');
+                    if (av) av.hidden = !mesesMalos();
+                }
                 regenerar();
                 var ta = $('rs-bor-texto');
                 if (ta && !bor.editado) ta.value = bor.texto;
@@ -360,7 +381,7 @@
             if (t.hasAttribute('data-rs-bor-abrir')) { abrirBorrador(''); return; }
             if ((id = t.getAttribute('data-rs-bor-desde-paso'))) { abrirBorrador(id); return; }
             if (t.hasAttribute('data-rs-bor-cerrar')) {
-                bor = { abierto: false, caso: '', datos: {}, texto: '', editado: false, copiado: false };
+                bor = { abierto: false, caso: '', datos: {}, texto: '', editado: false, copiado: false }; // el registro de consultas no se toca
                 dibujar();
                 var ab = document.querySelector('[data-rs-bor-abrir]');
                 if (ab) ab.focus();

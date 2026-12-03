@@ -274,9 +274,11 @@ Botón «Armar el borrador de la consulta» en los pasos 4 y 7, y «Armar el bor
 
 **Contexto (frases que se agregan solo si corresponden):**
 - «Soy persona natural y {vendo productos | presto servicios | vendo productos y presto servicios} {por internet | en un local | a domicilio o en terreno}.» (con empresa: «Consulto por mi empresa: …»)
-- «Hice el inicio de actividades (o la ampliación de giro) el {fecha}.» si el paso 2 está marcado; si no, según la respuesta: «Tengo inicio de actividades para lo que vendo.» / «Tengo inicio de actividades solo para boletas de honorarios.» / «Todavía no hago el inicio de actividades para estas ventas.»
+- Si el paso 2 está marcado: «Ya hice la ampliación de giro para estas ventas.» (si respondió que tiene inicio solo para honorarios) o «Ya hice el inicio de actividades para estas ventas.». Sin fecha: la de la marca puede no ser la del trámite. Si no está marcado, según la respuesta: «Tengo inicio de actividades para lo que vendo.» / «Tengo inicio de actividades solo para boletas de honorarios.» / «Todavía no hago el inicio de actividades para estas ventas.»
 - «Tengo autorizada la factura electrónica.» si respondió que sí.
-- «Estoy inscrito en el sistema de boleta electrónica del SII.» si el paso 5 está marcado.
+- «Ya puedo emitir boleta electrónica.» si el paso 5 está marcado.
+
+Mientras no se corrija a mano, el texto se vuelve a armar cada vez que cambian las respuestas o los pasos marcados. Los meses se aceptan como 08/2026, 2026-08 o «agosto 2026» (Firefox y Safari de escritorio muestran el campo como texto); si no se entienden, se avisa y el período no aparece.
 
 **Caso «Ventas que hice sin boleta»** (campos: desde, hasta, cuántas ventas, monto total, cómo te pagaron, algo más):
 

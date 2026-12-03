@@ -354,9 +354,20 @@ caso('el borrador solo afirma lo respondido: «no sé» y sin responder no apare
     assert.ok(/Tengo inicio de actividades solo para boletas de honorarios\./.test(t));
     assert.ok(!/factura/.test(t), 'factura «no» no se menciona');
     const pasos = R.borradorConsulta('regimen', {}, RUTAS_PRUEBA[3]);
-    assert.ok(/el 03-12-2026/.test(pasos) && /boleta electrónica/.test(pasos));
+    assert.ok(/Ya hice el inicio de actividades para estas ventas\./.test(pasos) && /Ya puedo emitir boleta electrónica\./.test(pasos), pasos);
+    assert.ok(!/\d{2}-\d{2}-\d{4}/.test(pasos), 'la fecha de la marca no se afirma');
+    const honor = R.borradorConsulta('regimen', {}, { respuestas: { inicio: 'honorarios' }, pasos: { inicio: { fecha: '2026-12-03', nota: '' } } });
+    assert.ok(/Ya hice la ampliación de giro para estas ventas\./.test(honor), honor);
     assert.strictEqual(R.borradorConsulta('libre', { detalle: 'hola' }, {}), '');
     assert.strictEqual(R.borradorConsulta('otro', {}, {}), '');
+});
+
+caso('los meses se entienden aunque el navegador muestre el campo como texto', () => {
+    [['2026-08', '2026-08'], ['2026-8', '2026-08'], ['08/2026', '2026-08'], ['8-2026', '2026-08'], ['agosto 2026', '2026-08'], ['Agosto de 2026', '2026-08'], ['sept 2026', '2026-09'], ['setiembre 2026', '2026-09'], ['dic. 2026', ''], ['13/2026', ''], ['2026', ''], ['', ''], ['hola', '']]
+        .forEach(([e, s]) => assert.strictEqual(R.mesIso(e), s, e));
+    const t = R.borradorConsulta('ventas-sin-boleta', { desde: '11/2026', hasta: 'agosto 2026' }, {});
+    assert.ok(/entre agosto de 2026 y noviembre de 2026/.test(t), t);
+    assert.ok(/^Hice ventas sin emitir boleta\. /.test(R.borradorConsulta('ventas-sin-boleta', { desde: 'x', hasta: 'y' }, {})));
 });
 
 caso('el contador cuenta los saltos de línea como dos caracteres', () => {

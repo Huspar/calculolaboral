@@ -328,12 +328,26 @@
     /** Largo como lo contaría un formulario que guarda los saltos de línea como dos caracteres. */
     function largoConsulta(texto) { texto = String(texto || ''); return texto.length + (texto.match(/\n/g) || []).length; }
 
+    /**
+     * Mes en 'AAAA-MM' desde lo que escriba la persona. Firefox y Safari de escritorio muestran <input type="month">
+     * como texto, así que se acepta también «08/2026», «8-2026», «2026-8» y «agosto 2026». Si no se entiende, ''.
+     */
+    function mesIso(v) {
+        var s = String(v || '').trim().toLowerCase(), a, m, x;
+        if ((x = /^(\d{4})\s*[-/.]\s*(\d{1,2})$/.exec(s))) { a = +x[1]; m = +x[2]; }
+        else if ((x = /^(\d{1,2})\s*[-/.]\s*(\d{4})$/.exec(s))) { a = +x[2]; m = +x[1]; }
+        else if ((x = /^([a-záéíóú]+)\s*(?:de\s*|del\s*)?(\d{4})$/.exec(s))) {
+            a = +x[2];
+            m = MESES.findIndex ? MESES.findIndex(function (n) { return n === x[1] || (x[1].length >= 3 && n.indexOf(x[1]) === 0) || (x[1] === 'setiembre' && n === 'septiembre'); }) + 1 : 0;
+        }
+        if (!a || !m || m < 1 || m > 12 || a < 2000 || a > 2100) return '';
+        return a + '-' + (m < 10 ? '0' + m : m);
+    }
     function nombreMesLargo(p) {
         var m = /^(\d{4})-(\d{2})$/.exec(p || '');
         return m && Number(m[2]) >= 1 && Number(m[2]) <= 12 ? MESES[Number(m[2]) - 1] + ' de ' + m[1] : '';
     }
     function miles(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
-    function dmyIso(iso) { var a = iso.split('-'); return a[2] + '-' + a[1] + '-' + a[0]; }
     function corto(s, max) { return String(s || '').replace(/\s+/g, ' ').trim().slice(0, max); }
     function entero(v, maxDig) { var s = String(v || '').replace(/\D/g, '').slice(0, maxDig); return s && Number(s) > 0 ? Number(s) : 0; }
     function listaY(items) { return items.length <= 1 ? items.join('') : items.slice(0, -1).join(', ') + ' y ' + items[items.length - 1]; }
@@ -347,12 +361,12 @@
         if (quien && actividad) frases.push(quien + (r.tipo === 'natural' ? ' y ' : ': ') + actividad + (canal ? ' ' + canal : '') + '.');
         else if (quien) frases.push(quien + '.');
         else if (actividad) frases.push(actividad.charAt(0).toUpperCase() + actividad.slice(1) + (canal ? ' ' + canal : '') + '.');
-        if (n.pasos.inicio) frases.push('Hice el inicio de actividades (o la ampliación de giro) el ' + dmyIso(n.pasos.inicio.fecha) + '.');
+        if (n.pasos.inicio) frases.push(r.inicio === 'honorarios' ? 'Ya hice la ampliación de giro para estas ventas.' : 'Ya hice el inicio de actividades para estas ventas.');
         else if (r.inicio === 'si') frases.push('Tengo inicio de actividades para lo que vendo.');
         else if (r.inicio === 'honorarios') frases.push('Tengo inicio de actividades solo para boletas de honorarios.');
         else if (r.inicio === 'no') frases.push('Todavía no hago el inicio de actividades para estas ventas.');
         if (r.factura === 'si') frases.push('Tengo autorizada la factura electrónica.');
-        if (n.pasos.documento) frases.push('Estoy inscrito en el sistema de boleta electrónica del SII.');
+        if (n.pasos.documento) frases.push('Ya puedo emitir boleta electrónica.');
         return frases.join(' ');
     }
 
@@ -362,8 +376,9 @@
         var partes = [], ctx = contexto(n);
         if (caso === 'ventas-sin-boleta') {
             if (ctx) partes.push(ctx);
-            var desde = nombreMesLargo(d.desde), hasta = nombreMesLargo(d.hasta);
-            if (desde && hasta && d.hasta < d.desde) { var t = desde; desde = hasta; hasta = t; }
+            var isoD = mesIso(d.desde), isoH = mesIso(d.hasta);
+            if (isoD && isoH && isoH < isoD) { var t = isoD; isoD = isoH; isoH = t; }
+            var desde = nombreMesLargo(isoD), hasta = nombreMesLargo(isoH);
             var periodo = desde && hasta && desde !== hasta ? 'entre ' + desde + ' y ' + hasta : desde ? 'desde ' + desde : hasta ? 'hasta ' + hasta : '';
             var cant = entero(d.cantidad, 6), monto = entero(d.monto, 12);
             var medios = MEDIOS.filter(function (m) { return d.medios && d.medios.indexOf(m[0]) >= 0; }).map(function (m) { return m[1]; });
@@ -390,7 +405,7 @@
         return partes.join('\n\n');
     }
 
-    var api = { REVISADO: REVISADO, PREGUNTAS: PREGUNTAS, PASOS: PASOS, IDS: IDS, DIAS_INSISTIR: DIAS_INSISTIR, normalizar: normalizar, estados: estados, resumen: resumen, respondida: respondida, plazoF29: plazoF29, sugerirInsistir: sugerirInsistir, consultasPorInsistir: consultasPorInsistir, eventosMes: eventosMes, LIMITE_CONSULTA: LIMITE_CONSULTA, CASOS_CONSULTA: CASOS_CONSULTA, MEDIOS: MEDIOS, largoConsulta: largoConsulta, borradorConsulta: borradorConsulta };
+    var api = { REVISADO: REVISADO, PREGUNTAS: PREGUNTAS, PASOS: PASOS, IDS: IDS, DIAS_INSISTIR: DIAS_INSISTIR, normalizar: normalizar, estados: estados, resumen: resumen, respondida: respondida, plazoF29: plazoF29, sugerirInsistir: sugerirInsistir, consultasPorInsistir: consultasPorInsistir, eventosMes: eventosMes, LIMITE_CONSULTA: LIMITE_CONSULTA, CASOS_CONSULTA: CASOS_CONSULTA, MEDIOS: MEDIOS, largoConsulta: largoConsulta, borradorConsulta: borradorConsulta, mesIso: mesIso };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.CLRutaSii = api;
 })(typeof window !== 'undefined' ? window : this);
