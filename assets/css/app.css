@@ -346,7 +346,7 @@ tr[aria-current="true"] .celda-nombre strong { color: var(--forest); }
 .lq-field { display: grid; gap: 5px; min-width: 0; align-content: start; }
 .lq-field label, .lq-label { font-size: 13px; font-weight: 600; color: var(--ink-2); }
 .lq-opt { font-weight: 400; color: var(--faint); }
-.app input[type="text"], .app input[type="number"], .app input[type="email"], .app input[type="date"], .app select, .app textarea,
+.app input[type="text"], .app input[type="number"], .app input[type="email"], .app input[type="date"], .app input[type="month"], .app select, .app textarea,
 .app-dialogo input[type="text"], .app-dialogo input[type="number"], .app-dialogo input[type="email"], .app-dialogo input[type="date"], .app-dialogo select, .app-dialogo textarea,
 .entrada input[type="email"] {
     width: 100%; min-width: 0; height: 40px; padding: 0 12px;
@@ -369,7 +369,7 @@ tr[aria-current="true"] .celda-nombre strong { color: var(--forest); }
 .app input:hover, .app select:hover, .app textarea:hover, .app-dialogo input:hover, .app-dialogo select:hover, .app-dialogo textarea:hover { border-color: var(--line-3); }
 .app input:focus, .app select:focus, .app textarea:focus, .app-dialogo input:focus, .app-dialogo select:focus, .app-dialogo textarea:focus, .entrada input:focus { outline: 2px solid var(--forest); outline-offset: 1px; border-color: var(--forest); }
 .app input[aria-invalid="true"], .app select[aria-invalid="true"], .app textarea[aria-invalid="true"] { border-color: var(--risk); }
-.app input[data-tipo="pesos"], .app input[data-tipo="uf"], .app input[data-tipo="num"], .app input[data-tipo="dec"], .app input[data-tipo="rut"], .app input[type="date"], .app-dialogo input[data-tipo="pesos"], .lq-row input[data-campo="monto"] { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.app input[data-tipo="pesos"], .app input[data-tipo="uf"], .app input[data-tipo="num"], .app input[data-tipo="dec"], .app input[data-tipo="rut"], .app input[type="date"], .app input[type="month"], .app-dialogo input[data-tipo="pesos"], .lq-row input[data-campo="monto"] { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .pm-check label { display: flex; gap: 10px; align-items: flex-start; font-weight: 500; color: var(--ink-2); cursor: pointer; font-size: 13.5px; }
 .pm-check input[type="checkbox"] { width: 18px; height: 18px; margin-top: 1px; accent-color: var(--forest); flex: none; }
 .pm-error { font-size: 12.5px; font-weight: 600; color: var(--risk); }
@@ -833,7 +833,7 @@ a.cal-ev:hover { filter: brightness(0.97); }
     .segmento label { min-height: 44px; }
     .pestanas a { height: 44px; }
     .pm-check label { min-height: 44px; align-items: center; }
-    .app input[type="text"], .app input[type="number"], .app input[type="email"], .app input[type="url"], .app input[type="date"], .app select, .app textarea, .entrada input[type="email"] { height: 44px; font-size: 16px; }
+    .app input[type="text"], .app input[type="number"], .app input[type="email"], .app input[type="url"], .app input[type="date"], .app input[type="month"], .app select, .app textarea, .entrada input[type="email"] { height: 44px; font-size: 16px; }
     .app textarea { height: auto; }
     .app .app-mes select { font-size: 15px; height: 44px; }
     /* Liquidaciones del mes en celular: cada trabajador es una ficha con sus acciones debajo, sin desplazamiento lateral */
@@ -2507,9 +2507,34 @@ a.cal-ev:hover { filter: brightness(0.97); }
 .rs-consulta-form .rs-c-tema { flex: 1 1 16rem; }
 .rs-consulta-form .rs-c-tema input[type="text"] { width: 100%; }
 .rs-consulta-nota { margin: 10px 0 0; max-width: 72ch; }
+/* Borrador de consulta al SII (fase 3) */
+.rs-borrador { margin: 4px 0 18px; padding: 14px 16px; border: 1px solid var(--cl-border, #e2e8f0); border-radius: 12px; background: var(--cl-canvas, #F8FAF9); }
+.rs-borrador-cerrado { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.rs-borrador-cerrado .btn .material-icons, .rs-bor-desde-paso .btn .material-icons, .rs-bor-acciones .btn .material-icons { font-size: 18px; margin-right: 6px; vertical-align: -4px; }
+.rs-borrador-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; }
+.rs-borrador-head .h-seccion { margin: 0; }
+.rs-bor-caso select { min-width: 18rem; }
+.rs-bor-campos { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; margin: 12px 0 4px; }
+.rs-bor-campos .campo-mini input[type="month"], .rs-bor-campos .campo-mini input[type="text"] { width: 12rem; }
+.rs-bor-campos .rs-bor-largo { flex: 1 1 100%; }
+.rs-bor-campos .rs-bor-largo input[type="text"] { width: 100%; }
+.rs-bor-medios { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+.rs-bor-medios legend { font-size: 12px; color: var(--cl-ink-soft, #475569); margin-bottom: 4px; padding: 0; }
+.rs-bor-check { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; }
+.rs-bor-nota { margin: 8px 0; max-width: 72ch; }
+.rs-bor-texto-label { display: block; font-size: 12px; font-weight: 600; margin: 12px 0 4px; }
+#rs-bor-texto { width: 100%; min-height: 12rem; padding: 10px 12px; border: 1px solid var(--cl-border, #cbd5e1); border-radius: 10px; background: #fff; font: inherit; font-size: 14px; line-height: 1.5; resize: vertical; }
+.rs-bor-cuenta { margin: 4px 0 8px; }
+.rs-bor-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.rs-bor-desde-paso { margin: 14px 0 0; }
+.rs-bor-campos input[aria-invalid="true"] { border-color: #e11d48; }
+.rs-bor-mes-aviso { margin: 6px 0 0; }
 @media (max-width: 640px) {
     .rs-consulta-form .campo-mini, .rs-consulta-form .campo-mini input[type="text"], .rs-consulta-form .campo-mini input[type="date"] { width: 100%; }
     .rs-consulta-form .btn { width: 100%; }
+    .rs-bor-caso, .rs-bor-caso select, .rs-bor-campos .campo-mini, .rs-bor-campos .campo-mini input[type="month"], .rs-bor-campos .campo-mini input[type="text"] { width: 100%; min-width: 0; }
+    .rs-bor-acciones .btn { width: 100%; justify-content: center; }
+    .rs-borrador { padding: 12px; }
 }
 .rs-franja > .material-icons { color: var(--amber-icon); font-size: 20px; }
 .rs-franja p { flex: 1; margin: 0; font-size: 14px; color: var(--ink); }

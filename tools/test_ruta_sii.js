@@ -310,4 +310,87 @@ caso('PUT /ruta-sii guarda las consultas cifradas y las devuelve en el estado', 
     assert.ok(r.json.errores && r.json.errores.consultas);
 });
 
+// ---------- Borrador de consulta (fase 3) ----------
+const PROHIBIDAS = ['evita multas', 'garantiza', 'cumplimiento total', '100%', 'abogado', 'oficial', 'escribe tu clave', 'ingresa tu clave', 'undefined', 'null', 'nan', '$0', '$.', ' : ', '..', ',,', ' .', ' ,'];
+const RUTAS_PRUEBA = [
+    {},
+    { respuestas: TODAS },
+    { respuestas: { tipo: 'natural', inicio: 'nose', vende: 'nose', canal: 'nose', factura: 'nose', ventasSinBoleta: 'nose' } },
+    { respuestas: { tipo: 'empresa', inicio: 'si', vende: 'ambos', canal: 'terreno', factura: 'si', ventasSinBoleta: 'si' }, pasos: { inicio: { fecha: '2026-12-03', nota: '' }, documento: { fecha: '2026-12-03', nota: '' } } }
+];
+const DATOS_PRUEBA = [
+    {},
+    { desde: '2026-11', hasta: '2026-08' },
+    { hasta: '2026-11' },
+    { desde: 'basura', hasta: '2026-13', cantidad: 'abc', monto: '-5', medios: ['bitcoin'] },
+    { desde: '2026-10', hasta: '2026-10', cantidad: '1', monto: '1', medios: ['efectivo'] },
+    { desde: '2020-01', hasta: '2026-11', cantidad: '9'.repeat(40), monto: '9'.repeat(40), medios: ['transferencia', 'tarjeta', 'efectivo'], otrosIngresos: 'ñ'.repeat(5000), detalle: 'x\n'.repeat(5000) }
+];
+
+caso('el borrador nunca pasa los 1.500 caracteres ni deja datos vacíos o palabras prohibidas', () => {
+    let peor = 0;
+    R.CASOS_CONSULTA.filter(c => c.id !== 'libre').forEach(c => RUTAS_PRUEBA.forEach(ru => DATOS_PRUEBA.forEach(d => {
+        const t = R.borradorConsulta(c.id, d, ru);
+        assert.ok(t.length > 50, c.id + ': borrador vacío');
+        const n = R.largoConsulta(t);
+        peor = Math.max(peor, n);
+        assert.ok(n <= R.LIMITE_CONSULTA - 300, c.id + ': ' + n + ' caracteres, sin margen');
+        const bajo = t.toLowerCase();
+        PROHIBIDAS.forEach(f => assert.ok(bajo.indexOf(f) < 0, c.id + ' contiene «' + f + '»:\n' + t));
+        assert.ok(/\?/.test(t) && /Consulto:/.test(t), c.id + ': sin preguntas');
+        assert.ok(!/\d{1,2}\.\d{3}\.\d{3}-[\dkK]/.test(t), c.id + ': parece un RUT');
+    })));
+    assert.ok(peor > 900, 'el peor caso debería acercarse al límite (' + peor + ')');
+});
+
+caso('el borrador solo afirma lo respondido: «no sé» y sin responder no aparecen', () => {
+    const vacio = R.borradorConsulta('ventas-sin-boleta', {}, {});
+    const nose = R.borradorConsulta('ventas-sin-boleta', {}, RUTAS_PRUEBA[2]);
+    assert.strictEqual(nose, vacio.replace(/^/, 'Soy persona natural.\n\n'));
+    assert.ok(!/inicio de actividades|factura|boleta electrónica/.test(vacio));
+    const t = R.borradorConsulta('ventas-sin-boleta', { desde: '2026-11', hasta: '2026-08', cantidad: '12', monto: '1234567', medios: ['efectivo', 'transferencia'] }, { respuestas: TODAS });
+    assert.ok(/entre agosto de 2026 y noviembre de 2026/.test(t), 'ordena los meses');
+    assert.ok(/unas 12 ventas, por un total aproximado de \$1\.234\.567, pagadas por transferencia bancaria y efectivo\./.test(t), t);
+    assert.ok(/Tengo inicio de actividades solo para boletas de honorarios\./.test(t));
+    assert.ok(!/factura/.test(t), 'factura «no» no se menciona');
+    const pasos = R.borradorConsulta('regimen', {}, RUTAS_PRUEBA[3]);
+    assert.ok(/Ya hice el inicio de actividades para estas ventas\./.test(pasos) && /Ya puedo emitir boleta electrónica\./.test(pasos), pasos);
+    assert.ok(!/\d{2}-\d{2}-\d{4}/.test(pasos), 'la fecha de la marca no se afirma');
+    const honor = R.borradorConsulta('regimen', {}, { respuestas: { inicio: 'honorarios' }, pasos: { inicio: { fecha: '2026-12-03', nota: '' } } });
+    assert.ok(/Ya hice la ampliación de giro para estas ventas\./.test(honor), honor);
+    assert.strictEqual(R.borradorConsulta('libre', { detalle: 'hola' }, {}), '');
+    assert.strictEqual(R.borradorConsulta('otro', {}, {}), '');
+});
+
+caso('los meses se entienden aunque el navegador muestre el campo como texto', () => {
+    [['2026-08', '2026-08'], ['2026-8', '2026-08'], ['08/2026', '2026-08'], ['8-2026', '2026-08'], ['agosto 2026', '2026-08'], ['Agosto de 2026', '2026-08'], ['sept 2026', '2026-09'], ['setiembre 2026', '2026-09'], ['dic. 2026', ''], ['13/2026', ''], ['2026', ''], ['', ''], ['hola', '']]
+        .forEach(([e, s]) => assert.strictEqual(R.mesIso(e), s, e));
+    const t = R.borradorConsulta('ventas-sin-boleta', { desde: '11/2026', hasta: 'agosto 2026' }, {});
+    assert.ok(/entre agosto de 2026 y noviembre de 2026/.test(t), t);
+    assert.ok(/^Hice ventas sin emitir boleta\. /.test(R.borradorConsulta('ventas-sin-boleta', { desde: 'x', hasta: 'y' }, {})));
+});
+
+caso('el contador cuenta los saltos de línea como dos caracteres', () => {
+    assert.strictEqual(R.largoConsulta('ab\ncd'), 6);
+    assert.strictEqual(R.largoConsulta(''), 0);
+    assert.strictEqual(R.largoConsulta(null), 0);
+});
+
+caso('cada caso del borrador apunta a un paso que pide consultar por escrito', () => {
+    R.CASOS_CONSULTA.forEach(c => {
+        if (!c.paso) return;
+        const p = R.PASOS.filter(x => x.id === c.paso)[0];
+        assert.ok(p, c.id + ': paso inexistente');
+        assert.ok(/por escrito|consulta/i.test(JSON.stringify(p)), c.id + ': el paso no habla de consultar');
+    });
+});
+
+caso('la pantalla del borrador no guarda el texto ni usa palabras prohibidas', () => {
+    const ui = fs.readFileSync(path.join(__dirname, '..', 'js', 'pyme_ruta_sii.js'), 'utf8');
+    const bajo = ui.toLowerCase();
+    ['evita multas', 'garantiza', '100%', 'abogado', 'oficial', 'localstorage', 'sessionstorage', 'gtag(', 'datalayer'].forEach(f => assert.ok(bajo.indexOf(f) < 0, 'contiene «' + f + '»'));
+    const sv = /function soloValidas[\s\S]*?\n        \}/.exec(ui)[0];
+    assert.ok(sv.indexOf('bor') < 0, 'soloValidas no debe llevar el borrador');
+});
+
 pendientes.then(() => { console.log('\n' + ok + ' pruebas correctas'); });

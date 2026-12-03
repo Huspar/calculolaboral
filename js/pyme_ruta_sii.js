@@ -1,5 +1,8 @@
 /*
- * CalculoLaboral · Asistente Pyme: pantalla «Primeros pasos SII» (/app/primeros-pasos) y su franja en Inicio (v1.1.0).
+ * CalculoLaboral · Asistente Pyme: pantalla «Primeros pasos SII» (/app/primeros-pasos) y su franja en Inicio (v1.2.0).
+ *
+ * Fase 3: «Armar el borrador de una consulta» arma el texto para el formulario de consultas del SII según el caso. El
+ * borrador vive solo en memoria (variable bor): no va al servidor, ni al almacenamiento del navegador, ni a la analítica.
  *
  * El contenido y las reglas están en js/ruta_sii_pasos.js (window.CLRutaSii). Aquí solo se dibuja y se guarda:
  * PUT /api/pyme/ruta-sii { rutaSii } con las respuestas, los pasos marcados (fecha y nota), si la franja está oculta y las
@@ -20,6 +23,15 @@
         var abiertos = {};
         var guardando = Promise.resolve();
         var borrarConsulta = '';
+        // Borrador de consulta (fase 3): vive solo en memoria, nunca se guarda ni se manda al servidor.
+        // dibujar() rehace toda la pantalla, así que todo lo escrito se lee de aquí y no del DOM.
+        var bor = { abierto: false, caso: '', datos: {}, texto: '', editado: false, copiado: false };
+        var formCons = { codigo: '', tema: '', fecha: '', insistir: '' };
+        var claveEmpresa = null; // si cambia la empresa (o la cuenta), el borrador y el registro a medio escribir se descartan
+        function vaciarBorrador() {
+            bor = { abierto: false, caso: '', datos: {}, texto: '', editado: false, copiado: false };
+            formCons = { codigo: '', tema: '', fecha: '', insistir: '' };
+        }
 
         function $(id) { return document.getElementById(id); }
         function ruta() { var e = ctx.getEstado(); return R.normalizar(e && e.rutaSii); }
@@ -108,6 +120,66 @@
             return 'c' + s;
         }
 
+        function casoDef(id) { return R.CASOS_CONSULTA.filter(function (c) { return c.id === id; })[0] || null; }
+        function regenerar(r) { if (!bor.editado) bor.texto = R.borradorConsulta(bor.caso, bor.datos, r || ruta()); }
+        function textoContador() {
+            var n = R.largoConsulta(bor.texto), pasa = n > R.LIMITE_CONSULTA;
+            function pts(x) { return String(x).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+            return { html: '<span class="mono">' + pts(n) + '</span> de <span class="mono">' + pts(R.LIMITE_CONSULTA) + '</span> caracteres' + (pasa ? ' · acórtalo antes de copiarlo' : ''), pasa: pasa };
+        }
+        function refrescarContador() {
+            var c = textoContador(), el = $('rs-bor-cuenta'), btn = document.querySelector('[data-rs-bor-copiar]');
+            if (el) { el.innerHTML = c.html; el.classList.toggle('pm-error', c.pasa); }
+            if (btn) btn.disabled = c.pasa || !bor.texto.trim();
+            var rh = document.querySelector('[data-rs-bor-rehacer]');
+            if (rh) rh.hidden = !bor.editado || bor.caso === 'libre';
+        }
+
+        function mesesMalos() { return ['desde', 'hasta'].some(function (k) { return bor.datos[k] && !R.mesIso(bor.datos[k]); }); }
+
+        function campoBorrador(f) {
+            var v = bor.datos[f.id], id = 'rs-bor-' + f.id;
+            if (f.tipo === 'medios') {
+                return '<fieldset class="rs-bor-medios"><legend>' + esc(f.etiqueta) + '</legend>' + R.MEDIOS.map(function (m) {
+                    var on = Array.isArray(v) && v.indexOf(m[0]) >= 0;
+                    return '<label class="rs-bor-check"><input type="checkbox" data-rs-bor-medio="' + m[0] + '"' + (on ? ' checked' : '') + '>' + esc(m[1]) + '</label>';
+                }).join('') + '</fieldset>';
+            }
+            var val = esc(v || '');
+            if (f.tipo === 'mes') {
+                var malo = v && !R.mesIso(v);
+                return '<label class="campo-mini">' + esc(f.etiqueta) + '<input type="month" id="' + id + '" data-rs-bor-campo="' + f.id + '" data-rs-bor-mes="1" value="' + val + '" max="' + esc(ctx.hoyIso().slice(0, 7)) + '" placeholder="MM/AAAA"' + (malo ? ' aria-invalid="true"' : '') + '></label>';
+            }
+            if (f.tipo === 'numero' || f.tipo === 'pesos') return '<label class="campo-mini">' + esc(f.etiqueta) + '<input type="text" id="' + id + '" data-rs-bor-campo="' + f.id + '" value="' + val + '" maxlength="' + (f.max + 4) + '" inputmode="numeric" autocomplete="off"></label>';
+            return '<label class="campo-mini rs-bor-largo">' + esc(f.etiqueta) + '<input type="text" id="' + id + '" data-rs-bor-campo="' + f.id + '" value="' + val + '" maxlength="' + f.max + '" autocomplete="off"></label>';
+        }
+
+        // Arma el texto de la consulta según el caso, para copiarlo y pegarlo en el formulario del SII
+        function bloqueBorrador(r) {
+            if (!bor.abierto) {
+                return '<div class="rs-borrador rs-borrador-cerrado"><button type="button" class="btn btn-chico" data-rs-bor-abrir="1"><span class="material-icons" aria-hidden="true">edit_note</span>Armar el borrador de una consulta</button>' +
+                    '<span class="texto-ayuda">Te ayudamos a escribirla dentro de los 1.500 caracteres que admite el formulario del SII.</span></div>';
+            }
+            if (!bor.editado) regenerar(r); // así el texto sigue a las respuestas y pasos marcados de este momento
+            var c = casoDef(bor.caso), cont = textoContador();
+            var h = '<div class="rs-borrador" id="rs-borrador"><div class="rs-borrador-head"><p class="h-seccion">Borrador de consulta</p><button type="button" class="btn-texto" data-rs-bor-cerrar="1">Cerrar</button></div>' +
+                '<label class="campo-mini rs-bor-caso">Sobre qué es tu consulta<select id="rs-bor-caso" data-rs-bor-caso="1"><option value=""' + (c ? '' : ' selected') + '>Elige una opción</option>' +
+                R.CASOS_CONSULTA.map(function (k) { return '<option value="' + k.id + '"' + (bor.caso === k.id ? ' selected' : '') + '>' + esc(k.titulo) + '</option>'; }).join('') + '</select></label>';
+            if (c) {
+                if (c.campos.length) h += '<div class="rs-bor-campos">' + c.campos.map(campoBorrador).join('') + '</div>' +
+                    '<p class="texto-ayuda pm-error rs-bor-mes-aviso" id="rs-bor-mes-aviso"' + (mesesMalos() ? '' : ' hidden') + '>No entendimos uno de los meses. Escríbelo como 08/2026; mientras tanto no aparece en el borrador.</p>';
+                if (c.id !== 'libre') h += '<p class="texto-ayuda rs-bor-nota">El borrador usa tus respuestas de «Tu situación» y los pasos que marcaste. Lo que respondiste «No sé» o dejaste en blanco no aparece. No pongas tu RUT ni tu clave: el formulario del SII ya sabe quién eres.</p>';
+                h += '<label class="rs-bor-texto-label" for="rs-bor-texto">Texto para pegar en el SII' + (c.id === 'libre' ? '' : ' (puedes corregirlo)') + '</label>' +
+                    '<textarea id="rs-bor-texto" rows="10" spellcheck="true"' + (c.id === 'libre' ? ' placeholder="Cuenta tu caso en pocas líneas: qué vendes, desde cuándo, cuánto y qué documentos tienes autorizados. Termina con tus preguntas, numeradas."' : '') + '>' + esc(bor.texto) + '</textarea>' +
+                    '<p class="texto-ayuda rs-bor-cuenta' + (cont.pasa ? ' pm-error' : '') + '" id="rs-bor-cuenta" aria-live="polite">' + cont.html + '</p>' +
+                    '<div class="rs-bor-acciones"><button type="button" class="btn btn-primario btn-chico" data-rs-bor-copiar="1"' + (cont.pasa || !bor.texto.trim() ? ' disabled' : '') + '><span class="material-icons" aria-hidden="true">content_copy</span>Copiar texto</button>' +
+                    '<button type="button" class="btn-texto" data-rs-bor-rehacer="1"' + (bor.editado && c.id !== 'libre' ? '' : ' hidden') + '>Volver a armarlo con los datos</button>' +
+                    '<button type="button" class="btn-texto" data-rs-bor-anotar="1">Ya la envié: anotar el código</button></div>' +
+                    '<p class="texto-ayuda rs-bor-nota">Pégalo en el formulario de consultas de sii.cl. Revisa que todo sea cierto antes de enviarla. El texto no se guarda en tu cuenta: si cierras esta pantalla, se pierde.</p>';
+            }
+            return h + '</div>';
+        }
+
         // Consultas escritas al SII: el código de seguimiento, el tema y cuándo insistir. Nunca el texto ni la clave.
         function panelConsultas(r) {
             var hoy = ctx.hoyIso(), activo = hayEmpresa();
@@ -132,11 +204,13 @@
             } else {
                 h += '<p class="texto-ayuda rs-consultas-vacio">Cuando envíes una consulta en sii.cl, el SII te da un código de seguimiento. Anótalo aquí con la fecha y te recordamos cuándo insistir.</p>';
             }
+            h += bloqueBorrador(r);
+            var fEnvio = formCons.fecha || hoy;
             h += '<div class="rs-consulta-form">' +
-                '<label class="campo-mini">Código de seguimiento<input type="text" id="rs-c-codigo" maxlength="30" autocomplete="off" inputmode="text"></label>' +
-                '<label class="campo-mini rs-c-tema">Tema<input type="text" id="rs-c-tema" maxlength="120" placeholder="Por ejemplo: ventas sin boleta de octubre"></label>' +
-                '<label class="campo-mini">Enviada el<input type="date" id="rs-c-fecha" value="' + esc(hoy) + '" max="' + esc(hoy) + '"></label>' +
-                '<label class="campo-mini">Insistir el<input type="date" id="rs-c-insistir" value="' + esc(R.sugerirInsistir(hoy)) + '" min="' + esc(hoy) + '"></label>' +
+                '<label class="campo-mini">Código de seguimiento<input type="text" id="rs-c-codigo" maxlength="30" autocomplete="off" inputmode="text" value="' + esc(formCons.codigo) + '"></label>' +
+                '<label class="campo-mini rs-c-tema">Tema<input type="text" id="rs-c-tema" maxlength="120" placeholder="Por ejemplo: ventas sin boleta de octubre" value="' + esc(formCons.tema) + '"></label>' +
+                '<label class="campo-mini">Enviada el<input type="date" id="rs-c-fecha" value="' + esc(fEnvio) + '" max="' + esc(hoy) + '"></label>' +
+                '<label class="campo-mini">Insistir el<input type="date" id="rs-c-insistir" value="' + esc(formCons.insistir || R.sugerirInsistir(fEnvio)) + '" min="' + esc(fEnvio) + '"></label>' +
                 '<button type="button" class="btn btn-chico" data-rs-cons-agregar="1"' + (activo ? '' : ' disabled') + '>Agregar consulta</button></div>' +
                 '<p class="texto-ayuda rs-consulta-nota">La fecha para insistir es un recordatorio tuyo (sugerimos ' + R.DIAS_INSISTIR + ' días), no un plazo del SII. Aparece en el Calendario y en los pendientes de Inicio.</p>' +
                 '</div></div>';
@@ -161,6 +235,8 @@
             } else if (p.id === 'sin-boleta') {
                 h += '<h3>Fuentes</h3><p class="texto-ayuda">No hay una norma única para este caso; por eso la guía recomienda la consulta escrita.</p>';
             }
+            var casoPaso = R.CASOS_CONSULTA.filter(function (k) { return k.paso === p.id; })[0];
+            if (casoPaso && estado !== 'no_aplica') h += '<p class="rs-bor-desde-paso"><button type="button" class="btn btn-chico" data-rs-bor-desde-paso="' + casoPaso.id + '"><span class="material-icons" aria-hidden="true">edit_note</span>Armar el borrador de la consulta</button></p>';
             h += '<div class="rs-marcar">';
             if (marca) {
                 h += '<p><span class="material-icons" aria-hidden="true">check_circle</span>Hecho el <span class="mono">' + esc(dmy(marca.fecha)) + '</span>' + (marca.nota ? ' · ' + esc(marca.nota) : '') + '</p>' +
@@ -179,6 +255,10 @@
         function dibujar() {
             var caja = $('rs-cuerpo');
             if (!caja) return;
+            var est = ctx.getEstado() || {};
+            var clave = String(est.empresaId || '');
+            if (claveEmpresa !== null && clave !== claveEmpresa) vaciarBorrador();
+            claveEmpresa = clave;
             var r = ruta(), e = R.estados(r), res = R.resumen(r);
             var av = $('rs-avance');
             if (av) {
@@ -221,12 +301,66 @@
             caja.innerHTML = h;
         }
 
+        function abrirBorrador(caso) {
+            bor.abierto = true;
+            if (caso && caso !== bor.caso) { bor.caso = caso; bor.datos = {}; bor.editado = caso === 'libre'; bor.texto = ''; regenerar(); }
+            dibujar();
+            var caja = $('rs-borrador');
+            if (caja && caja.scrollIntoView) caja.scrollIntoView({ block: 'start', behavior: 'smooth' });
+            var foco = $('rs-bor-caso');
+            if (foco) foco.focus({ preventScroll: true });
+        }
+
+        // Lo escrito se copia al estado en cada tecla; el texto del borrador se actualiza sin redibujar (no se pierde el cursor)
+        document.addEventListener('input', function (ev) {
+            var t = ev.target;
+            if (!t || !t.id) return;
+            if (t.id === 'rs-c-codigo') { formCons.codigo = t.value; return; }
+            if (t.id === 'rs-c-tema') { formCons.tema = t.value; return; }
+            if (t.id === 'rs-c-insistir') { formCons.insistir = t.value; return; }
+            if (t.id === 'rs-bor-texto') { bor.texto = t.value; bor.editado = true; bor.copiado = false; refrescarContador(); return; }
+            var campo = t.getAttribute('data-rs-bor-campo');
+            if (campo) {
+                bor.datos[campo] = t.value;
+                if (t.hasAttribute('data-rs-bor-mes')) {
+                    if (t.value && !R.mesIso(t.value)) t.setAttribute('aria-invalid', 'true'); else t.removeAttribute('aria-invalid');
+                    var av = $('rs-bor-mes-aviso');
+                    if (av) av.hidden = !mesesMalos();
+                }
+                regenerar();
+                var ta = $('rs-bor-texto');
+                if (ta && !bor.editado) ta.value = bor.texto;
+                refrescarContador();
+            }
+        });
+
         // Un solo listener para toda la pantalla (el contenido se redibuja entero)
         document.addEventListener('change', function (ev) {
             // Al cambiar la fecha de envío se propone de nuevo la fecha para insistir
             if (ev.target && ev.target.id === 'rs-c-fecha') {
                 var ins = $('rs-c-insistir'), f = ev.target.value;
-                if (ins && /^\d{4}-\d{2}-\d{2}$/.test(f)) { ins.min = f; ins.value = R.sugerirInsistir(f); }
+                formCons.fecha = f;
+                if (ins && /^\d{4}-\d{2}-\d{2}$/.test(f)) { ins.min = f; ins.value = R.sugerirInsistir(f); formCons.insistir = ins.value; }
+                return;
+            }
+            if (ev.target && ev.target.hasAttribute && ev.target.hasAttribute('data-rs-bor-caso')) {
+                bor.caso = ev.target.value; bor.datos = {}; bor.texto = ''; bor.editado = bor.caso === 'libre';
+                regenerar();
+                dibujar();
+                var sc = $('rs-bor-caso');
+                if (sc) sc.focus();
+                return;
+            }
+            var med = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-rs-bor-medio');
+            if (med) {
+                var lista = Array.isArray(bor.datos.medios) ? bor.datos.medios.slice() : [];
+                lista = lista.filter(function (m) { return m !== med; });
+                if (ev.target.checked) lista.push(med);
+                bor.datos.medios = lista;
+                regenerar();
+                var ta = $('rs-bor-texto');
+                if (ta && !bor.editado) ta.value = bor.texto;
+                refrescarContador();
                 return;
             }
             var sel = ev.target.closest && ev.target.closest('[data-rs-pregunta]');
@@ -235,14 +369,41 @@
             r.respuestas[sel.getAttribute('data-rs-pregunta')] = sel.value;
             if (!sel.value) delete r.respuestas[sel.getAttribute('data-rs-pregunta')];
             var idSel = sel.id;
+            if (bor.caso) regenerar(r); // las respuestas cambian el contexto del borrador (si no lo corregiste a mano)
             guardar(soloValidas(r), 'Respuesta guardada.');
             var nuevoSel = $(idSel);
             if (nuevoSel) nuevoSel.focus();
         });
         document.addEventListener('click', function (ev) {
-            var t = ev.target.closest && ev.target.closest('[data-rs-abrir], [data-rs-marcar], [data-rs-desmarcar], [data-rs-franja], [data-rs-cons-agregar], [data-rs-cons-respondida], [data-rs-cons-reabrir], [data-rs-cons-borrar], [data-rs-cons-borrar-si], [data-rs-cons-borrar-no]');
+            var t = ev.target.closest && ev.target.closest('[data-rs-abrir], [data-rs-marcar], [data-rs-desmarcar], [data-rs-franja], [data-rs-cons-agregar], [data-rs-cons-respondida], [data-rs-cons-reabrir], [data-rs-cons-borrar], [data-rs-cons-borrar-si], [data-rs-cons-borrar-no], [data-rs-bor-abrir], [data-rs-bor-cerrar], [data-rs-bor-desde-paso], [data-rs-bor-copiar], [data-rs-bor-rehacer], [data-rs-bor-anotar]');
             if (!t) return;
             var id;
+            if (t.hasAttribute('data-rs-bor-abrir')) { abrirBorrador(''); return; }
+            if ((id = t.getAttribute('data-rs-bor-desde-paso'))) { abrirBorrador(id); return; }
+            if (t.hasAttribute('data-rs-bor-cerrar')) {
+                bor = { abierto: false, caso: '', datos: {}, texto: '', editado: false, copiado: false }; // el registro de consultas no se toca
+                dibujar();
+                var ab = document.querySelector('[data-rs-bor-abrir]');
+                if (ab) ab.focus();
+                return;
+            }
+            if (t.hasAttribute('data-rs-bor-rehacer')) {
+                bor.editado = false; regenerar();
+                var ta = $('rs-bor-texto');
+                if (ta) { ta.value = bor.texto; ta.focus(); }
+                refrescarContador();
+                return;
+            }
+            if (t.hasAttribute('data-rs-bor-copiar')) { copiarBorrador(); return; }
+            if (t.hasAttribute('data-rs-bor-anotar')) {
+                var cd = casoDef(bor.caso);
+                if (!formCons.tema && cd && cd.id !== 'libre') formCons.tema = cd.titulo;
+                dibujar();
+                var cod = $('rs-c-codigo');
+                if (cod) { if (cod.scrollIntoView) cod.scrollIntoView({ block: 'center', behavior: 'smooth' }); cod.focus({ preventScroll: true }); }
+                estadoMsg('Escribe el código de seguimiento que te dio el SII y presiona «Agregar consulta».');
+                return;
+            }
             if (t.hasAttribute('data-rs-cons-agregar')) { agregarConsulta(); return; }
             if ((id = t.getAttribute('data-rs-cons-respondida')) || (id = t.getAttribute('data-rs-cons-reabrir'))) {
                 var rr = ruta(), resp = t.hasAttribute('data-rs-cons-respondida');
@@ -302,7 +463,26 @@
             if (insistir && (!/^\d{4}-\d{2}-\d{2}$/.test(insistir) || insistir < fecha)) { estadoMsg('La fecha para insistir no puede ser anterior al envío.', true); return; }
             if (r.consultas.length >= 20) { estadoMsg('Puedes registrar hasta 20 consultas. Elimina las que ya no necesites.', true); return; }
             r.consultas.push({ id: idNuevo(), codigo: codigo.slice(0, 30), tema: tema.slice(0, 120), fecha: fecha, insistirEl: insistir, respondida: '' });
-            guardar(soloValidas(r), 'Consulta agregada.');
+            var antes = formCons;
+            formCons = { codigo: '', tema: '', fecha: '', insistir: '' };
+            guardar(soloValidas(r), 'Consulta agregada.').then(function (ok) { if (ok === false && hayEmpresa()) { formCons = antes; dibujar(); } });
+        }
+
+        function copiarBorrador() {
+            var ta = $('rs-bor-texto');
+            if (!ta || !bor.texto.trim() || R.largoConsulta(bor.texto) > R.LIMITE_CONSULTA) return;
+            function manual() { ta.focus(); ta.select(); estadoMsg('No pudimos copiarlo solos. El texto quedó seleccionado: cópialo con Ctrl+C (o mantén presionado en el celular).', true); }
+            var p;
+            try { p = navigator.clipboard && navigator.clipboard.writeText ? navigator.clipboard.writeText(bor.texto) : Promise.reject(); } catch (e) { p = Promise.reject(e); }
+            p.then(function () {
+                bor.copiado = true;
+                estadoMsg('Texto copiado. Pégalo en el formulario de consultas del SII.');
+                var btn = document.querySelector('[data-rs-bor-copiar]');
+                if (btn) {
+                    btn.innerHTML = '<span class="material-icons" aria-hidden="true">check</span>Copiado';
+                    setTimeout(function () { var b2 = document.querySelector('[data-rs-bor-copiar]'); if (b2) b2.innerHTML = '<span class="material-icons" aria-hidden="true">content_copy</span>Copiar texto'; }, 2500);
+                }
+            }, manual);
         }
 
         // El servidor exige respuestas válidas o vacías: se mandan solo las respondidas
