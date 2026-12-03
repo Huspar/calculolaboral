@@ -494,6 +494,43 @@ function validarListaObjetos(lista, max, claveErr, msgFormato, validarItem, erro
     return salida;
 }
 
+// «Primeros pasos SII» (js/ruta_sii_pasos.js): ids de los pasos y opciones de cada pregunta. Deben coincidir con ese archivo
+// (tools/test_ruta_sii.js lo revisa). Un paso marcado guarda solo su fecha y una nota; lo demás se calcula en el navegador.
+const IDS_PASOS_RUTA_SII = ['acceso', 'inicio', 'domicilio', 'regimen', 'documento', 'entrega', 'sin-boleta', 'f29', 'calendario', 'respaldos'];
+const PREGUNTAS_RUTA_SII = {
+    tipo: ['natural', 'empresa'],
+    inicio: ['si', 'honorarios', 'no', 'nose'],
+    vende: ['productos', 'servicios', 'ambos'],
+    canal: ['internet', 'local', 'terreno'],
+    factura: ['si', 'no', 'nose'],
+    ventasSinBoleta: ['no', 'si']
+};
+
+function validarRutaSii(entrada) {
+    if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada)) return { ok: false, errores: { _: 'Los primeros pasos SII no tienen el formato esperado.' } };
+    const errores = {};
+    const r = entrada.respuestas && typeof entrada.respuestas === 'object' && !Array.isArray(entrada.respuestas) ? entrada.respuestas : {};
+    const respuestas = {};
+    Object.keys(PREGUNTAS_RUTA_SII).forEach(id => {
+        respuestas[id] = normalizar(id, { t: 'enum', valores: PREGUNTAS_RUTA_SII[id] }, r[id], errores);
+    });
+    const p = entrada.pasos && typeof entrada.pasos === 'object' && !Array.isArray(entrada.pasos) ? entrada.pasos : {};
+    const pasos = {};
+    Object.keys(p).forEach(id => {
+        if (IDS_PASOS_RUTA_SII.indexOf(id) < 0) { errores.pasos = 'Hay un paso que no existe.'; return; }
+        const it = p[id];
+        if (!it || typeof it !== 'object' || Array.isArray(it)) { errores.pasos = 'Un paso no tiene el formato esperado.'; return; }
+        const e = {};
+        const fecha = normalizar('fecha', { t: 'fecha', req: true }, it.fecha, e);
+        const nota = normalizar('nota', { t: 'texto', max: 200 }, it.nota, e);
+        if (Object.keys(e).length) { errores.pasos = 'Paso «' + id + '»: ' + (e.fecha ? 'la fecha no es válida.' : 'la nota admite hasta 200 caracteres.'); return; }
+        pasos[id] = { fecha, nota };
+    });
+    const ocultaEnInicio = normalizar('ocultaEnInicio', { t: 'bool', def: false }, entrada.ocultaEnInicio, errores);
+    if (Object.keys(errores).length) return { ok: false, errores };
+    return { ok: true, valor: { respuestas, pasos, ocultaEnInicio } };
+}
+
 const TIPOS_FIRMA_EXCLUIDOS = ['finiquito', 'carta_161', 'carta_159_4'];
 const TIPOS_FIRMA_PERMITIDOS = ['contrato', 'anexo_contrato', 'pacto_horas_extra', 'anexo_datos', 'constancia_rihs_irl', 'consentimiento_firma', 'comprobante_feriado', 'cert_antiguedad', 'cert_remuneraciones', 'amonestacion'];
 
@@ -635,4 +672,4 @@ function validarDatosLey21719(entrada) {
     return { ok: true, valor: { correoPrivacidad, responsableDatos, checklist, encargados, solicitudesArcop, brechas, rat, cumplimientoDt, denunciasKarin, documentosFirma } };
 }
 
-module.exports = { validarMes, validarHonorarios, validarAusencias, validarPeriodo, validarEmpresa, validarTrabajador, validarPrestamos, validarVacacion, validarDatosLey21719, esFechaIso, CAMPOS_EMPRESA, CAMPOS_TRABAJADOR, CAMPOS_MES, AFPS, MAX_LOGO, MAX_PRESTAMOS, MAX_CUOTAS, TIPOS_FIRMA_EXCLUIDOS, TIPOS_FIRMA_PERMITIDOS };
+module.exports = { validarMes, validarHonorarios, validarAusencias, validarPeriodo, validarEmpresa, validarTrabajador, validarPrestamos, validarVacacion, validarDatosLey21719, validarRutaSii, IDS_PASOS_RUTA_SII, PREGUNTAS_RUTA_SII, esFechaIso, CAMPOS_EMPRESA, CAMPOS_TRABAJADOR, CAMPOS_MES, AFPS, MAX_LOGO, MAX_PRESTAMOS, MAX_CUOTAS, TIPOS_FIRMA_EXCLUIDOS, TIPOS_FIRMA_PERMITIDOS };

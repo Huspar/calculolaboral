@@ -28,6 +28,7 @@
  *   POST /api/pyme/desbloqueo  { producto }      desbloqueo firmado del generador de contrato o finiquito para quien tiene pase
  *   POST /api/pyme/importar           { empresa, trabajadores }  trae datos de otro lugar (el generador de liquidaciones)
  *   GET  /api/pyme/exportar                        descarga todos los datos en un archivo JSON
+ *   PUT  /api/pyme/ruta-sii          { rutaSii }  respuestas y pasos hechos de «Primeros pasos SII» (cifrados junto a la empresa)
  *   GET|PUT /api/pyme/estudio         { suite }    estudio de la Suite Contadores (cifrado en `estudios`; PUT lo reemplaza)
  *   POST /api/pyme/borrar-cuenta      { confirmar }  elimina la cuenta y todo lo que contiene
  *
@@ -47,7 +48,7 @@ const MENSAJE_ENLACE_INVALIDO = 'El enlace venció o ya se usó. Pide uno nuevo 
 // Ruta:método → nombre de la actividad que se registra (nunca con montos ni datos de trabajadores)
 const ACTIVIDAD_RUTA = {
     'empresa:PUT': 'empresa_editada', 'empresas:POST': 'empresa_creada', 'empresas:DELETE': 'empresa_borrada',
-    'datos-personales:PUT': 'datos_ley_actualizados',
+    'datos-personales:PUT': 'datos_ley_actualizados', 'ruta-sii:PUT': 'ruta_sii_actualizada',
     'trabajador:POST': 'ficha_creada', 'trabajador:PUT': 'ficha_editada', 'trabajador:DELETE': 'ficha_borrada',
     'mes:PUT': (req) => (req.body && req.body.mes && req.body.mes.emitida ? 'liquidacion_emitida' : 'liquidacion_guardada'), 'mes:DELETE': 'liquidacion_borrada',
     'enlace-liquidacion:POST': 'enlace_creado', 'enlace-liquidacion:DELETE': 'enlace_anulado',
@@ -204,6 +205,13 @@ function crearRutas({ auth, datos, env, siteUrl, pase, avisos, enlaces, comentar
         const s = await sesionParaEscribir(req, res);
         if (!s) return;
         return responder(res, await datos.guardarDatosLey21719(s, H.cuerpoDe(req).datosLey21719));
+    }
+
+    async function rutaSii(req, res) {
+        if (!metodo(req, res, 'PUT')) return;
+        const s = await sesionParaEscribir(req, res);
+        if (!s) return;
+        return responder(res, await datos.guardarRutaSii(s, H.cuerpoDe(req).rutaSii));
     }
 
     // Equipo del estudio: GET lista; POST suma a una persona; PUT cambia su rol o sus empresas; DELETE la quita
@@ -931,7 +939,7 @@ function crearRutas({ auth, datos, env, siteUrl, pase, avisos, enlaces, comentar
         return H.json(res, 405, { ok: false, error: 'Método no permitido.' });
     }
 
-    const tabla = { entrar, verificar, sesion, salir, estado, empresa, empresas, 'datos-personales': datosPersonales, actividad, equipo: equipoRuta, 'portal-gestion': portalGestion, 'portal-datos': portalDatos, trabajador, prestamos, ausencias, meses, mes, honorarios, 'enlace-liquidacion': enlaceLiquidacion, 'enlaces-liquidacion': enlacesLiquidacion, liquidacion: liquidacionPublica, comentario, 'avisos-correo': avisosCorreo, 'avisos-cron': avisosCron, 'avisos-baja': avisosBaja, documento, documentos, vacaciones, vacacion, comprar, desbloqueo, importar, exportar, 'borrar-cuenta': borrarCuenta, 'sii-empresas': siiEmpresas, 'sii-estado': siiEstado, 'sii-credenciales': siiCredenciales, 'sii-sync': siiSync, 'sii-sync-all': siiSyncAll, 'sii-datos': siiDatos, 'sii-acuse': siiAcuse, 'mcp-tokens': mcpTokens, 'sii-webhooks': siiWebhooks, 'gateway-webhook': gatewayWebhook, 'portal-estudio': portalEstudioRuta, 'portal-estudio-buzon': portalEstudioBuzonRuta, estudio: estudioRuta };
+    const tabla = { entrar, verificar, sesion, salir, estado, empresa, empresas, 'datos-personales': datosPersonales, 'ruta-sii': rutaSii, actividad, equipo: equipoRuta, 'portal-gestion': portalGestion, 'portal-datos': portalDatos, trabajador, prestamos, ausencias, meses, mes, honorarios, 'enlace-liquidacion': enlaceLiquidacion, 'enlaces-liquidacion': enlacesLiquidacion, liquidacion: liquidacionPublica, comentario, 'avisos-correo': avisosCorreo, 'avisos-cron': avisosCron, 'avisos-baja': avisosBaja, documento, documentos, vacaciones, vacacion, comprar, desbloqueo, importar, exportar, 'borrar-cuenta': borrarCuenta, 'sii-empresas': siiEmpresas, 'sii-estado': siiEstado, 'sii-credenciales': siiCredenciales, 'sii-sync': siiSync, 'sii-sync-all': siiSyncAll, 'sii-datos': siiDatos, 'sii-acuse': siiAcuse, 'mcp-tokens': mcpTokens, 'sii-webhooks': siiWebhooks, 'gateway-webhook': gatewayWebhook, 'portal-estudio': portalEstudioRuta, 'portal-estudio-buzon': portalEstudioBuzonRuta, estudio: estudioRuta };
 
     return async function manejar(req, res) {
         const ruta = typeof req.query?.ruta === 'string' ? req.query.ruta : '';

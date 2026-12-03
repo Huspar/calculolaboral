@@ -1,0 +1,236 @@
+/*
+ * CalculoLaboral · «Primeros pasos SII»: contenido y reglas de la ruta guiada del Asistente Pyme (v1.0.0).
+ *
+ * Contenido aprobado por el dueño el 3-dic-2026 (docs/ruta-sii-contenido.md). Aquí va solo lo verificado: lo que en ese
+ * documento está «por verificar» no se muestra hasta confirmarlo en la BCN o en sii.cl.
+ * Cada fuente lleva la fecha en que se leyó. Revisar todo cada 6 meses (plazos, enlaces y normas).
+ *
+ * Sin dependencias. En el navegador expone window.CLRutaSii; en Node, module.exports (pruebas: tools/test_ruta_sii.js).
+ * Los ids de PASOS deben coincidir con IDS_PASOS_RUTA_SII de api/_pyme/validar.js (la prueba lo revisa).
+ */
+(function (root) {
+    'use strict';
+
+    var REVISADO = '2026-12-03';
+
+    var F = {
+        ct: { texto: 'Código Tributario (DL 830)', url: 'https://www.bcn.cl/leychile/navegar?idNorma=6374' },
+        iva: { texto: 'Ley del IVA (DL 825)', url: 'https://www.bcn.cl/leychile/navegar?idNorma=6369' },
+        lir: { texto: 'Ley sobre Impuesto a la Renta (DL 824)', url: 'https://www.bcn.cl/leychile/navegar?idNorma=6368' },
+        res74: { texto: 'Res. Ex. SII N° 74 de 2020 (boleta electrónica)', url: 'https://www.sii.cl/normativa_legislacion/resoluciones/2020/reso74.pdf' },
+        res53: { texto: 'Res. Ex. SII N° 53 de 2025 (entrega impresa o virtual de la boleta)', url: 'https://www.sii.cl/normativa_legislacion/resoluciones/2025/reso53.pdf' },
+        faqRes53: { texto: 'Preguntas frecuentes del SII: cambios de la Res. 53 de 2025 (001.380.8793)', url: 'https://www.sii.cl/preguntas_frecuentes/bol_electr_vtas_serv/001_380_8793.htm' },
+        faqVoucher: { texto: 'Preguntas frecuentes del SII: boleta electrónica (001.003.7859.004)', url: 'https://www.sii.cl/preguntas_frecuentes/factura_electronica/001_003_7859.htm' },
+        faqF29: { texto: 'Preguntas frecuentes del SII: plazo del F29 (001.130.1060.011)', url: 'https://www.sii.cl/preguntas_frecuentes/impuestos_mensuales/001_130_1060.htm' },
+        guiaDatos: { texto: 'SII, guía «Actualizar datos persona natural» (junio 2025)', url: 'https://www.sii.cl/servicios_online/docs/guia_actualizar_datos_persona_natural.pdf' }
+    };
+    function fuente(clave, detalle) { return { texto: F[clave].texto + (detalle ? ', ' + detalle : ''), url: F[clave].url, revisada: REVISADO }; }
+
+    // Preguntas al entrar. Las respuestas solo deciden qué pasos aplican; todas se pueden cambiar.
+    var PREGUNTAS = [
+        { id: 'tipo', texto: '¿Vendes como persona natural o con una empresa?', opciones: [['natural', 'Persona natural'], ['empresa', 'Empresa (SpA, EIRL, Ltda.)']] },
+        { id: 'inicio', texto: '¿Ya hiciste inicio de actividades en el SII?', opciones: [['si', 'Sí, para lo que vendo'], ['honorarios', 'Solo para boletas de honorarios'], ['no', 'No'], ['nose', 'No sé']] },
+        { id: 'vende', texto: '¿Qué vendes?', opciones: [['productos', 'Productos'], ['servicios', 'Servicios'], ['ambos', 'Productos y servicios']] },
+        { id: 'canal', texto: '¿Dónde vendes?', opciones: [['internet', 'Por internet'], ['local', 'En un local'], ['terreno', 'A domicilio o en terreno']] },
+        { id: 'factura', texto: '¿Tienes factura electrónica autorizada en el SII?', opciones: [['si', 'Sí'], ['no', 'No, solo boleta'], ['nose', 'No sé']] },
+        { id: 'ventasSinBoleta', texto: '¿Ya vendiste algo sin entregar boleta o factura?', opciones: [['no', 'No'], ['si', 'Sí']] }
+    ];
+
+    // Cada paso: qué es, por qué (con fuente), qué necesitas, cómo se hace, ojo y cuánto demora.
+    // aplica(r) recibe las respuestas y devuelve true si el paso le corresponde.
+    var PASOS = [
+        {
+            id: 'acceso', titulo: 'Tu acceso a Mi SII y tus datos al día',
+            aplica: function () { return true; },
+            que: 'Entrar a Mi SII con tu RUT y tu clave, y revisar que tus datos estén correctos. Por ahí te llega todo lo del SII.',
+            porque: 'Todos los trámites de esta ruta se hacen en Mi SII. Si tu correo está mal, no te llegan los certificados ni las respuestas a tus consultas.',
+            necesitas: ['Tu clave tributaria o tu Clave Única.'],
+            como: ['Entra a sii.cl y luego a «Mi SII» con tu RUT y tu clave.', 'Revisa que tu correo y tu teléfono de contacto estén al día.', 'Si cambiaste un dato de identificación (nombre, apellidos), se corrige en «Trámites en línea» → «Actualización de Información» → «Actualizar datos de identificación».'],
+            ojo: ['Algunas pantallas del SII abren una ventana de confirmación. Si no aparece, revisa que tu navegador no la esté bloqueando.'],
+            demora: 'Minutos. Se puede cambiar cuantas veces quieras.',
+            fuentes: [fuente('guiaDatos')]
+        },
+        {
+            id: 'inicio', titulo: 'Inicio de actividades o ampliación de giro',
+            aplica: function (r) { return r.inicio !== 'si'; },
+            que: 'Avisarle al SII que empezaste un negocio y qué actividad haces (el «giro»). Si ya tenías inicio solo por honorarios, no se hace otro: se agrega la actividad nueva.',
+            porque: 'La ley pide presentar la declaración de inicio dentro de los dos meses siguientes al mes en que empiezas tus actividades, y comunicar cualquier cambio (como un giro nuevo) dentro de dos meses. Se considera que inicias actividades con cualquier acto u operación necesaria para determinar los impuestos de tu actividad o que los genere, como la primera venta.',
+            necesitas: ['Tu clave.', 'El código de la actividad que vas a agregar (por ejemplo, 479100: venta al por menor por internet).', 'Tu domicilio con su respaldo (paso siguiente).'],
+            como: ['En Mi SII, entra al trámite para agregar o modificar actividades económicas.', 'Agrega la actividad como primera categoría y afecta a IVA.', 'Guarda el número del trámite y el certificado. Puedes anotar el número aquí al marcar el paso.'],
+            ojo: ['Los medios de pago electrónico (como Flow o Webpay) y las plataformas de venta por internet deben exigirte que acredites tu inicio de actividades, salvo que declares que tu actividad no lo requiere. Además informan cada año al SII a quienes hicieron esa declaración (art. 68, letras b y c, texto de la Ley 21.713).', 'No informar a tiempo tiene multa de 1 UTM a 1 UTA (art. 97 N° 1 del Código Tributario).'],
+            demora: 'El trámite en línea, unos minutos. La revisión del SII puede tardar días.',
+            fuentes: [fuente('ct', 'art. 68 y art. 97 N° 1')]
+        },
+        {
+            id: 'domicilio', titulo: 'Tu domicilio (casa matriz)',
+            aplica: function () { return true; },
+            que: 'La dirección que el SII registra como sede de tu negocio. Aunque vendas solo por internet, igual necesitas una.',
+            porque: 'Es parte de la información de inicio de actividades, y cambiarla es una modificación que se comunica dentro de dos meses (art. 68 del Código Tributario).',
+            necesitas: ['Un documento que acredite que puedes usar esa dirección, por ejemplo tu contrato de arriendo o el de tu oficina.'],
+            como: ['En Mi SII, abre el trámite de modificación de domicilio.', 'Para cambiar la dirección, agrega la nueva y elimina la antigua.', 'Adjunta el documento y guarda el comprobante.'],
+            ojo: ['El botón «Modificar» solo cambia el tipo de domicilio, no la dirección.', 'Si el contrato de la dirección vence, anota la fecha: el domicilio tiene que seguir siendo válido.'],
+            demora: 'Minutos en línea. Puede quedar en revisión.',
+            fuentes: [fuente('ct', 'art. 68')]
+        },
+        {
+            id: 'regimen', titulo: 'Tu régimen tributario',
+            aplica: function () { return true; },
+            que: 'La forma en que tu negocio paga el impuesto a la renta. Para una pyme existen el Régimen Pro Pyme General y el Pro Pyme Transparente (en este, la empresa no paga impuesto de primera categoría y tú tributas directo en tu impuesto personal).',
+            porque: 'Define cuánto pagas por adelantado cada mes en el F29 (el PPM). En el Régimen Pro Pyme el PPM es 0,25 % de tus ventas el año en que inicias, y sigue en 0,25 % si el año anterior vendiste hasta 50.000 UF. Si al iniciar no eliges otro régimen y cumples los requisitos (capital inicial de hasta 85.000 UF e ingresos promedio de hasta 75.000 UF), quedas en Pro Pyme por el solo ministerio de la ley y el SII lo informa en Mi SII. Para cambiarte de régimen, el aviso se da entre el 1 de enero y el 30 de abril.',
+            necesitas: ['Tu clave.'],
+            como: ['Revisa en Mi SII qué régimen tienes registrado.', 'Si quieres cambiarlo, anota en tu calendario la ventana del 1 de enero al 30 de abril.'],
+            ojo: ['Esta guía no te recomienda un régimen: depende de tus otros ingresos. Si dudas, pregúntale al SII por escrito.'],
+            demora: 'Revisarlo, minutos. Cambiarlo, solo entre enero y abril.',
+            fuentes: [fuente('lir', 'art. 14 letra D, números 1, 3, 5, 7 y 8')]
+        },
+        {
+            id: 'documento', titulo: 'Un documento por cada venta: boleta o factura',
+            aplica: function () { return true; },
+            que: 'Cada venta necesita su documento: factura si le vendes a otra empresa o negocio, y boleta en los demás casos. Hoy son solo electrónicos.',
+            porque: 'Quien vende debe emitir factura o boleta por cada operación, incluso si es exenta (arts. 52 y 53 de la Ley del IVA). Esos documentos «consistirán exclusivamente en documentos electrónicos» (art. 54). Para emitir boletas electrónicas hay que ser contribuyente de primera categoría: por eso va después del inicio de actividades.',
+            necesitas: ['El inicio de actividades o la ampliación de giro hechos.', 'Tu clave.'],
+            como: ['En sii.cl, inscríbete en el sistema gratuito de boleta electrónica del SII.', 'Si también le vendes a empresas, necesitas además la autorización de factura electrónica, que es otro trámite y cambia tu plazo del F29.'],
+            ojo: ['En Mi SII puedes ver qué documentos tienes autorizados. Revísalo: de eso depende tu plazo del F29.'],
+            demora: 'La inscripción, minutos.',
+            fuentes: [fuente('iva', 'arts. 52, 53 y 54'), fuente('res74')]
+        },
+        {
+            id: 'entrega', titulo: 'Cómo entregar la boleta de cada venta',
+            aplica: function () { return true; },
+            que: 'Emitir la boleta el mismo día de la venta y hacérsela llegar a tu cliente.',
+            porque: 'En ventas presenciales (local o terreno) hay que entregarle a tu cliente la boleta impresa o virtual: si te paga en efectivo o por transferencia, la boleta; si te paga con tarjeta u otro medio electrónico, la boleta o el comprobante de pago, según tu sistema. Virtual es, por ejemplo, por correo, SMS, mensajería, foto o código QR, y debes poder mostrarla si el SII la pide en terreno. Esta regla rige para todos desde el 1 de marzo de 2026. Las boletas electrónicas se pueden entregar impresas o virtuales, también en ventas por internet. Cuando te pagan con tarjeta, el comprobante de pago (voucher) tiene valor de boleta, en las condiciones que fija el SII, y también hay que entregarlo.',
+            necesitas: ['La boleta electrónica habilitada (paso anterior).'],
+            como: ['Emite la boleta en el sistema gratuito del SII, en su sitio o en su app.', 'Pon el monto total con IVA incluido.', 'Si tu cliente no quiere dar su RUT, se usa el RUT genérico 66.666.666-6.'],
+            ojo: ['No supongas que el comprobante de tu pasarela de pago por internet vale como boleta: depende de las condiciones del SII. Si tienes dudas, pregúntale por escrito y, mientras tanto, emite tú la boleta de cada venta.', 'No entregar la boleta o el comprobante tiene sanción (art. 97 N° 10 del Código Tributario, según la Res. 53 de 2025).'],
+            demora: 'Un minuto por venta.',
+            fuentes: [fuente('res53'), fuente('faqRes53', 'actualizada el 10-11-2026'), fuente('res74', 'letras F y G'), fuente('faqVoucher', 'actualizada el 27-04-2023'), fuente('iva', 'art. 54')]
+        },
+        {
+            id: 'sin-boleta', titulo: 'Si ya vendiste sin boleta',
+            aplica: function (r) { return r.ventasSinBoleta === 'si'; },
+            que: 'No hay un procedimiento único publicado para regularizar ventas pasadas sin boleta: depende de los montos, las fechas y tu situación. Lo recomendable es preguntarle al SII por escrito.',
+            porque: 'La respuesta escrita del SII te dice qué hacer en tu caso y te sirve de respaldo.',
+            necesitas: ['La lista de tus ventas sin boleta, con fechas y montos.', 'Tu clave.'],
+            como: ['En sii.cl, entra al formulario de consultas.', 'Explica tu caso en pocas líneas: qué vendes, desde cuándo, cuánto y qué documentos tienes autorizados. El formulario admite unos 1.500 caracteres.', 'Anota aquí el código de seguimiento al marcar el paso, para insistir si no te responden.'],
+            ojo: ['Mientras esperas la respuesta, emite la boleta de todas las ventas nuevas desde hoy.'],
+            demora: 'Escribir la consulta, media hora. La respuesta puede tardar semanas.',
+            fuentes: []
+        },
+        {
+            id: 'f29', titulo: 'El F29 de cada mes y tu plazo',
+            aplica: function () { return true; },
+            que: 'La declaración mensual del IVA y del PPM. Se presenta todos los meses, aunque no hayas vendido nada («sin movimiento»).',
+            porque: 'El plazo general es el día 12 del mes siguiente. El día 20 es solo para quien declara y paga en sii.cl y además es de primera categoría «Facturador Electrónico», o de segunda categoría con boletas de honorarios electrónicas. Si no tienes movimiento o no te corresponde pagar, el plazo es el día 28. Si el último día cae en sábado, domingo o festivo, se corre al primer día hábil siguiente.',
+            necesitas: ['Tus ventas del mes (boletas y facturas) y tus compras con factura.', 'Tu clave.'],
+            como: ['En sii.cl, entra a la declaración mensual (F29).', 'Revisa la propuesta del SII con tus documentos del mes.', 'Declara y paga, o declara sin movimiento si no vendiste.'],
+            ojo: ['Si no estás seguro de tener factura electrónica autorizada, usa el plazo más temprano: el día 12.'],
+            demora: 'Con la propuesta del SII, unos minutos.',
+            fuentes: [fuente('faqF29', 'actualizada el 17-06-2025'), fuente('ct', 'art. 10')]
+        },
+        {
+            id: 'calendario', titulo: 'Tu calendario',
+            aplica: function () { return true; },
+            que: 'Una sola lista con tus fechas: el F29 de cada mes, la declaración de renta en abril, la ventana para cambiar de régimen (1 de enero al 30 de abril), el término de tus contratos (como el del domicilio) y las fechas para insistir en tus consultas al SII.',
+            porque: 'Las declaraciones anuales de renta se presentan en abril de cada año (art. 69 de la Ley de la Renta). El día exacto lo fija el calendario del SII de cada año.',
+            necesitas: ['Las fechas de tus contratos y consultas.'],
+            como: ['Anota tu plazo del F29 (paso anterior) como recordatorio mensual.', 'Anota abril para la renta y las fechas de tus contratos.'],
+            ojo: [],
+            demora: 'Diez minutos, una vez.',
+            fuentes: [fuente('lir', 'art. 69 y art. 14 letra D')]
+        },
+        {
+            id: 'respaldos', titulo: 'Tus respaldos',
+            aplica: function () { return true; },
+            que: 'Guardar tus boletas, facturas, comprobantes de trámites, certificados, contratos y respuestas del SII.',
+            porque: 'Las boletas y los duplicados de facturas se conservan seis años (art. 58 de la Ley del IVA); la Res. 74 de 2020 cuenta ese plazo desde el vencimiento del período en que se declaran. El SII puede revisar tus impuestos hasta 3 años después del plazo de pago, y hasta 6 años si no declaraste (art. 200 del Código Tributario).',
+            necesitas: ['Una carpeta, en papel o digital.'],
+            como: ['Guarda cada comprobante apenas termines un trámite.', 'Usa la nota de cada paso de esta ruta para anotar números de trámite y códigos de consulta.'],
+            ojo: [],
+            demora: 'Un momento por trámite.',
+            fuentes: [fuente('iva', 'art. 58'), fuente('ct', 'arts. 17 y 200'), fuente('res74')]
+        }
+    ];
+
+    var IDS = PASOS.map(function (p) { return p.id; });
+
+    function respuestasLimpias(r) {
+        var out = {};
+        r = r && typeof r === 'object' ? r : {};
+        PREGUNTAS.forEach(function (q) {
+            var ok = q.opciones.some(function (o) { return o[0] === r[q.id]; });
+            out[q.id] = ok ? r[q.id] : '';
+        });
+        return out;
+    }
+
+    function normalizar(ruta) {
+        ruta = ruta && typeof ruta === 'object' ? ruta : {};
+        var pasos = {};
+        var p = ruta.pasos && typeof ruta.pasos === 'object' ? ruta.pasos : {};
+        IDS.forEach(function (id) {
+            var x = p[id];
+            if (x && typeof x === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(x.fecha || '')) pasos[id] = { fecha: x.fecha, nota: typeof x.nota === 'string' ? x.nota : '' };
+        });
+        return { respuestas: respuestasLimpias(ruta.respuestas), pasos: pasos, ocultaEnInicio: !!ruta.ocultaEnInicio };
+    }
+
+    function respondida(ruta) {
+        var r = normalizar(ruta).respuestas;
+        return PREGUNTAS.every(function (q) { return !!r[q.id]; });
+    }
+
+    /** Estado de cada paso: 'hecho' (marcado), 'pendiente' o 'no_aplica' (según las respuestas). */
+    function estados(ruta) {
+        var n = normalizar(ruta), out = {};
+        PASOS.forEach(function (p) {
+            out[p.id] = n.pasos[p.id] ? 'hecho' : (p.aplica(n.respuestas) ? 'pendiente' : 'no_aplica');
+        });
+        return out;
+    }
+
+    /** Avance: pasos que aplican (o que se marcaron igual), cuántos hechos y el siguiente pendiente. */
+    function resumen(ruta) {
+        var e = estados(ruta), total = 0, hechos = 0, siguiente = null;
+        PASOS.forEach(function (p) {
+            if (e[p.id] === 'no_aplica') return;
+            total++;
+            if (e[p.id] === 'hecho') hechos++;
+            else if (!siguiente) siguiente = p;
+        });
+        return { total: total, hechos: hechos, completa: total > 0 && hechos === total, siguiente: siguiente, respondida: respondida(ruta) };
+    }
+
+    function dos(n) { return n < 10 ? '0' + n : String(n); }
+
+    /**
+     * Plazo del F29 del período 'AAAA-MM' (se declara en el mes siguiente).
+     * factura: 'si' | 'no' | 'nose' (solo 'si' da el día 20; ante la duda, el más temprano).
+     * esHabil(iso) opcional: si no sabe el año (lanza), se corre solo por fin de semana y se avisa.
+     */
+    function plazoF29(periodo, factura, esHabil) {
+        var m = /^(\d{4})-(\d{2})$/.exec(periodo || '');
+        if (!m) return null;
+        var anio = Number(m[1]), mes = Number(m[2]) + 1;
+        if (mes > 12) { mes = 1; anio++; }
+        var dia = factura === 'si' ? 20 : 12;
+        var base = anio + '-' + dos(mes) + '-' + dos(dia);
+        var conFeriados = true;
+        var habil = function (iso) {
+            var d = new Date(iso + 'T12:00:00Z').getUTCDay();
+            if (d === 0 || d === 6) return false;
+            if (!esHabil || !conFeriados) return true;
+            try { return esHabil(iso); } catch (e) { conFeriados = false; return true; }
+        };
+        var f = new Date(base + 'T12:00:00Z');
+        for (var i = 0; i < 15; i++) {
+            var iso = f.getUTCFullYear() + '-' + dos(f.getUTCMonth() + 1) + '-' + dos(f.getUTCDate());
+            if (habil(iso)) return { periodo: periodo, dia: dia, base: base, fecha: iso, corrida: iso !== base, feriadosRevisados: !!esHabil && conFeriados, sinMovimiento: anio + '-' + dos(mes) + '-28' };
+            f = new Date(f.getTime() + 86400000);
+        }
+        return null;
+    }
+
+    var api = { REVISADO: REVISADO, PREGUNTAS: PREGUNTAS, PASOS: PASOS, IDS: IDS, normalizar: normalizar, estados: estados, resumen: resumen, respondida: respondida, plazoF29: plazoF29 };
+    if (typeof module !== 'undefined' && module.exports) module.exports = api;
+    else root.CLRutaSii = api;
+})(typeof window !== 'undefined' ? window : this);

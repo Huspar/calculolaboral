@@ -1,0 +1,286 @@
+# «Primeros pasos SII»: contenido de los 10 pasos (fase 0)
+
+Borrador del 3-dic-2026 para que lo revise el dueño. El plan está en `docs/plan-ruta-sii.md`.
+
+**Caso que cubre:** persona natural que vende productos (por ejemplo, por internet) y quiere ordenar su situación en el SII sin contador. Las empresas (SpA, EIRL) quedan para después.
+
+**Cómo leer las fuentes:**
+- **Verificada** = el texto se leyó el 3-dic-2026 en la BCN (texto vigente) o en sii.cl, y se indica dónde.
+- **Por verificar** = no se pudo leer la fuente oficial. Ese dato no se publica en la app hasta confirmarlo.
+
+En la app, cada paso muestra su fuente con enlace y la fecha de revisión.
+
+Encabezado fijo de la sección:
+
+> Guía basada en las leyes y las instrucciones públicas del SII. No reemplaza la asesoría de un profesional ni garantiza el resultado de un trámite. Los trámites los haces tú en sii.cl: esta guía nunca te pide tu clave.
+
+---
+
+## Paso 1. Tu acceso a Mi SII y tus datos al día
+
+**Aparece:** siempre.
+
+**Qué es:** entrar a Mi SII con tu RUT y tu clave, y revisar que tus datos estén correctos. Por esa vía el SII te avisa de todo.
+
+**Por qué:** todos los trámites de esta ruta se hacen en Mi SII. Si tu correo está mal, no te llegan los certificados ni las respuestas a tus consultas.
+
+**Qué necesitas:** tu clave tributaria o tu Clave Única.
+
+**Cómo se hace:**
+1. Entra a sii.cl, luego a «Mi SII», con tu RUT y tu clave.
+2. Revisa tu correo y tu teléfono de contacto. *[Por verificar: la ruta exacta del menú para el correo. La guía del SII que se leyó trata otra cosa: los datos de identificación (nombre, apellidos), en «Trámites en línea» → «Actualización de Información» → «Actualizar datos de identificación».]*
+
+**Ojo:** algunas pantallas del SII abren una ventana de confirmación. Si no aparece, revisa que tu navegador no la esté bloqueando.
+
+**Cuánto demora:** minutos. Se puede cambiar cuantas veces quieras.
+
+**Fuente:** SII, «Guía de ayuda: Actualizar datos persona natural» (junio 2025), verificada para los datos de identificación. La parte del correo está por verificar.
+
+---
+
+## Paso 2. Inicio de actividades, o ampliación de giro si ya emites boletas de honorarios
+
+**Aparece:** si no has hecho inicio de actividades, o si lo hiciste solo para honorarios (segunda categoría) y ahora vendes productos.
+
+**Qué es:** avisarle al SII que empezaste un negocio y qué actividad haces (el «giro»). Si ya tenías inicio por honorarios, no se hace otro: se **agrega** la actividad nueva.
+
+**Por qué:** la ley obliga a presentar la declaración de inicio **dentro de los dos meses siguientes** al mes en que empiezas tus actividades. Cualquier cambio en esa información (como un giro nuevo) también se comunica **dentro de dos meses**. Se considera que inicias actividades cuando haces cualquier acto u operación necesaria para determinar los impuestos de tu actividad, o que los genere. Por ejemplo, la primera venta.
+
+**Qué necesitas:**
+- tu clave;
+- el código de la actividad que vas a agregar (en el caso real: 479100, venta al por menor por internet);
+- tu domicilio con su respaldo (ver paso 3).
+
+**Cómo se hace:**
+1. En Mi SII, entra al trámite de modificación e información de actividades. *[La ruta exacta del menú se anota desde el trámite real (trámite 5084 del 3-dic) antes de publicar.]*
+2. Agrega la actividad, de primera categoría y afecta a IVA.
+3. Guarda el número del trámite y el certificado.
+
+**Ojo:**
+- Los medios de pago electrónico (como Flow o Webpay) y las plataformas de venta por internet deben exigirte que acredites tu inicio de actividades, salvo que declares que tu actividad no lo requiere. Además, informan al SII cada año a quienes hicieron esa declaración, con la cantidad y el monto de sus operaciones. Fuente: art. 68, letras b) y c), texto agregado por la Ley 21.713 (D.O. 24-10-2024). *[Por verificar: desde cuándo rigen estas letras. La nota de la BCN solo da la vigencia de los «incisos duodécimo y final».]*
+- No informar a tiempo tiene multa de 1 UTM a 1 UTA (art. 97 N° 1).
+
+**Cuánto demora:** el trámite en línea, unos minutos. La revisión del SII puede tardar días.
+
+**Fuente (verificada en BCN):** Código Tributario, art. 68 (plazo de inicio, qué cuenta como inicio y plazo de las modificaciones) y art. 97 N° 1. BCN, idNorma 6374.
+
+---
+
+## Paso 3. Tu domicilio (casa matriz)
+
+**Aparece:** siempre que vendas con primera categoría.
+
+**Qué es:** la dirección que el SII registra como sede de tu negocio. Si vendes por internet, igual necesitas una.
+
+**Por qué:** es parte de la información de inicio de actividades. Cambiarla es una modificación que se comunica en el plazo del art. 68: dos meses.
+
+**Qué necesitas:** un documento que acredite que puedes usar esa dirección. En el caso real fue el contrato de la oficina. *[Por verificar: la lista oficial de documentos aceptados (arriendo, propiedad, cesión, oficina virtual). La página del SII que se consultó no la trae.]*
+
+**Cómo se hace:**
+1. En Mi SII, abre el trámite de modificación de domicilio.
+2. Para **cambiar** la dirección: agrega la nueva y elimina la antigua. *(Visto en el trámite real.)*
+3. Adjunta el documento y guarda el comprobante.
+
+**Ojo (trampas vistas el 3-dic):**
+- El botón «Modificar» **solo cambia el tipo** de domicilio, no la dirección.
+- Si el contrato vence (por ejemplo, el de la oficina), anota la fecha en el calendario: el domicilio tiene que seguir siendo válido.
+
+**Cuánto demora:** minutos en línea. Puede quedar en revisión.
+
+**Fuente:** Código Tributario, art. 68 (plazo de las modificaciones), verificado en BCN. Pasos de pantalla: trámite real del 3-dic-2026.
+
+---
+
+## Paso 4. Tu régimen tributario
+
+**Aparece:** siempre.
+
+**Qué es:** la forma en que tu negocio paga el impuesto a la renta. Para una pyme hay dos opciones:
+- **Régimen Pro Pyme General** (art. 14 letra D N° 3);
+- **Pro Pyme Transparente** (art. 14 letra D N° 8): la empresa no paga impuesto de primera categoría y tú tributas directo en tu impuesto personal.
+
+**Por qué importa:**
+- Define cuánto pagas cada mes por adelantado en el F29 (el PPM).
+- En el **Régimen Pro Pyme**, el PPM es **0,25 %** de tus ventas el año en que inicias. Los años siguientes también es 0,25 % si el año anterior vendiste hasta 50.000 UF.
+- Si al iniciar no eliges otro régimen y cumples los requisitos, quedas en Pro Pyme «por el solo ministerio de la ley». El SII lo informa en Mi SII.
+- Para **cambiar** de régimen hay un plazo: del **1 de enero al 30 de abril** del año en que quieres el cambio.
+
+**Requisitos de Pyme:**
+- capital efectivo inicial de hasta 85.000 UF;
+- promedio de ingresos de los últimos 3 años de hasta 75.000 UF.
+
+**Cómo se hace:** en Mi SII, revisa qué régimen tienes registrado. *[Por verificar: dónde se ve. En el caso real, Mi SII no mostraba un régimen.]*
+
+**Ojo:** la guía no te recomienda un régimen. Elegirlo depende de tus otros ingresos, y si dudas, pregúntale al SII (paso 7 explica cómo).
+
+**Cuánto demora:** revisarlo, minutos. Cambiarlo, solo entre enero y abril.
+
+**Fuente (verificada en BCN):** Ley sobre Impuesto a la Renta (DL 824), art. 14 letra D, N° 1, 3 (PPM), 5, 7 y 8. BCN, idNorma 6368.
+
+---
+
+## Paso 5. Un documento por cada venta: boleta (y factura si le vendes a empresas)
+
+**Aparece:** siempre que vendas.
+
+**Qué es:** cada venta necesita su documento:
+- **factura** si le vendes a otra empresa o negocio;
+- **boleta** en los demás casos (consumidores finales).
+
+Hoy esos documentos son **solo electrónicos**.
+
+**Por qué:**
+- Quien vende debe emitir factura o boleta por cada operación, incluso si es exenta (DL 825, arts. 52 y 53).
+- Las boletas y facturas «consistirán exclusivamente en documentos electrónicos» (art. 54).
+- Emitir boletas electrónicas exige ser contribuyente de primera categoría: por eso va después del paso 2 (Res. Ex. SII N° 74/2020).
+
+**Qué necesitas:** el paso 2 hecho (giro de primera categoría) y tu clave.
+
+**Cómo se hace:**
+1. En sii.cl, inscríbete en el **sistema gratuito de boleta electrónica del SII**. *(En el caso real, el 3-dic-2026 quedó autorizado para boleta afecta 39 y exenta 41.)*
+2. Si también le vendes a empresas, necesitas además estar autorizado para **factura electrónica**, que es otro trámite. Esto además cambia tu plazo del F29 (paso 8).
+
+**Ojo:** en Mi SII puedes ver qué documentos tienes autorizados. Revísalo: de eso depende tu plazo del F29.
+
+**Cuánto demora:** la inscripción, minutos.
+
+**Fuente:** DL 825, arts. 52, 53 y 54, verificado en BCN (idNorma 6369). Res. Ex. SII N° 74 del 2-jul-2020, leída en sii.cl.
+
+---
+
+## Paso 6. Cómo entregar la boleta de cada venta
+
+**Aparece:** si vendes.
+
+**Qué es:** emitir la boleta el mismo día de la venta y hacérsela llegar al cliente.
+
+**Por qué:**
+> **Corregido el 3-dic-2026, al construir la fase 1:** la versión anterior de este paso se basaba en la Res. Ex. SII N° 12/2025, que la **Res. Ex. SII N° 53 del 29-abr-2025** dejó sin efecto desde el 1-may-2025 (resolutivo 9°). Lo que sigue es la regla de la Res. 53, leída en sii.cl.
+
+- **Ventas presenciales (en un local o en terreno):** hay que entregarle al cliente la boleta **impresa o virtual** (Res. 53, resolutivos 1° y 2°):
+  - si te pagan en efectivo o por transferencia, la boleta;
+  - si te pagan con tarjeta u otro medio electrónico, la boleta o el comprobante de pago, según tu sistema.
+  - Virtual es, por ejemplo, correo, SMS, mensajería, foto, NFC o código QR. Si la entregas virtual, debes poder mostrarla si el SII la pide en terreno.
+  - Rige desde el 1-may-2025 para quien tenía impresora y desde el 1-mar-2026 para los demás (resolutivo 7°): hoy, para todos.
+- **Cualquier canal:** «Las boletas electrónicas podrán ser entregadas de forma impresa o virtual» (texto que la Res. 53 agregó a la Res. 99/2019).
+- **Pagos con tarjeta:** el comprobante de pago electrónico (voucher) tiene valor de boleta (FAQ SII 001.003.7859.004, actualizada el 27-04-2023, que se basa en la Res. 176/2020). La ley lo permite «en la forma y condiciones» que fije el SII (art. 54 DL 825). La Res. 53 eliminó la opción de no entregar el comprobante cuando el cliente no lo pide.
+
+**Cómo se hace:** en el sistema gratuito del SII (sitio o app), con el monto total **con IVA incluido**. Si el cliente no quiere dar su RUT, se usa el RUT genérico 66.666.666-6.
+
+**Ojo:**
+- **No supongas que el comprobante de tu pasarela de pago por internet vale como boleta.** La regla del voucher depende de las condiciones del SII, y en el caso real eso quedó consultado (consulta 4109864). Hasta tener respuesta, emite tú la boleta de cada venta.
+- No entregar la boleta o el comprobante tiene sanción (art. 97 N° 10 del Código Tributario, según la Res. 53/2025, resolutivo 6°).
+
+**Cuánto demora:** un minuto por venta.
+
+**Fuente:**
+- Res. Ex. SII N° 53 del 29-abr-2025, leída en sii.cl (deja sin efecto la Res. 12/2025).
+- FAQ SII 001.380.8793 (cambios de la Res. 53), actualizada el 10-11-2026.
+- Res. 74/2020, letras F y G, con los cambios de la Res. 53.
+- FAQ SII 001.003.7859.004.
+- DL 825, art. 54, verificado en BCN.
+- RUT genérico: Formato Boletas v4.2 (SII, 2025), leído el 3-dic.
+
+---
+
+## Paso 7. Si ya vendiste sin boleta
+
+**Aparece:** si respondiste «sí» a «¿Ya vendiste algo sin entregar boleta o factura?».
+
+**Qué es:** la guía **no inventa un procedimiento** para regularizar. Te explica cómo preguntarle al SII por escrito y te ayuda a armar la consulta.
+
+**Por qué:** no hay un procedimiento único publicado para este caso. Depende de los montos, las fechas y tu situación. La respuesta escrita del SII te sirve de respaldo.
+
+**Qué necesitas:** la lista de tus ventas sin boleta (fechas y montos) y tu clave.
+
+**Cómo se hace:**
+1. En sii.cl, entra al formulario de consultas.
+2. Pega el borrador. La app lo arma dentro de los **1.500 caracteres** que admite el formulario.
+3. Anota el **código de seguimiento** en la app. La app te recuerda cuándo insistir.
+
+**Ojo:** mientras esperas la respuesta, emite la boleta de **todas las ventas nuevas** desde hoy.
+
+**Fuente:** ninguna norma fija. Caso real: consulta 4109833 del 3-dic-2026.
+
+---
+
+## Paso 8. El F29 de cada mes y tu plazo
+
+**Aparece:** si eres de primera categoría.
+
+**Qué es:** la declaración mensual del IVA y del PPM. **Se presenta todos los meses, aunque no hayas vendido nada** («sin movimiento»).
+
+**Tu plazo (FAQ SII 001.130.1060.011, actualizada el 17-06-2025):**
+- **Día 12** del mes siguiente: es el plazo general.
+- **Día 20:** solo si declaras y pagas en sii.cl **y** eres de primera categoría «Facturador Electrónico», o de segunda categoría con boletas de honorarios electrónicas.
+- **Día 28:** si no tienes movimiento o no te corresponde pagar.
+
+La app te pregunta si tienes factura electrónica autorizada y te muestra tu día. **Si no está claro, te muestra el plazo más temprano.**
+
+**Ojo:**
+- Si el día cae en sábado, domingo o feriado, el plazo se corre al día hábil siguiente.
+- **Ejemplo real:** el dueño creía que tenía hasta el 20, pero solo tiene autorizada la boleta, no la factura. Su plazo es el 12. Para noviembre de 2026 el día 12 de diciembre es sábado, así que el plazo probable es el lunes 14 de diciembre.
+
+**Fuente:** FAQ SII 001.130.1060.011, verificada el 3-dic-2026. Corrimiento por día inhábil: Código Tributario, art. 10 (sábado, domingo y festivos son inhábiles; el plazo que vence en día inhábil se prorroga al primer día hábil siguiente), verificado en BCN el 3-dic-2026.
+
+---
+
+## Paso 9. Tu calendario
+
+**Aparece:** siempre.
+
+**Qué es:** una sola lista con tus fechas:
+- el F29 de cada mes (tu día, según el paso 8);
+- la **Renta (F22) en abril**;
+- el **aviso de cambio de régimen**, del 1 de enero al 30 de abril, si lo necesitas;
+- el vencimiento de tu certificado digital, si tienes uno;
+- el término de tus contratos (como el de la oficina del domicilio);
+- las fechas para insistir en tus consultas al SII.
+
+**Por qué:** las declaraciones anuales de renta se presentan en abril de cada año (Ley de la Renta, art. 69). El día exacto de abril lo fija el calendario del SII cada año.
+
+**Fuente:** LIR, art. 69, y art. 14 letra D N° 5 y 7, verificados en BCN. *[Por verificar cada año: el calendario tributario del SII.]*
+
+---
+
+## Paso 10. Tus respaldos
+
+**Aparece:** siempre.
+
+**Qué es:** guardar tus boletas, facturas, comprobantes de trámites, certificados, contratos y respuestas del SII.
+
+**Por qué:**
+- Las boletas y los duplicados de facturas se conservan **seis años** (DL 825, art. 58).
+- La Res. 74/2020 repite ese plazo para las boletas electrónicas, y lo cuenta desde el vencimiento del período en que se declaran.
+- El SII puede revisar tus impuestos hasta 3 años después del plazo de pago, y hasta 6 años si no declaraste o declaraste con malicia (Código Tributario, art. 200).
+
+**Cómo se hace:** en la app, adjunta cada comprobante en «Documentos» al marcar el paso como hecho.
+
+**Fuente:** DL 825, art. 58; Código Tributario, arts. 17 y 200; ambos verificados en BCN. Res. 74/2020, leída en sii.cl.
+
+---
+
+## Pendientes antes de publicar en la app
+
+1. Ruta exacta del menú para cambiar el correo de contacto en Mi SII (paso 1).
+2. Ruta del menú y nombre del trámite de ampliación de giro, tomados del trámite 5084 (paso 2).
+3. Lista oficial de documentos que acreditan el domicilio (paso 3).
+4. Dónde ve una persona natural su régimen en Mi SII (paso 4).
+5. Si el comprobante de una pasarela de pago por internet vale como boleta: esperar la respuesta a la consulta 4109864 y leer la Res. 176/2020 (paso 6).
+6. ~~Norma del corrimiento del plazo por día inhábil (paso 8).~~ Verificado: Código Tributario, art. 10.
+7. Calendario tributario del año (paso 9).
+8. ~~Desde cuándo rigen las letras b) y c) del art. 68 (paso 2).~~ Verificado: están en el inciso duodécimo del art. 68 que, según la nota de la BCN (Ley 21.713, art. primero transitorio N° 8), rige desde seis meses después del 24-10-2024. Ya están vigentes.
+
+
+**Fuentes leídas el 3-dic-2026:**
+- BCN, texto vigente:
+  - Código Tributario (DL 830): arts. 10, 17, 68, 97 N° 1 y 200;
+  - DL 825: arts. 52, 53, 54, 58 y 59;
+  - LIR (DL 824): art. 14 letra D y art. 69.
+- sii.cl:
+  - Res. Ex. N° 74/2020;
+  - Res. Ex. N° 53/2025 (y la N° 12/2025, que dejó sin efecto);
+  - FAQ 001.003.7859.004;
+  - FAQ 001.130.1060.011;
+  - Guía «Actualizar datos persona natural» (junio 2025);
+  - Formato Boletas v4.2.
