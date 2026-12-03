@@ -12,7 +12,7 @@ En la app, cada paso muestra su fuente con enlace y la fecha de revisión.
 
 Encabezado fijo de la sección:
 
-> Guía basada en las leyes y las instrucciones públicas del SII. No reemplaza la asesoría de un profesional ni garantiza el resultado de un trámite. Los trámites los haces tú en sii.cl: esta guía nunca te pide tu clave.
+> Guía basada en las leyes y las instrucciones públicas del SII. No reemplaza la asesoría de un profesional ni garantiza el resultado de un trámite. Revisar con el SII es opcional: solo si lo pides guardamos tu clave tributaria, cifrada, y la usamos para leer tu situación en Mi SII. Los trámites los haces tú en sii.cl.
 
 ---
 

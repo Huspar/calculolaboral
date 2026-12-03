@@ -46,11 +46,29 @@ caso('cada paso tiene sus partes, y las fuentes llevan enlace y fecha de revisi�
     });
 });
 
-caso('el texto cumple las reglas de venta (sin «oficial», sin promesas, sin abogados) y nunca pide la clave', () => {
+caso('el texto cumple las reglas de venta (sin «oficial», sin promesas, sin abogados) y la clave es opcional', () => {
     const texto = JSON.stringify(R.PASOS).toLowerCase();
     ['evita multas', 'garantiza', 'cumplimiento total', '100%', 'abogado', 'oficial', 'escribe tu clave', 'ingresa tu clave'].forEach(f => assert.ok(texto.indexOf(f) < 0, 'contiene «' + f + '»'));
     const html = fs.readFileSync(path.join(__dirname, '..', 'app.html'), 'utf8');
-    assert.ok(/nunca te pide tu clave tributaria/.test(html));
+    // Desde la fase 4 la clave se pide solo si la persona quiere revisar con el SII: el encabezado lo dice así
+    assert.ok(/Revisar con el SII es opcional: solo si lo pides guardamos tu clave tributaria, cifrada/.test(html));
+    assert.ok(!/nunca te pide (tu|la) clave/.test(html), 'quedó una promesa de no pedir la clave');
+});
+
+caso('la pantalla nunca guarda la clave: solo la lee del campo al enviar, lo vacía y no la deja en almacenamiento ni analítica', () => {
+    const js = fs.readFileSync(path.join(__dirname, '..', 'js', 'pyme_ruta_sii.js'), 'utf8');
+    assert.ok(!/localStorage|sessionStorage|indexedDB|gtag|dataLayer|console\.log/.test(js), 'usa almacenamiento, analítica o consola');
+    // El campo se lee para validar que no esté vacío y una sola vez para enviar, y enseguida se vacía
+    const lecturas = js.match(/campo\.value/g) || [];
+    assert.strictEqual(lecturas.length, 3);
+    assert.ok(/if \(!campo \|\| !campo\.value\.trim\(\)\)/.test(js));
+    assert.ok(/var clave = campo \? campo\.value : '';\s*if \(campo\) campo\.value = '';/.test(js));
+    // claveTributaria solo aparece en el envío a sii-credenciales y nunca se copia al estado sii
+    assert.strictEqual((js.match(/claveTributaria/g) || []).length, 1);
+    assert.ok(!/s\.clave|sii\.clave/.test(js));
+    // La empresa nueva queda sin sincronización nocturna; la lectura es SITUACION_TRIBUTARIA, a pedido
+    assert.ok(/syncEnabled: false/.test(js));
+    assert.ok(/jobType: 'SITUACION_TRIBUTARIA'/.test(js));
 });
 
 // ---------- Reglas ----------
@@ -391,6 +409,56 @@ caso('la pantalla del borrador no guarda el texto ni usa palabras prohibidas', (
     ['evita multas', 'garantiza', '100%', 'abogado', 'oficial', 'localstorage', 'sessionstorage', 'gtag(', 'datalayer'].forEach(f => assert.ok(bajo.indexOf(f) < 0, 'contiene «' + f + '»'));
     const sv = /function soloValidas[\s\S]*?\n        \}/.exec(ui)[0];
     assert.ok(sv.indexOf('bor') < 0, 'soloValidas no debe llevar el borrador');
+});
+
+// ---------- Diagnóstico con la situación de Mi SII (fase 4) ----------
+const SITUACION = {
+    autorizadoDia20: true,
+    actividades: [
+        { codigo: '749009', descripcion: 'OTRAS ACTIVIDADES PROFESIONALES N.C.P.', categoria: 2, fechaInicio: '2019-03-04' },
+        { codigo: '620200', descripcion: 'ACTIVIDADES DE CONSULTORIA DE INFORMATICA', categoria: 1, fechaInicio: '2026-09-16' },
+        { codigo: '477399', descripcion: 'VENTA AL POR MENOR DE OTROS PRODUCTOS EN COMERCIOS ESPECIALIZADOS', categoria: 1, fechaInicio: '2026-09-15' }
+    ],
+    documentos: [{ codigo: '66', fechaAutorizacion: '2019-03-05' }, { codigo: '41', fechaAutorizacion: '2026-11-20' }, { codigo: '39', fechaAutorizacion: '2026-11-20' }],
+    domicilios: [{ tipo: 'DOMICILIO', propiedad: 'ARRENDADO SIMPLE' }],
+    atributos: [{ codigo: 'NOTI', fechaInicio: '2026-10-01', fechaTermino: null }, { codigo: 'SGMI', fechaInicio: '2026-11-20', fechaTermino: null }],
+    regimen: null
+};
+
+caso('el diagnóstico propone solo lo que el SII demuestra y nunca el régimen sin dato', () => {
+    const d = R.diagnostico(SITUACION, {});
+    assert.deepStrictEqual(d.propuestas.map(p => [p.paso, p.fecha]), [['acceso', '2026-10-01'], ['inicio', '2026-09-15'], ['domicilio', ''], ['documento', '2026-11-20']]);
+    assert.ok(/«Venta al por menor de otros productos en comercios especializados» desde el 15-09-2026/.test(d.propuestas[1].prueba));
+    assert.ok(/boleta exenta electrónica y boleta electrónica el 20-11-2026|boleta electrónica y boleta exenta electrónica el 20-11-2026/.test(d.propuestas[3].prueba), d.propuestas[3].prueba);
+    assert.deepStrictEqual(d.respuestas, Object.assign({ inicio: 'si', factura: 'no' }, typeof SITUACION.esPersona === 'boolean' ? { tipo: SITUACION.esPersona ? 'natural' : 'empresa' } : {}));
+    assert.strictEqual(d.dia20, true);
+    assert.ok(!d.propuestas.some(p => p.paso === 'regimen'));
+    d.propuestas.forEach(p => assert.ok(R.IDS.indexOf(p.paso) >= 0, p.paso));
+});
+
+caso('el diagnóstico omite pasos ya marcados, reconoce honorarios y el régimen vigente', () => {
+    const marcados = { pasos: { acceso: { fecha: '2026-12-01', nota: '' }, documento: { fecha: '2026-11-20', nota: '' } } };
+    assert.deepStrictEqual(R.diagnostico(SITUACION, marcados).propuestas.map(p => p.paso), ['inicio', 'domicilio']);
+    const soloHonorarios = R.diagnostico({ actividades: [SITUACION.actividades[0]], documentos: [{ codigo: '66', fechaAutorizacion: '2019-03-05' }] }, {});
+    assert.deepStrictEqual(soloHonorarios.propuestas, []);
+    assert.deepStrictEqual(soloHonorarios.respuestas, { inicio: 'honorarios', factura: 'no' });
+    const conRegimen = R.diagnostico(Object.assign({}, SITUACION, { regimen: { codigo: '14TT', descripcion: 'REGIMEN PRO PYME TRANSPARENTE', fechaInicio: '2026-01-01' } }), {});
+    assert.ok(conRegimen.propuestas.some(p => p.paso === 'regimen' && /Regimen pro pyme transparente» desde el 01-01-2026/.test(p.prueba)));
+    const conFactura = R.diagnostico({ documentos: [{ codigo: '33', fechaAutorizacion: '2026-01-02' }] }, {});
+    assert.strictEqual(conFactura.respuestas.factura, 'si');
+    assert.strictEqual(R.diagnostico({ esPersona: true }, {}).respuestas.tipo, 'natural');
+    assert.strictEqual(R.diagnostico({ esPersona: false }, {}).respuestas.tipo, 'empresa');
+    assert.ok(!('tipo' in R.diagnostico({ esPersona: null }, {}).respuestas));
+});
+
+caso('el diagnóstico tolera respuestas vacías o raras sin inventar', () => {
+    [null, undefined, 'x', {}, { actividades: 'no', documentos: [null, 5], domicilios: [{}], atributos: [{ codigo: 'NOTI', fechaTermino: '2026-01-01' }] }].forEach(s => {
+        const d = R.diagnostico(s, {});
+        assert.deepStrictEqual(d.propuestas, [], JSON.stringify(s));
+        assert.ok(!('inicio' in d.respuestas));
+    });
+    const texto = JSON.stringify(R.diagnostico(SITUACION, {})).toLowerCase();
+    ['undefined', 'null', 'nan', 'oficial', 'garantiza'].forEach(f => assert.ok(texto.indexOf(f) < 0, f));
 });
 
 pendientes.then(() => { console.log('\n' + ok + ' pruebas correctas'); });

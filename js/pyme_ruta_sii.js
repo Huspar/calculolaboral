@@ -1,5 +1,5 @@
 /*
- * CalculoLaboral · Asistente Pyme: pantalla «Primeros pasos SII» (/app/primeros-pasos) y su franja en Inicio (v1.2.0).
+ * CalculoLaboral · Asistente Pyme: pantalla «Primeros pasos SII» (/app/primeros-pasos) y su franja en Inicio (v1.3.0).
  *
  * Fase 3: «Armar el borrador de una consulta» arma el texto para el formulario de consultas del SII según el caso. El
  * borrador vive solo en memoria (variable bor): no va al servidor, ni al almacenamiento del navegador, ni a la analítica.
@@ -8,10 +8,14 @@
  * PUT /api/pyme/ruta-sii { rutaSii } con las respuestas, los pasos marcados (fecha y nota), si la franja está oculta y las
  * consultas al SII (código, tema, envío, cuándo insistir y si ya respondieron). El F29 y las consultas por insistir salen
  * también en el Calendario y en los pendientes de Inicio (js/pyme_pendientes.js), que son los que van por correo.
- * Guía, no trámite: nunca pide la clave tributaria ni entra al SII.
  *
- * montarUI(ctx) recibe { api, getEstado, setRutaSii, hoyIso, navegar, avisoGlobal, esc, fechaLarga } y devuelve
- * { dibujar(), dibujarFranja(caja) }.
+ * Fase 4: «Revisar con el SII» (opcional). Si la persona lo pide, guarda su clave tributaria en el SII Gateway (cifrada,
+ * vía /api/pyme/sii-credenciales), lee su situación en Mi SII (job SITUACION_TRIBUTARIA, solo con un clic, nunca solo ni
+ * de noche) y propone qué pasos marcar con CLRutaSii.diagnostico. Nada se marca sin que la persona lo confirme.
+ * La clave se lee del campo solo al enviar y el campo se vacía enseguida: no queda en variables, almacenamiento ni analítica.
+ *
+ * montarUI(ctx) recibe { api, getEstado, setRutaSii, hoyIso, navegar, avisoGlobal, confirmar, esEjemplo, formatearRut, esc }
+ * y devuelve { dibujar(), dibujarFranja(caja) }.
  */
 (function (root) {
     'use strict';
@@ -299,6 +303,7 @@
                 }).join('') + '</ol></div>';
             h += panelConsultas(r);
             caja.innerHTML = h;
+            siiAlDibujar();
         }
 
         function abrirBorrador(caso) {
@@ -491,6 +496,324 @@
             Object.keys(r.respuestas).forEach(function (k) { if (r.respuestas[k]) resp[k] = r.respuestas[k]; });
             return { respuestas: resp, pasos: r.pasos, ocultaEnInicio: !!r.ocultaEnInicio, consultas: r.consultas || [] };
         }
+
+        // ---------- Revisar con el SII (fase 4) ----------
+        // Todo el estado va atado a la empresa: si cambia, se descarta (y una lectura en curso ya no se aplica a otra).
+        var ESPERA_REVISION_MS = 2 * 60 * 1000;
+        var sii = null;
+        function siiNuevo(empresaId) {
+            return { empresaId: empresaId, cargado: false, cargando: false, disponible: true, motivo: '', companyId: '', tieneClave: false,
+                situacion: null, syncedAt: '', diag: null, elegidos: {}, fase: '', error: '', ultimoClic: 0, turno: 0 };
+        }
+        function siiActual() {
+            var est = ctx.getEstado() || {};
+            var id = String(est.empresaId || '');
+            if (!sii || sii.empresaId !== id) sii = siiNuevo(id);
+            return sii;
+        }
+        function rutEmpresa() { var e = ctx.getEstado(); return e && e.empresa && e.empresa.rut ? String(e.empresa.rut) : ''; }
+        function fechaHora(iso) {
+            var d = new Date(iso);
+            if (isNaN(d.getTime())) return '';
+            function dos(n) { return (n < 10 ? '0' : '') + n; }
+            return dos(d.getDate()) + '-' + dos(d.getMonth() + 1) + '-' + d.getFullYear() + ' a las ' + dos(d.getHours()) + ':' + dos(d.getMinutes());
+        }
+        function errorDe(r, porDefecto) {
+            if (r && r.estado === 403) return 'Tu rol en esta cuenta no permite conectar el SII. Pídeselo a quien administra la cuenta.';
+            return (r && r.datos && r.datos.error) || porDefecto;
+        }
+        // Una respuesta que llega después de cambiar de empresa (o de otra revisión) se descarta
+        function vigente(s, turno) { return sii === s && s.turno === turno && s.empresaId === String((ctx.getEstado() || {}).empresaId || ''); }
+
+        function cargarSii(s) {
+            if (s.cargado || s.cargando) return;
+            if (ctx.esEjemplo && ctx.esEjemplo()) { s.cargado = true; s.disponible = false; s.motivo = 'ejemplo'; return; }
+            if (!hayEmpresa() || !rutEmpresa()) { s.cargado = true; s.disponible = false; s.motivo = 'sin-empresa'; return; }
+            s.cargando = true;
+            var turno = s.turno;
+            ctx.api('sii-empresas', { query: { rut: rutEmpresa() } }).then(function (r) {
+                if (!vigente(s, turno)) return null;
+                if (!r.ok) {
+                    s.disponible = false;
+                    s.motivo = r.estado === 503 ? 'sin-gateway' : (r.estado === 403 ? 'sin-permiso' : 'error');
+                    s.error = errorDe(r, 'No pudimos revisar la conexión con el SII.');
+                    return null;
+                }
+                var c = (r.datos.items || [])[0];
+                if (!c || !c.id) return null;
+                s.companyId = String(c.id);
+                return Promise.all([
+                    ctx.api('sii-estado', { query: { companyId: s.companyId } }),
+                    ctx.api('sii-datos', { query: { companyId: s.companyId, tipo: 'situacion' } })
+                ]).then(function (rs) {
+                    if (!vigente(s, turno)) return;
+                    var st = rs[0].ok && rs[0].datos.status ? rs[0].datos.status : {};
+                    s.tieneClave = !!st.hasCredentials;
+                    if (rs[1].ok && rs[1].datos.synced && rs[1].datos.situacion) {
+                        s.situacion = rs[1].datos.situacion;
+                        s.syncedAt = rs[1].datos.syncedAt || '';
+                        prepararDiag(s);
+                    }
+                });
+            }).then(function () {
+                if (!vigente(s, turno)) return;
+                s.cargando = false; s.cargado = true; dibujarSii();
+            }, function () {
+                if (!vigente(s, turno)) return;
+                s.cargando = false; s.cargado = true; s.disponible = false; s.motivo = 'error'; s.error = 'No pudimos revisar la conexión con el SII.'; dibujarSii();
+            });
+        }
+
+        function prepararDiag(s) {
+            var r = ruta();
+            s.diag = R.diagnostico(s.situacion, r);
+            s.elegidos = {};
+            s.diag.propuestas.forEach(function (p) { s.elegidos['p:' + p.paso] = true; });
+            Object.keys(s.diag.respuestas).forEach(function (k) { if (r.respuestas[k] !== s.diag.respuestas[k]) s.elegidos['r:' + k] = true; });
+        }
+
+        function textoRespuesta(id, valor) {
+            var q = R.PREGUNTAS.filter(function (x) { return x.id === id; })[0];
+            if (!q) return null;
+            var o = q.opciones.filter(function (x) { return x[0] === valor; })[0];
+            return o ? { pregunta: q.texto, respuesta: o[1] } : null;
+        }
+        function tituloPaso(id) { var p = R.PASOS.filter(function (x) { return x.id === id; })[0]; return p ? p.titulo : id; }
+
+        function resultadoSii(s) {
+            if (!s.situacion || !s.diag) return '';
+            var r = ruta(), d = s.diag, h = '';
+            h += '<p class="texto-ayuda">Última lectura de Mi SII: ' + esc(fechaHora(s.syncedAt) || 'sin fecha') + '.</p>';
+            var cambios = Object.keys(d.respuestas).filter(function (k) { return r.respuestas[k] !== d.respuestas[k] && textoRespuesta(k, d.respuestas[k]); });
+            if (!d.propuestas.length && !cambios.length) {
+                h += '<p>Según el SII, no hay pasos nuevos para marcar ni respuestas que cambiar.</p>';
+            } else {
+                h += '<fieldset class="rs-sii-props"><legend>Elige lo que quieres marcar</legend>';
+                d.propuestas.forEach(function (p) {
+                    var k = 'p:' + p.paso;
+                    h += '<label class="rs-sii-prop"><input type="checkbox" data-rs-sii-elegir="' + esc(k) + '"' + (s.elegidos[k] ? ' checked' : '') + '>' +
+                        '<span><strong>Marcar hecho: ' + esc(tituloPaso(p.paso)) + '</strong>' + (p.fecha ? ' <span class="mono">(' + esc(dmy(p.fecha)) + ')</span>' : '') +
+                        '<br><span class="texto-ayuda">' + esc(p.prueba) + '</span></span></label>';
+                });
+                cambios.forEach(function (k) {
+                    var t = textoRespuesta(k, d.respuestas[k]), kk = 'r:' + k;
+                    h += '<label class="rs-sii-prop"><input type="checkbox" data-rs-sii-elegir="' + esc(kk) + '"' + (s.elegidos[kk] ? ' checked' : '') + '>' +
+                        '<span><strong>' + esc(t.pregunta) + '</strong> ' + esc(t.respuesta) + '<br><span class="texto-ayuda">Según lo que muestra el SII.</span></span></label>';
+                });
+                h += '</fieldset><div class="form-acciones"><button type="button" class="btn btn-primario" data-rs-sii-aplicar>Marcar lo elegido</button></div>';
+            }
+            if (d.dia20 === true) {
+                h += '<p class="texto-ayuda rs-sii-dia20"><span class="material-icons" aria-hidden="true">event</span>Mi SII indica que tienes habilitado declarar y pagar el F29 por internet hasta el día 20. Si la fecha de esta ruta es otra, guíate por la de Mi SII.</p>';
+            }
+            return h;
+        }
+
+        function avisoHtml(t) { return '<div class="lq-aviso lq-aviso-error"><span class="material-icons" aria-hidden="true">error</span><p>' + esc(t) + '</p></div>'; }
+        // Aviso de validación del formulario sin rehacer el bloque (rehacerlo borraría la clave a medio escribir)
+        function avisoForm(s, t, foco) {
+            var caja = $('rs-sii-error');
+            if (caja) caja.innerHTML = avisoHtml(t); else { s.error = t; dibujarSii(); }
+            var f = foco && $(foco);
+            if (f) f.focus();
+        }
+
+        function dibujarSii() {
+            var caja = $('rs-sii');
+            if (!caja) return;
+            var s = siiActual();
+            cargarSii(s);
+            if (!s.cargado || s.motivo === 'sin-empresa') { caja.innerHTML = ''; caja.hidden = true; caja.setAttribute('data-empresa', s.empresaId); return; }
+            caja.hidden = false;
+            var h = '<div class="panel rs-sii"><div class="panel-head"><h2>Revisar con el SII</h2><span class="texto-ayuda">Opcional</span></div><div class="panel-cuerpo">';
+            if (s.motivo === 'ejemplo') {
+                h += '<p class="texto-ayuda">En la cuenta de ejemplo no se conecta con el SII. Con tu cuenta puedes leer tu situación en Mi SII y te proponemos qué pasos marcar.</p>';
+            } else if (!s.disponible) {
+                h += '<p class="texto-ayuda">' + esc(s.motivo === 'sin-gateway' ? 'La revisión con el SII no está disponible por ahora. Puedes seguir marcando tus pasos a mano.' : (s.error || 'No pudimos revisar la conexión con el SII.')) + '</p>';
+            } else if (s.fase === 'revisando') {
+                h += '<p class="rs-sii-revisando" role="status"><span class="material-icons" aria-hidden="true">hourglass_top</span>Entrando a Mi SII con tu clave. Puede tomar hasta un minuto.</p>';
+            } else {
+                h += '<div id="rs-sii-error" role="alert">' + (s.error ? avisoHtml(s.error) : '') + '</div>';
+                if (!s.tieneClave) {
+                    h += '<p>Si quieres, leemos tu situación en Mi SII (actividades, documentos autorizados, domicilio y régimen) y te proponemos qué pasos marcar. Tú confirmas cada uno.</p>' +
+                        '<div class="lq-grid"><div class="lq-field"><label for="rs-sii-clave">Clave tributaria del SII de <span class="mono">' + esc(ctx.formatearRut ? ctx.formatearRut(rutEmpresa()) : rutEmpresa()) + '</span></label>' +
+                        '<input type="password" id="rs-sii-clave" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64"></div></div>' +
+                        '<label class="rs-sii-acepto"><input type="checkbox" id="rs-sii-acepto"> <span>La clave es mía (o estoy autorizado a usarla) y autorizo a Cálculo Laboral a guardarla cifrada y a usarla para entrar a Mi SII solo cuando yo presione «Revisar». Puedo borrarla cuando quiera.</span></label>' +
+                        '<ul class="texto-ayuda rs-sii-cuidado">' +
+                        '<li>La clave se guarda cifrada (AES-256) en el servidor de nuestra conexión con el SII y nunca se vuelve a mostrar.</li>' +
+                        '<li>Solo leemos: no presentamos declaraciones, no emitimos documentos ni hacemos trámites por ti.</li>' +
+                        '<li>De Mi SII guardamos solo lo que sirve para esta ruta: actividades, documentos autorizados, tipo de domicilio, régimen y plazo del F29. No guardamos tu nombre, correo, teléfono ni dirección.</li>' +
+                        '</ul><p class="texto-ayuda"><a href="/privacidad#asistente-pyme" target="_blank" rel="noopener">Cómo tratamos estos datos</a></p>' +
+                        '<div class="form-acciones"><button type="button" class="btn btn-primario" data-rs-sii-guardar>Guardar clave y revisar</button></div>';
+                } else {
+                    if (!s.situacion) h += '<p>Tu clave del SII está guardada. Presiona «Revisar» para leer tu situación en Mi SII.</p>';
+                    h += resultadoSii(s);
+                    h += '<div class="form-acciones rs-sii-acciones"><button type="button" class="btn' + (s.situacion ? '' : ' btn-primario') + '" data-rs-sii-revisar>' + (s.situacion ? 'Revisar de nuevo' : 'Revisar') + '</button>' +
+                        '<button type="button" class="btn-texto" data-rs-sii-borrar>Borrar mi clave del SII</button></div>';
+                }
+            }
+            h += '</div></div>';
+            caja.innerHTML = h;
+            caja.setAttribute('data-empresa', s.empresaId);
+        }
+
+        // dibujar() corre en cada guardado: el bloque del SII se rehace solo si cambió la empresa o si no tiene el campo
+        // de la clave a medio escribir (así nunca se borra lo que la persona está tecleando)
+        function siiAlDibujar() {
+            var caja = $('rs-sii');
+            if (!caja) return;
+            var s = siiActual();
+            var cambio = caja.getAttribute('data-empresa') !== s.empresaId;
+            if (cambio || !$('rs-sii-clave')) {
+                if (!cambio && s.situacion && s.fase !== 'revisando') prepararDiag(s);
+                dibujarSii();
+            }
+        }
+
+        function esperarJob(s, turno, jobId, intento) {
+            return new Promise(function (ok) { setTimeout(ok, 3000); }).then(function () {
+                if (!vigente(s, turno)) return null;
+                return ctx.api('sii-sync', { query: { companyId: s.companyId, jobId: jobId } }).then(function (r) {
+                    if (!vigente(s, turno)) return null;
+                    var st = r.ok && r.datos.job ? String(r.datos.job.status || '') : '';
+                    if (st === 'COMPLETED') return { ok: true };
+                    if (st === 'FAILED' || st === 'CANCELLED') return { ok: false, codigo: String(r.datos.job.errorCode || '') };
+                    if (intento >= 40) return { ok: false, codigo: 'TIEMPO' };
+                    return esperarJob(s, turno, jobId, intento + 1);
+                });
+            });
+        }
+
+        // Una sola lectura por clic; si falla, no se reintenta sola (varios intentos fallidos pueden bloquear la clave en el SII)
+        function revisar(s) {
+            var ahora = Date.now();
+            var previa = s.syncedAt ? new Date(s.syncedAt).getTime() : 0;
+            var espera = Math.max(s.ultimoClic, isNaN(previa) ? 0 : previa) + ESPERA_REVISION_MS - ahora;
+            if (espera > 0) { s.error = 'Acabas de revisar. Espera ' + Math.ceil(espera / 60000) + ' minuto' + (espera > 60000 ? 's' : '') + ' antes de volver a entrar al SII.'; dibujarSii(); return Promise.resolve(); }
+            s.ultimoClic = ahora; s.error = ''; s.fase = 'revisando'; s.turno++;
+            var turno = s.turno;
+            dibujarSii();
+            return ctx.api('sii-sync', { metodo: 'POST', query: { companyId: s.companyId }, cuerpo: { jobType: 'SITUACION_TRIBUTARIA', period: ctx.hoyIso().slice(0, 7) } }).then(function (r) {
+                if (!vigente(s, turno)) return null;
+                if (!r.ok || !r.datos.job || !r.datos.job.jobId) return { ok: false, mensaje: errorDe(r, 'No pudimos pedir la lectura al SII.') };
+                return esperarJob(s, turno, String(r.datos.job.jobId), 1);
+            }).then(function (res) {
+                if (!res || !vigente(s, turno)) return null;
+                if (!res.ok) {
+                    var login = /LOGIN|AUTH|CREDENTIAL/i.test(res.codigo || '');
+                    return { ok: false, mensaje: res.mensaje || (login
+                        ? 'El SII no aceptó la clave guardada. Revisa que entre en sii.cl, bórrala aquí y guárdala de nuevo. No volveremos a intentar hasta que lo pidas.'
+                        : (res.codigo === 'TIEMPO' ? 'El SII está tardando más de lo normal. Vuelve a revisar en unos minutos.' : 'No pudimos leer tu situación en el SII. Vuelve a intentarlo más tarde.')) };
+                }
+                return ctx.api('sii-datos', { query: { companyId: s.companyId, tipo: 'situacion' } }).then(function (r) {
+                    if (!vigente(s, turno)) return null;
+                    if (!r.ok || !r.datos.situacion) return { ok: false, mensaje: errorDe(r, 'La lectura terminó, pero no pudimos traer el resultado.') };
+                    s.situacion = r.datos.situacion; s.syncedAt = r.datos.syncedAt || new Date().toISOString();
+                    prepararDiag(s);
+                    return { ok: true };
+                });
+            }).then(function (res) {
+                if (!vigente(s, turno)) return;
+                s.fase = '';
+                if (res && !res.ok) s.error = res.mensaje;
+                dibujarSii();
+                if (res && res.ok) estadoMsg('Listo, leímos tu situación en el SII. Revisa lo que te proponemos.');
+            }, function () {
+                if (!vigente(s, turno)) return;
+                s.fase = ''; s.error = 'No pudimos conectar. Revisa tu conexión e intenta de nuevo.'; dibujarSii();
+            });
+        }
+
+        function guardarClaveYRevisar(s) {
+            var campo = $('rs-sii-clave'), acepto = $('rs-sii-acepto');
+            if (!campo || !campo.value.trim()) { avisoForm(s, 'Escribe tu clave tributaria del SII.', 'rs-sii-clave'); return; }
+            if (!acepto || !acepto.checked) { avisoForm(s, 'Para guardar la clave, marca la autorización.', 'rs-sii-acepto'); return; }
+            var clave = campo ? campo.value : '';
+            if (campo) campo.value = '';
+            s.error = ''; s.fase = 'revisando'; s.turno++;
+            var turno = s.turno, e = (ctx.getEstado() || {}).empresa || {};
+            dibujarSii();
+            var paso = s.companyId ? Promise.resolve({ ok: true }) :
+                // Empresa nueva en el Gateway: sin sincronización nocturna (solo lecturas a pedido)
+                ctx.api('sii-empresas', { metodo: 'POST', cuerpo: { rut: rutEmpresa(), razonSocial: String(e.razonSocial || 'Mi empresa'), syncEnabled: false } }).then(function (r) {
+                    if (!vigente(s, turno)) return null;
+                    if (!r.ok || !r.datos.company || !r.datos.company.id) return { ok: false, mensaje: errorDe(r, 'No pudimos registrar tu RUT en la conexión con el SII.') };
+                    s.companyId = String(r.datos.company.id);
+                    return { ok: true };
+                });
+            paso.then(function (r) {
+                if (!r || !vigente(s, turno)) { clave = ''; return null; }
+                if (!r.ok) { clave = ''; return r; }
+                var envio = ctx.api('sii-credenciales', { metodo: 'POST', query: { companyId: s.companyId }, cuerpo: { kind: 'CLAVE_TRIBUTARIA', claveTributaria: clave } });
+                clave = '';
+                return envio.then(function (rc) {
+                    if (!vigente(s, turno)) return null;
+                    if (!rc.ok) return { ok: false, mensaje: errorDe(rc, 'No pudimos guardar la clave.') };
+                    s.tieneClave = true;
+                    return { ok: true };
+                });
+            }).then(function (r) {
+                if (!r || !vigente(s, turno)) return;
+                s.fase = '';
+                if (!r.ok) { s.error = r.mensaje; dibujarSii(); return; }
+                revisar(s);
+            }, function () {
+                clave = '';
+                if (!vigente(s, turno)) return;
+                s.fase = ''; s.error = 'No pudimos conectar. Revisa tu conexión e intenta de nuevo.'; dibujarSii();
+            });
+        }
+
+        function borrarClave(s) {
+            var conf = ctx.confirmar ? ctx.confirmar('¿Borrar tu clave del SII?', 'Borramos tu clave y la sesión abierta con el SII. Para volver a revisar tendrás que escribirla de nuevo. La última lectura se borra cuando eliminas tu cuenta.', 'Borrar clave') : Promise.resolve(true);
+            conf.then(function (si) {
+                if (!si) return;
+                var turno = s.turno;
+                ctx.api('sii-credenciales', { metodo: 'DELETE', query: { companyId: s.companyId, kind: 'CLAVE_TRIBUTARIA' }, cuerpo: { companyId: s.companyId } }).then(function (r) {
+                    if (!vigente(s, turno)) return;
+                    if (!r.ok) { s.error = errorDe(r, 'No pudimos borrar la clave. Inténtalo de nuevo.'); dibujarSii(); return; }
+                    s.tieneClave = false; s.error = '';
+                    dibujarSii();
+                    estadoMsg('Listo, borramos tu clave del SII.');
+                });
+            });
+        }
+
+        function aplicarSii(s) {
+            if (!s.diag || s.empresaId !== String((ctx.getEstado() || {}).empresaId || '')) return;
+            var r = ruta(), n = 0, lectura = s.syncedAt ? fechaHora(s.syncedAt).split(' a las ')[0] : '';
+            s.diag.propuestas.forEach(function (p) {
+                if (!s.elegidos['p:' + p.paso] || r.pasos[p.paso]) return;
+                r.pasos[p.paso] = { fecha: p.fecha || ctx.hoyIso(), nota: ('Según Mi SII' + (lectura ? ' (lectura del ' + lectura + ')' : '')).slice(0, 200) };
+                n++;
+            });
+            Object.keys(s.diag.respuestas).forEach(function (k) {
+                if (s.elegidos['r:' + k] && textoRespuesta(k, s.diag.respuestas[k])) { r.respuestas[k] = s.diag.respuestas[k]; n++; }
+            });
+            if (!n) { estadoMsg('No elegiste nada para marcar.', true); return; }
+            guardar(soloValidas(r), 'Listo, guardamos lo que elegiste según el SII.').then(function (ok) {
+                if (ok !== false && sii === s) { prepararDiag(s); dibujarSii(); }
+            });
+        }
+
+        document.addEventListener('change', function (ev) {
+            var k = ev.target && ev.target.getAttribute && ev.target.getAttribute('data-rs-sii-elegir');
+            if (!k) return;
+            var s = siiActual();
+            s.elegidos[k] = !!ev.target.checked;
+        });
+        document.addEventListener('click', function (ev) {
+            var t = ev.target.closest && ev.target.closest('[data-rs-sii-guardar], [data-rs-sii-revisar], [data-rs-sii-borrar], [data-rs-sii-aplicar]');
+            if (!t) return;
+            var s = siiActual();
+            if (s.fase === 'revisando') return;
+            if (t.hasAttribute('data-rs-sii-guardar')) guardarClaveYRevisar(s);
+            else if (t.hasAttribute('data-rs-sii-revisar')) revisar(s);
+            else if (t.hasAttribute('data-rs-sii-borrar')) borrarClave(s);
+            else if (t.hasAttribute('data-rs-sii-aplicar')) aplicarSii(s);
+        });
+        document.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter' && ev.target && ev.target.id === 'rs-sii-clave') { ev.preventDefault(); var s = siiActual(); if (s.fase !== 'revisando') guardarClaveYRevisar(s); }
+        });
 
         /**
          * Franja de Inicio: aparece si la ruta está empezada y sin terminar, o si la cuenta recién parte (sin trabajadores).

@@ -14,7 +14,7 @@ const TIMEOUT_MS = 15000;
 const MAX_LIMIT = 2000;
 const MAX_PAGINAS = 10;
 
-const JOB_TYPES = ['RCV_COMPRAS', 'RCV_VENTAS', 'BHE_EMITIDAS', 'BHE_RECIBIDAS', 'F29_SUMMARY', 'F22_SUMMARY', 'DDJJ_SUMMARY', 'TGR_DEBT', 'PREVIRED_STATUS', 'FULL_SYNC'];
+const JOB_TYPES = ['RCV_COMPRAS', 'RCV_VENTAS', 'BHE_EMITIDAS', 'BHE_RECIBIDAS', 'F29_SUMMARY', 'F22_SUMMARY', 'DDJJ_SUMMARY', 'TGR_DEBT', 'PREVIRED_STATUS', 'FULL_SYNC', 'SITUACION_TRIBUTARIA'];
 const CREDENTIAL_KINDS = ['CLAVE_TRIBUTARIA', 'PFX_CERTIFICATE', 'PREVIRED_CREDENTIALS'];
 const ESTADOS_TGR = ['IMPAGO', 'MOROSO', 'CONVENIO', 'PAGADO', 'SIN_DEUDA'];
 const ESTADOS_PREVIRED = ['PAGADO', 'DECLARADO_NO_PAGADO', 'ATRASADO', 'SIN_MOVIMIENTO'];
@@ -268,7 +268,8 @@ function crear({ env = process.env, fetchFn = globalThis.fetch, Rut = RutDefecto
         }
         if (jobType !== undefined && jobType !== null && String(jobType).trim() !== '') {
             const tipo = String(jobType).trim();
-            if (JOB_TYPES.indexOf(tipo) < 0) {
+            // La situación tributaria entra a Mi SII con la clave de cada cliente: solo por empresa, nunca en lote
+            if (JOB_TYPES.indexOf(tipo) < 0 || tipo === 'SITUACION_TRIBUTARIA') {
                 return { ok: false, estado: 400, codigo: 'job_type_invalido', error: 'Tipo de sincronización no válido.' };
             }
             payload.jobType = tipo;
@@ -488,6 +489,18 @@ function crear({ env = process.env, fetchFn = globalThis.fetch, Rut = RutDefecto
             source: d.source || 'MIRROR_DB',
             summary: d.summary || null
         };
+    }
+
+    /** Situación tributaria leída de Mi SII (actividades, documentos autorizados, régimen). Se llena con SITUACION_TRIBUTARIA. */
+    async function obtenerSituacion(cuentaId, companyId) {
+        if (!idValido(companyId)) return { ok: false, estado: 400, codigo: 'company_invalida', error: 'Identificador de empresa inválido.' };
+        const r = await pedir(cuentaId, 'GET', '/api/v1/accounting/' + encodeURIComponent(companyId.trim()) + '/situacion');
+        if (!r.ok) {
+            if (r.estado === 404 && r.error !== 'COMPANY_NOT_FOUND' && r.codigo !== 'COMPANY_NOT_FOUND') return { ok: true, synced: false, codigo: 'SITUACION_NOT_SYNCED', situacion: null };
+            return r;
+        }
+        const d = r.data || {};
+        return { ok: true, synced: Boolean(d.situacion), companyId: d.companyId || companyId.trim(), syncedAt: d.syncedAt || null, situacion: d.situacion || null };
     }
 
     async function obtenerDdjj(cuentaId, companyId, opts = {}) {
@@ -725,6 +738,7 @@ function crear({ env = process.env, fetchFn = globalThis.fetch, Rut = RutDefecto
         crearTokenMcp,
         obtenerF22,
         obtenerDdjj,
+        obtenerSituacion,
         obtenerTgr,
         obtenerPrevired,
         obtenerAlertas,

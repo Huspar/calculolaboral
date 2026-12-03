@@ -5042,6 +5042,9 @@ function dibujarEquipo() {
             hoyIso: hoyIso,
             navegar: navegar,
             avisoGlobal: avisoGlobal,
+            confirmar: confirmar,
+            esEjemplo: function () { return !!ejemplo; },
+            formatearRut: function (r) { return Rut.formatear(r); },
             esc: esc
         });
     }

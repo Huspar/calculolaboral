@@ -1,5 +1,5 @@
 /*
- * CalculoLaboral · «Primeros pasos SII»: contenido y reglas de la ruta guiada del Asistente Pyme (v1.3.0).
+ * CalculoLaboral · «Primeros pasos SII»: contenido y reglas de la ruta guiada del Asistente Pyme (v1.4.1).
  *
  * Contenido aprobado por el dueño el 3-dic-2026 (docs/ruta-sii-contenido.md). Aquí va solo lo verificado: lo que en ese
  * documento está «por verificar» no se muestra hasta confirmarlo en la BCN o en sii.cl.
@@ -405,7 +405,65 @@
         return partes.join('\n\n');
     }
 
-    var api = { REVISADO: REVISADO, PREGUNTAS: PREGUNTAS, PASOS: PASOS, IDS: IDS, DIAS_INSISTIR: DIAS_INSISTIR, normalizar: normalizar, estados: estados, resumen: resumen, respondida: respondida, plazoF29: plazoF29, sugerirInsistir: sugerirInsistir, consultasPorInsistir: consultasPorInsistir, eventosMes: eventosMes, LIMITE_CONSULTA: LIMITE_CONSULTA, CASOS_CONSULTA: CASOS_CONSULTA, MEDIOS: MEDIOS, largoConsulta: largoConsulta, borradorConsulta: borradorConsulta, mesIso: mesIso };
+    // ---------- Diagnóstico con la situación tributaria de Mi SII (fase 4) ----------
+    // Recibe lo que devuelve el Gateway (GET /accounting/{id}/situacion) y propone pasos para marcar. Solo propone lo
+    // que el dato demuestra; la persona confirma cada uno. Nada se marca solo.
+    var CODIGOS_BOLETA_FACTURA = { '39': 'boleta electrónica', '41': 'boleta exenta electrónica', '33': 'factura electrónica', '34': 'factura exenta electrónica' };
+    function isoValida(f) { return typeof f === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(f) ? f : ''; }
+    function dmyDe(iso) { var a = iso.split('-'); return a[2] + '-' + a[1] + '-' + a[0]; }
+    function minuscula(s) { s = String(s || '').trim().toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); }
+
+    /**
+     * diagnostico(situacion, ruta) → { propuestas: [{ paso, fecha, prueba }], respuestas: { tipo?, inicio?, factura? }, dia20: bool|null }
+     * Las propuestas omiten los pasos ya marcados. «fecha» es la del SII cuando existe; si no, ''.
+     */
+    function diagnostico(situacion, ruta) {
+        var s = situacion && typeof situacion === 'object' ? situacion : null;
+        var out = { propuestas: [], respuestas: {}, dia20: null };
+        if (!s) return out;
+        var n = normalizar(ruta);
+        var lista = function (k) { return Array.isArray(s[k]) ? s[k].filter(function (x) { return x && typeof x === 'object'; }) : []; };
+        function proponer(paso, fecha, prueba) { if (!n.pasos[paso]) out.propuestas.push({ paso: paso, fecha: isoValida(fecha), prueba: prueba }); }
+
+        // Acceso: el Gateway entró a Mi SII con la clave guardada; el atributo NOTI dice que recibe notificaciones por correo
+        var noti = lista('atributos').filter(function (a) { return a.codigo === 'NOTI' && !a.fechaTermino; })[0];
+        if (noti) proponer('acceso', noti.fechaInicio, 'El SII te notifica por correo electrónico' + (isoValida(noti.fechaInicio) ? ' desde el ' + dmyDe(noti.fechaInicio) : '') + '.');
+
+        // Inicio de actividades: una actividad de primera categoría (las de honorarios son de segunda)
+        var primera = lista('actividades').filter(function (a) { return a.categoria === 1 && isoValida(a.fechaInicio); })
+            .sort(function (a, b) { return a.fechaInicio < b.fechaInicio ? -1 : 1; });
+        var segunda = lista('actividades').some(function (a) { return a.categoria === 2; });
+        if (primera.length) {
+            proponer('inicio', primera[0].fechaInicio, 'El SII muestra la actividad «' + minuscula(primera[0].descripcion) + '» desde el ' + dmyDe(primera[0].fechaInicio) + '.');
+            out.respuestas.inicio = 'si';
+        } else if (segunda) {
+            out.respuestas.inicio = 'honorarios';
+        }
+
+        // Domicilio registrado
+        var dom = lista('domicilios').filter(function (d) { return /^DOMICILIO/i.test(String(d.tipo || '')); })[0];
+        if (dom) proponer('domicilio', '', 'El SII tiene registrado tu domicilio' + (dom.propiedad ? ' (' + String(dom.propiedad).toLowerCase() + ')' : '') + '.');
+
+        // Régimen: solo si el SII muestra un régimen vigente
+        var reg = s.regimen && typeof s.regimen === 'object' ? s.regimen : null;
+        if (reg && reg.codigo) proponer('regimen', reg.fechaInicio, 'El SII muestra «' + minuscula(reg.descripcion || reg.codigo) + '»' + (isoValida(reg.fechaInicio) ? ' desde el ' + dmyDe(reg.fechaInicio) : '') + '.');
+
+        // Documentos autorizados: boleta o factura electrónica
+        var docs = lista('documentos').filter(function (d) { return CODIGOS_BOLETA_FACTURA[String(d.codigo)]; })
+            .sort(function (a, b) { return (a.fechaAutorizacion || '9') < (b.fechaAutorizacion || '9') ? -1 : 1; });
+        if (docs.length) {
+            var nombres = [];
+            docs.forEach(function (d) { var nm = CODIGOS_BOLETA_FACTURA[String(d.codigo)]; if (nombres.indexOf(nm) < 0) nombres.push(nm); });
+            proponer('documento', docs[0].fechaAutorizacion, 'El SII te autorizó ' + (nombres.length > 1 ? nombres.slice(0, -1).join(', ') + ' y ' + nombres[nombres.length - 1] : nombres[0]) + (isoValida(docs[0].fechaAutorizacion) ? ' el ' + dmyDe(docs[0].fechaAutorizacion) : '') + '.');
+        }
+        if (Array.isArray(s.documentos)) out.respuestas.factura = lista('documentos').some(function (d) { return d.codigo === '33' || d.codigo === '34'; }) ? 'si' : 'no';
+
+        if (typeof s.esPersona === 'boolean') out.respuestas.tipo = s.esPersona ? 'natural' : 'empresa';
+        if (typeof s.autorizadoDia20 === 'boolean') out.dia20 = s.autorizadoDia20;
+        return out;
+    }
+
+    var api = { REVISADO: REVISADO, diagnostico: diagnostico, PREGUNTAS: PREGUNTAS, PASOS: PASOS, IDS: IDS, DIAS_INSISTIR: DIAS_INSISTIR, normalizar: normalizar, estados: estados, resumen: resumen, respondida: respondida, plazoF29: plazoF29, sugerirInsistir: sugerirInsistir, consultasPorInsistir: consultasPorInsistir, eventosMes: eventosMes, LIMITE_CONSULTA: LIMITE_CONSULTA, CASOS_CONSULTA: CASOS_CONSULTA, MEDIOS: MEDIOS, largoConsulta: largoConsulta, borradorConsulta: borradorConsulta, mesIso: mesIso };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.CLRutaSii = api;
 })(typeof window !== 'undefined' ? window : this);

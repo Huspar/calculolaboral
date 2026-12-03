@@ -107,7 +107,12 @@ const estudio = require('../api/_estudio/datos').crear({
         return [];
     }
 });
-const rutas = crearRutas({ auth, datos, env: { VERCEL_ENV: 'development' }, siteUrl: SITIO, pase, avisos, enlaces, comentarios, estudio });
+// Las rutas /api/pyme/sii-* (Primeros pasos SII y la Suite) usan el mismo Gateway simulado de abajo; nunca el real
+const siiGatewayDev = require('../api/_estudio/sii_gateway').crear({
+    env: { SII_GATEWAY_API_KEY: 'dev', SII_GATEWAY_URL: 'http://gateway-simulado.localhost' },
+    fetchFn: async (url, o) => { const r = await fetchGatewayDev(url, o); r.ok = r.status >= 200 && r.status < 300; return r; }
+});
+const rutas = crearRutas({ auth, datos, env: { VERCEL_ENV: 'development' }, siteUrl: SITIO, pase, avisos, enlaces, comentarios, estudio, siiGateway: siiGatewayDev });
 // Los manejadores de produccion (flow-confirm) piden el servicio del Pase a servicios.js: se les entrega el de memoria
 if (SANDBOX) { const rs = require.resolve('../api/_pyme/servicios'); require.cache[rs] = { id: rs, filename: rs, loaded: true, exports: { pase: () => pase, almacen: () => almacen } }; }
 
@@ -166,13 +171,14 @@ async function fetchGatewayDev(urlTexto, o) {
     }
     if (u.pathname === '/api/v1/companies' && o.method === 'POST') {
         if (!cuerpo.rut || !cuerpo.razonSocial) return responder(400, { error: 'rut y razonSocial son obligatorios' });
-        const c = { id: 'emp' + (lista.length + 1), rut: cuerpo.rut, razonSocial: cuerpo.razonSocial, name: cuerpo.razonSocial, siiEnv: cuerpo.siiEnv || 'PRODUCTION' };
+        const c = { id: 'emp' + (lista.length + 1), rut: cuerpo.rut, razonSocial: cuerpo.razonSocial, name: cuerpo.razonSocial, siiEnv: cuerpo.siiEnv || 'PRODUCTION', syncEnabled: cuerpo.syncEnabled !== false };
         lista.push(c); console.log('[gateway simulado] ' + cuenta + ' crea empresa ' + c.rut);
         return responder(201, c);
     }
     if ((m = /^\/api\/v1\/companies\/([^/]+)\/credentials$/.exec(u.pathname))) {
         const c = lista.find((x) => x.id === m[1]);
         if (!c) return responder(404, { error: 'empresa no encontrada' });
+        if (o.method === 'DELETE') { const n = c.credencial ? 1 : 0; delete c.credencial; console.log('[gateway simulado] ' + cuenta + ' borra la clave de ' + c.rut); return responder(200, { deletedCount: n }); }
         const tieneClave = cuerpo.kind === 'CLAVE_TRIBUTARIA' ? !!cuerpo.claveTributaria : !!cuerpo.password;
         if (!cuerpo.kind || !tieneClave) return responder(400, { error: 'kind y la clave son obligatorios' });
         c.credencial = cuerpo.kind; // la clave no se guarda ni se imprime
@@ -204,6 +210,25 @@ async function fetchGatewayDev(urlTexto, o) {
         j.consultas++;
         if (j.consultas < 2) return responder(200, { status: 'RUNNING' });
         if (limpio(c.rut).indexOf('99') === 0) return responder(200, { status: 'FAILED', errorCode: 'SII_LOGIN_FAILED' });
+        if (j.tipo === 'SITUACION_TRIBUTARIA') {
+            // Misma forma que devuelve el Gateway real (docs/situacion-tributaria-mi-sii.md en sii-gateway), datos inventados
+            c.situacion = {
+                tipoContribuyente: 'PERSONA NATURAL', esPersona: true, inicioActividades: '2019-03-04', terminoGiro: null, autorizadoDia20: true,
+                actividades: [
+                    { codigo: '477399', descripcion: 'VENTA AL POR MENOR DE OTROS PRODUCTOS EN COMERCIOS ESPECIALIZADOS', categoria: 1, afectaIva: true, fechaInicio: '2026-09-15' },
+                    { codigo: '749009', descripcion: 'OTRAS ACTIVIDADES PROFESIONALES N.C.P.', categoria: 2, afectaIva: false, fechaInicio: '2019-03-04' }
+                ],
+                documentos: [
+                    { codigo: '39', descripcion: 'BOLETA ELECTRONICA', fechaAutorizacion: '2026-11-20' },
+                    { codigo: '66', descripcion: 'BOLETAS DE HONORARIOS ELECTRONICAS', fechaAutorizacion: '2019-03-05' }
+                ],
+                domicilios: [{ tipo: 'DOMICILIO', propiedad: 'ARRENDADO SIMPLE' }],
+                atributos: [{ codigo: 'BSII', descripcion: 'USUARIO BOLETA ELECTRONICA SII', fechaInicio: '2026-11-20', fechaTermino: null }, { codigo: 'NOTI', descripcion: 'CONTRIBUYENTE ES NOTIFICADO POR CORREO ELECTRONICO', fechaInicio: '2026-10-01', fechaTermino: null }],
+                regimen: null
+            };
+            c.situacionAt = new Date().toISOString();
+            return responder(200, { status: 'COMPLETED', recordsProcessed: 1 });
+        }
         c.espejo = c.espejo || {};
         const per = String(j.period);
         const hace = (d) => new Date(Date.now() - d * 86400000).toISOString().slice(0, 10);
@@ -218,6 +243,12 @@ async function fetchGatewayDev(urlTexto, o) {
         }
         c.lastSyncAt = new Date().toISOString();
         return responder(200, { status: 'COMPLETED', recordsProcessed: c.espejo[per].length });
+    }
+    if ((m = /^\/api\/v1\/accounting\/([^/]+)\/situacion$/.exec(u.pathname))) {
+        const c = buscar(decodeURIComponent(m[1]));
+        if (!c) return responder(404, { error: 'COMPANY_NOT_FOUND' });
+        if (!c.situacion) return responder(404, { error: 'SITUACION_NOT_SYNCED' });
+        return responder(200, { companyId: c.id, rut: c.rut, source: 'postgresql_mirror', syncedAt: c.situacionAt, situacion: c.situacion });
     }
     if ((m = /^\/api\/v1\/accounting\/([^/]+)\/rcv$/.exec(u.pathname))) {
         const c = buscar(decodeURIComponent(m[1]));

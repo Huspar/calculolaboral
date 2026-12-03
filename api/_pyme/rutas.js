@@ -664,6 +664,9 @@ function crearRutas({ auth, datos, env, siteUrl, pase, avisos, enlaces, comentar
                 anioTributario: typeof q.anioTributario === 'string' ? q.anioTributario : undefined
             }));
         }
+        if (tipo === 'situacion') {
+            return responder(res, await siiGateway.obtenerSituacion(s.cuentaId, companyId));
+        }
         if (tipo === 'ddjj') {
             return responder(res, await siiGateway.obtenerDdjj(s.cuentaId, companyId, {
                 anioTributario: typeof q.anioTributario === 'string' ? q.anioTributario : undefined
@@ -687,7 +690,7 @@ function crearRutas({ auth, datos, env, siteUrl, pase, avisos, enlaces, comentar
         if (tipo === 'alerts-all') {
             return responder(res, await siiGateway.obtenerAlertasEstudio(s.cuentaId, { period }));
         }
-        return H.json(res, 400, { ok: false, codigo: 'tipo_invalido', error: 'Indica tipo=rcv, bhe, f29, f22, ddjj, tgr, previred, alerts o alerts-all.' });
+        return H.json(res, 400, { ok: false, codigo: 'tipo_invalido', error: 'Indica tipo=rcv, bhe, f29, f22, ddjj, situacion, tgr, previred, alerts o alerts-all.' });
     }
 
     async function siiAcuse(req, res) {
