@@ -480,6 +480,49 @@
     inbox: INITIAL_INBOX()
   };
 
+  // Empresas de ejemplo (demo) vs empresas propias del estudio. Solo las de ejemplo pueden tener datos inventados.
+  const DEMO_CLIENT_IDS = new Set(INITIAL_CLIENTS().map((c) => c.id));
+  function isDemoClient(c) { return !!c && DEMO_CLIENT_IDS.has(c.id); }
+  function clientHasRcv(c) { return isDemoClient(c) || !!(c && c.rcv && c.rcv.loaded); }
+  function clientHasWorkers(c) { return isDemoClient(c) || !!(c && ((c.workers || []).length > 0 || (c.nomina && c.nomina.sinTrabajadores))); }
+  // Limpia lo que versiones anteriores inventaban en empresas propias: facturas y cuentas por cobrar ficticias,
+  // "Trabajador 1..N" de la dotación inicial y, en una cuenta real, las empresas de ejemplo que cargaba «Reiniciar».
+  function purgeInventedData(opts) {
+    const live = !!(opts && opts.live);
+    let empresas = 0, docs = 0, trabajadores = 0;
+    if (live && Array.isArray(state.clients)) {
+      const antes = state.clients.length;
+      state.clients = state.clients.filter((c) => !isDemoClient(c));
+      empresas = antes - state.clients.length;
+      if (Array.isArray(state.inbox)) {
+        const n = state.inbox.length;
+        state.inbox = state.inbox.filter((it) => !(it && DEMO_CLIENT_IDS.has(it.clientId)));
+        docs += n - state.inbox.length;
+      }
+    }
+    (state.clients || []).forEach((c) => {
+      if (!c || isDemoClient(c)) return;
+      const genRcv = [c.id + '-r1', c.id + '-r2', c.id + '-r3'];
+      const genAux = [c.id + '-ax1', c.id + '-ax2'];
+      if (Array.isArray(c.rcvDocs)) { const n = c.rcvDocs.length; c.rcvDocs = c.rcvDocs.filter((d) => genRcv.indexOf(d.id) === -1); docs += n - c.rcvDocs.length; }
+      if (Array.isArray(c.auxDocs)) { const n = c.auxDocs.length; c.auxDocs = c.auxDocs.filter((d) => genAux.indexOf(d.id) === -1); docs += n - c.auxDocs.length; }
+      if (Array.isArray(c.workers)) {
+        const n = c.workers.length;
+        c.workers = c.workers.filter((w) => {
+          const m = /^Trabajador (\d+)$/.exec(String(w && w.name || ''));
+          return !(m && w.id === c.id + '-w' + m[1] && w.cargo === 'Colaborador' && Number(w.base) === 650000);
+        });
+        trabajadores += n - c.workers.length;
+        if (n !== c.workers.length && c.nomina) c.nomina.count = c.workers.length;
+      }
+      if (c.rcv && !c.rcv.loaded && /^(RCV procesado|RCV migrado)/.test(String(c.rcv.label || ''))) c.rcv.loaded = true;
+      if (c.rcv && !c.rcv.loaded && c.rcv.label === 'Sin movimientos') { c.rcv.state = 'esperando'; c.rcv.label = 'Sin datos del mes'; }
+      recomputeClientStatus(c);
+    });
+    if (state.clients) state.studioClientsSaved = state.clients;
+    return { empresas, docs, trabajadores, total: empresas + docs + trabajadores };
+  }
+
   const ACCOUNT_KEY = 'cl_suite_account_v1';
   function saveAccountState() {
     if (state.accountMode !== 'studio') return;
@@ -512,6 +555,7 @@
       state.onboardingMinimized = !!saved.onboardingMinimized;
       state.onboardingHidden = !!saved.onboardingHidden;
       state.onboardingDone = Object.assign({ company: state.clients.length > 0, data: false, mcpOrDoc: false }, saved.onboardingDone || {});
+      state.purgeReport = purgeInventedData({ live: !!saved.live });
       return true;
     } catch (_) {
       return false;
@@ -593,6 +637,7 @@
     state.onboardingDone = Object.assign({ company: state.clients.length > 0, data: false, mcpOrDoc: false }, d.onboardingDone || {});
     state.onboardingMinimized = !!d.onboardingMinimized;
     state.onboardingHidden = !!d.onboardingHidden;
+    state.purgeReport = purgeInventedData({ live: true });
   }
   function canSaveStudioToServer() {
     return !!(state.liveStudio && state.gatewayConnected && state.serverStudioLoaded && state.accountMode === 'studio');
@@ -657,6 +702,18 @@
         studioLastSaved = null;
       }
       state.serverStudioLoaded = true;
+      const limpio = state.purgeReport;
+      state.purgeReport = null;
+      if (d.suite && limpio && limpio.total > 0) {
+        // Se guarda en la cuenta la versión limpia y se avisa qué se quitó
+        studioLastSaved = null;
+        scheduleStudioSave();
+        const partes = [];
+        if (limpio.empresas) partes.push(`${limpio.empresas} empresa(s) de ejemplo`);
+        if (limpio.trabajadores) partes.push(`${limpio.trabajadores} trabajador(es) de relleno`);
+        if (limpio.docs) partes.push(`${limpio.docs} documento(s) de ejemplo`);
+        setTimeout(() => toast(`Limpiamos tu estudio: quitamos ${partes.join(', ')}. Tus empresas reales siguen ahí.`), 400);
+      }
       saveAccountState();
       if (!d.suite && (state.clients.length || (state.inbox && state.inbox.length) || state.studioName !== 'Mi estudio')) scheduleStudioSave();
       return true;
@@ -693,6 +750,9 @@
         ? `<span>Gateway SII conectado</span><strong>13 tools MCP →</strong>`
         : `<span>${state.accountMode === 'studio' ? `Mi estudio (${state.clients.length} RUT)` : `Modo Demo (${state.clients.length} empresas)`}</span><strong>Conectar SII/VPS →</strong>`;
     }
+    const resetBtn = $('btn-reset-demo');
+    if (resetBtn) resetBtn.style.display = state.accountMode === 'studio' ? 'none' : '';
+    if (btnAcc) btnAcc.style.display = state.liveStudio && state.accountMode === 'studio' ? 'none' : '';
     if (btnAcc) {
       if (state.accountMode === 'studio') {
         btnAcc.textContent = 'Ver demo';
@@ -1186,7 +1246,7 @@
           { id: 'cartera', label: 'Cartera' },
           { id: 'migrador', label: 'Migrador 3 Min' }
         ].map((t) => `<button type="button" class="v2-subtab" role="tab" data-empresas-tab="${t.id}" aria-selected="${state.empresasTab === t.id}">${t.label}</button>`).join('');
-        ctaEl.textContent = state.empresasTab === 'migrador' ? 'Cargar los 3 archivos de ejemplo' : '+ Nueva empresa';
+        ctaEl.textContent = state.empresasTab === 'migrador' && state.accountMode !== 'studio' ? 'Cargar los 3 archivos de ejemplo' : '+ Nueva empresa';
       } else if (state.studioView === 'conexiones') {
         tabsEl.innerHTML = '';
         ctaEl.textContent = 'Verificar Gateway SII';
@@ -1251,10 +1311,13 @@
   }
 
   /* ==================== NIVEL 1: ESPACIO ESTUDIO ==================== */
-  const ANALYSTS = ['Camila Vega', 'Diego Soto', 'Sin asignar'];
+  // Analistas ficticios solo en el demo; un estudio propio (1 usuario por ahora) no los muestra
+  const DEMO_ANALYSTS = ['Camila Vega', 'Diego Soto', 'Sin asignar'];
+  function analysts() { return state.accountMode === 'studio' ? ['Sin asignar'] : DEMO_ANALYSTS; }
   function getClientOwner(c) {
-    if (c && c.owner) return c.owner;
     if (!c) return 'Sin asignar';
+    if (!isDemoClient(c)) return c.owner && DEMO_ANALYSTS.indexOf(c.owner) === -1 ? c.owner : 'Sin asignar';
+    if (c.owner) return c.owner;
     const camilaIds = new Set(['san-isidro', 'andes-sur', 'barrio-italia']);
     c.owner = camilaIds.has(c.id) ? 'Camila Vega' : 'Diego Soto';
     return c.owner;
@@ -1280,7 +1343,7 @@
       return `<tr><td colspan="6" class="muted" style="text-align:center;padding:20px">Sin empresas que coincidan con el filtro actual.</td></tr>`;
     }
     return rows.map((c) => {
-      const rcvTag = c.rcv.state === 'alerta' ? 'tag--danger' : 'tag--in';
+      const rcvTag = c.rcv.state === 'alerta' ? 'tag--danger' : clientHasRcv(c) ? 'tag--in' : 'tag--out';
       const nomTag = c.nomina.state === 'alerta' ? 'tag--danger' : c.nomina.state === 'esperando' ? 'tag--out' : 'tag--in';
       const bcoTag = c.bancos.state === 'ok' ? 'tag--in' : 'tag--out';
       const cierreTag = c.status === 'cerrado' ? 'tag--in' : c.status === 'critico' ? 'tag--danger' : 'tag--out';
@@ -1371,8 +1434,8 @@
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
           <select id="v2-owner-filter" class="v2-owner-sel" aria-label="Filtrar por analista responsable">
             <option value="todos" ${state.ownerFilter === 'todos' ? 'selected' : ''}>Todos los analistas</option>
-            <option value="mios" ${state.ownerFilter === 'mios' ? 'selected' : ''}>Mis clientes (${state.currentUser.split(' ')[0]})</option>
-            ${ANALYSTS.map((a) => `<option value="${a}" ${state.ownerFilter === a ? 'selected' : ''}>${a}</option>`).join('')}
+            ${state.accountMode === 'studio' ? '' : `<option value="mios" ${state.ownerFilter === 'mios' ? 'selected' : ''}>Mis clientes (${state.currentUser.split(' ')[0]})</option>`}
+            ${analysts().map((a) => `<option value="${a}" ${state.ownerFilter === a ? 'selected' : ''}>${a}</option>`).join('')}
           </select>
           <input type="search" class="v2-search-inline" id="v2-matrix-search" value="${state.query}" placeholder="Filtrar cliente o RUT…">
         </div>
@@ -1805,7 +1868,7 @@
             </select>
           </div>
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
-            <button type="button" class="btn btn--primary" data-mig-sample-all="1">Cargar los 3 archivos de ejemplo</button>
+            ${state.accountMode === 'studio' ? '' : '<button type="button" class="btn btn--primary" data-mig-sample-all="1">Cargar los 3 archivos de ejemplo</button>'}
             ${targetC && done > 0 ? `<button type="button" class="btn" data-open-client="${targetC.id}" data-open-area="resumen">Abrir ${targetC.name.split(' ').slice(0, 2).join(' ')} →</button>` : ''}
           </div>
         </div>
@@ -1830,7 +1893,7 @@
                   <td><span class="tag tag--out">${c.regime}</span></td>
                   <td class="v2-hide-mob">
                     <select class="v2-owner-sel" data-assign-owner="${c.id}" aria-label="Responsable de ${c.name}">
-                      ${ANALYSTS.map((a) => `<option value="${a}" ${owner === a ? 'selected' : ''}>${a}</option>`).join('')}
+                      ${analysts().map((a) => `<option value="${a}" ${owner === a ? 'selected' : ''}>${a}</option>`).join('')}
                     </select>
                   </td>
                   <td class="num">${c.workers.length}</td>
@@ -1853,7 +1916,7 @@
           <div class="v2-field" style="margin-top:6px">
             <label for="sel-ins-owner">Analista responsable</label>
             <select id="sel-ins-owner" class="v2-owner-sel" data-assign-owner="${selC.id}" style="width:100%">
-              ${ANALYSTS.map((a) => `<option value="${a}" ${getClientOwner(selC) === a ? 'selected' : ''}>${a}</option>`).join('')}
+              ${analysts().map((a) => `<option value="${a}" ${getClientOwner(selC) === a ? 'selected' : ''}>${a}</option>`).join('')}
             </select>
           </div>
           <div style="display:flex;gap:6px;margin-top:8px">
@@ -1866,8 +1929,8 @@
         <h2 class="v2-ins-title">Resumen de cartera</h2>
         <dl class="v2-ins-kv">
           <dt>Total empresas</dt><dd>${state.clients.length}</dd>
-          <dt>Camila Vega</dt><dd>${state.clients.filter((c) => getClientOwner(c) === 'Camila Vega').length}</dd>
-          <dt>Diego Soto</dt><dd>${state.clients.filter((c) => getClientOwner(c) === 'Diego Soto').length}</dd>
+          ${state.accountMode === 'studio' ? '' : `<dt>Camila Vega</dt><dd>${state.clients.filter((c) => getClientOwner(c) === 'Camila Vega').length}</dd>
+          <dt>Diego Soto</dt><dd>${state.clients.filter((c) => getClientOwner(c) === 'Diego Soto').length}</dd>`}
           <dt>Régimen 14 D3 / 14 A / 14 D8</dt><dd>${state.clients.filter((c) => c.regime === '14 D3').length} / ${state.clients.filter((c) => c.regime === '14 A').length} / ${state.clients.filter((c) => c.regime === '14 D8').length}</dd>
         </dl>
       </div>
@@ -1928,10 +1991,12 @@
         title: 'Débito fiscal IVA',
         amount: deb,
         source: 'RCV Ventas SII',
-        docs: deb > 0 ? [
+        docs: deb > 0 ? (isDemoClient(c) ? [
           { title: 'Facturas electrónicas afectas (DTE 33)', sub: 'Resumen RCV ventas · tasa 19%', amount: factIva },
           { title: 'Boletas electrónicas POS (DTE 39)', sub: 'Cierre diario ventas con boleta', amount: bolIva }
         ] : [
+          { title: 'Ventas afectas del RCV', sub: 'Débito fiscal según el RCV de Ventas cargado', amount: deb }
+        ]) : [
           { title: 'Sin ventas afectas a IVA en el período', sub: 'Giro exento o sin movimiento afecto', amount: 0 }
         ],
         note: null,
@@ -1951,6 +2016,8 @@
             { title: 'Boleta #77104 · Supermercado Jumbo', sub: 'Cód. 761 · Verificar relación con el giro', amount: d3 },
             { title: 'Otras facturas del giro (RCV Compras)', sub: 'Documentos aceptados del período', amount: resto }
           );
+        } else if (!isDemoClient(c)) {
+          docs.push({ title: 'Compras con derecho a crédito del RCV', sub: 'Crédito fiscal según el RCV de Compras cargado', amount: cred });
         } else {
           const d1 = Math.round(cred * 0.54);
           const d2 = Math.max(0, cred - d1);
@@ -2103,6 +2170,9 @@
       } else if (blockers.length > 0) {
         c.nomina.state = 'alerta';
         c.nomina.label = `${blockers.length} ficha(s) incompleta(s)`;
+      } else if (!(c.workers || []).length && !isDemoClient(c)) {
+        c.nomina.state = c.nomina.sinTrabajadores ? 'ok' : 'esperando';
+        c.nomina.label = c.nomina.sinTrabajadores ? 'Sin trabajadores' : 'Faltan trabajadores';
       } else {
         c.nomina.state = 'ok';
         c.nomina.label = `${(c.workers || []).length} liq · LRE listo`;
@@ -2123,6 +2193,16 @@
       c.cierre = c.nomina && c.nomina.leyBustos
         ? 'Bloqueo Ley Bustos'
         : `${c.rcv.pendingAcuses} acuse(s) por vencer`;
+      return;
+    }
+    if (!clientHasRcv(c)) {
+      c.status = 'esperando';
+      c.cierre = 'Falta RCV del mes';
+      return;
+    }
+    if (!clientHasWorkers(c)) {
+      c.status = 'esperando';
+      c.cierre = 'Faltan trabajadores';
       return;
     }
     if (!c.bankTx || c.bankTx.length === 0) {
@@ -2155,7 +2235,7 @@
         { id: 'bi-r2', folio: '50208', rut: '76.889.210-1', supplier: 'Distribuidora Central Ltda.', neto: 396000, iva: 75240, account: '41090', plazo: 'Aceptado', plazoTag: 'tag--in', action: 'Verificado', actionMsg: 'Documento ya aceptado en SII', closed: false },
         { id: 'bi-r3', folio: '11902', rut: '96.512.330-4', supplier: 'Servicios Eléctricos y Gas S.A.', neto: 210084, iva: 39916, account: '41030', plazo: 'Contado', plazoTag: 'tag--in', action: 'Verificado', actionMsg: 'Servicio básico verificado', closed: false }
       ];
-    } else {
+    } else if (isDemoClient(c)) {
       const closed = c.f29.state === 'declarado' || c.f29.state === 'pagado';
       const pend = c.rcv.pendingAcuses || 0;
       const baseNeto = Math.max(120000, Math.round((c.rcv.comprasNeto || 1000000) * 0.22));
@@ -2168,7 +2248,7 @@
         { id: `${c.id}-r3`, folio: '11902', rut: '96.512.330-4', supplier: 'Servicios Eléctricos y Gas S.A.', neto: 210084, iva: 39916, account: '41030', plazo: 'Contado', plazoTag: 'tag--in', action: 'Verificado', actionMsg: 'Servicio básico verificado', closed }
       ];
     }
-    return c.rcvDocs;
+    return Array.isArray(c.rcvDocs) ? c.rcvDocs : [];
   }
 
   function renderRcvExplainBlock(c) {
@@ -2346,6 +2426,10 @@
             <span><strong>${pendDocs.length} factura(s) por revisar antes de 8 días:</strong> desde que la factura llega al SII tienes 8 días corridos para aceptarla o reclamarla; si el plazo vence, queda aceptada y ya no puedes reclamarla. Pulsa <strong>Dar acuse</strong> en cada fila o acúsalas juntas.</span>
             <button type="button" class="btn btn--primary btn--sm" data-acuse-all="1">Acusar las ${pendDocs.length} pendientes</button>
           </div>
+        ` : !clientHasRcv(c) ? `
+          <div class="v2-f29-hint" style="margin-bottom:8px">
+            <span><strong>Aún no hay compras ni ventas de ${currentPeriod().label}.</strong> Descarga desde sii.cl el detalle de Compras y de Ventas del Registro de Compras y Ventas (CSV) y súbelos con los botones de abajo.</span>
+          </div>
         ` : `
           <div class="v2-f29-hint" style="margin-bottom:8px">
             <span><strong>RCV al día:</strong> todas las facturas tienen su acuse resuelto y tu Crédito Fiscal IVA (Cód. 537) está cubierto.</span>
@@ -2357,7 +2441,7 @@
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <label class="btn btn--sm">Importar CSV Ventas SII<input type="file" accept=".csv,.txt" id="v2-csv-ventas" class="sr-only"></label>
             <label class="btn btn--sm">Importar CSV Compras SII<input type="file" accept=".csv,.txt" id="v2-csv-compras" class="sr-only"></label>
-            <button type="button" class="btn btn--sm" id="btn-run-rcv-sample">Recalcular con RCV oficial</button>
+            ${isDemoClient(c) ? '<button type="button" class="btn btn--sm" id="btn-run-rcv-sample">Recalcular con RCV de ejemplo</button>' : ''}
           </div>
         </div>
         <div class="v2-table-wrap">
@@ -2532,7 +2616,7 @@
           <h2 class="v2-ins-title">Auditor F29 / RCV · SII vs Motor</h2>
           ${c.rcv.pendingAcuses
             ? `<button type="button" class="tag tag--danger" style="cursor:pointer;border:1px solid #fecaca" data-client-sub="rcv" title="Ir a Compras y Acuses">Brecha detectada →</button>`
-            : `<span class="tag tag--in">Cuadrado</span>`}
+            : clientHasRcv(c) ? `<span class="tag tag--in">Cuadrado</span>` : `<span class="tag tag--out">Sin RCV</span>`}
         </div>
         ${(() => {
           const iuscNom = (c.workers || []).reduce((s, w) => s + (calcularWorkerReal(w, currentPeriod().iso).impUnico || 0), 0);
@@ -2555,7 +2639,7 @@
                 </div>
                 ${c.rcv.pendingAcuses
                   ? `<button type="button" class="tag tag--danger" style="cursor:pointer;border:1px solid #fecaca" data-client-sub="rcv" title="Ver facturas con acuse pendiente">${c.rcv.pendingAcuses} en riesgo →</button>`
-                  : `<span class="tag tag--in">OK</span>`}
+                  : clientHasRcv(c) ? `<span class="tag tag--in">OK</span>` : `<span class="tag tag--out">Sin RCV</span>`}
               </div>
               <div class="v2-ins-row"><span>Postergación IVA (Cód. 756/755)</span>
                 <label style="display:inline-flex;align-items:center;gap:6px;cursor:pointer">
@@ -2900,7 +2984,7 @@
         <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
           <span class="tag ${incompleteCount ? 'tag--danger' : 'tag--in'}">${incompleteCount ? `PreviRed bloqueado · ${incompleteCount} ficha(s)` : 'Fichas completas · PreviRed listo'}</span>
           <label class="btn btn--sm">Importar LRE CSV<input type="file" accept=".csv,.txt" id="v2-csv-lre" class="sr-only"></label>
-          <button type="button" class="btn btn--sm" id="btn-sample-lre">Migrar LRE ejemplo</button>
+          ${isDemoClient(c) ? '<button type="button" class="btn btn--sm" id="btn-sample-lre">Migrar LRE ejemplo</button>' : ''}
         </div>
       </div>
       <div class="v2-table-wrap">
@@ -3043,7 +3127,7 @@
         { id: 'ax4', kind: 'cxc', folio: '4152', party: 'Hotel Providencia S.A.', rut: '96.712.440-8', issued: '21/11', days: 0, amount: 890000, status: 'Abierto' },
         { id: 'ax5', kind: 'cxp', folio: '20491', party: 'Envases Chile SpA', rut: '77.409.118-2', issued: '24/11', days: 0, amount: 412000, status: 'Abierto' }
       ];
-    } else {
+    } else if (isDemoClient(c)) {
       const vBase = Math.max(450000, Math.round((c.rcv.ventasNeto || 2000000) * 0.14));
       const cBase = Math.max(280000, Math.round((c.rcv.comprasNeto || 1200000) * 0.16));
       c.auxDocs = [
@@ -3051,7 +3135,7 @@
         { id: `${c.id}-ax2`, kind: 'cxp', folio: '50114', party: 'Distribuidora Central Ltda.', rut: '76.889.210-1', issued: '16/11', days: 10, amount: cBase, status: 'Abierto' }
       ];
     }
-    return c.auxDocs;
+    return Array.isArray(c.auxDocs) ? c.auxDocs : [];
   }
 
   function auxAgingLabel(days) {
@@ -3155,7 +3239,7 @@
       <div class="v2-pulse-bar">
         <span class="muted">Conciliación bancaria (${conc}/${c.bankTx.length} cuadrados)</span>
         <div style="display:flex;gap:6px;flex-wrap:wrap">
-          <button type="button" class="btn btn--sm" data-sample-cartola="1">Cargar cartola ejemplo + Transbank</button>
+          ${isDemoClient(c) ? '<button type="button" class="btn btn--sm" data-sample-cartola="1">Cargar cartola ejemplo + Transbank</button>' : ''}
           <label class="btn btn--sm">
             Importar cartola CSV
             <input type="file" accept=".csv,.txt" id="v2-csv-cartola" class="sr-only">
@@ -3289,9 +3373,11 @@
       $('v2-inspector').innerHTML = `
         <div class="v2-ins-block">
           <h2 class="v2-ins-title">Cartola pendiente</h2>
-          <p class="muted" style="margin:0;font-size:12.5px">Esta empresa aún no tiene cartola bancaria cargada en ${currentPeriod().label}. Carga una cartola de ejemplo para probar el calce o pídela al cliente por enlace sin clave.</p>
+          <p class="muted" style="margin:0;font-size:12.5px">${isDemoClient(c)
+            ? `Esta empresa aún no tiene cartola bancaria cargada en ${currentPeriod().label}. Carga una cartola de ejemplo para probar el calce o pídela al cliente por enlace sin clave.`
+            : `Esta empresa aún no tiene cartola bancaria de ${currentPeriod().label}. Descárgala del banco en CSV y súbela con «Importar cartola CSV», o pídela al cliente.`}</p>
           <div style="display:flex;flex-direction:column;gap:8px;margin-top:8px">
-            <button type="button" class="btn btn--primary" data-sample-cartola="1">Cargar cartola ejemplo + Transbank</button>
+            ${isDemoClient(c) ? '<button type="button" class="btn btn--primary" data-sample-cartola="1">Cargar cartola ejemplo + Transbank</button>' : ''}
             <button type="button" class="btn" data-request-client="Cartola bancaria ${currentPeriod().label}" data-request-area="bancos">Pedir cartola al cliente</button>
           </div>
           <div style="display:flex;gap:8px;margin-top:8px">
@@ -3633,10 +3719,10 @@
         num: 1,
         title: '1. Compras, Ventas (RCV) y Acuses 8 días',
         sub: 'Revisa compras y acepta o reclama cada factura antes de 8 días: después quedan aceptadas y ya no se pueden reclamar.',
-        done: c.rcv.state !== 'alerta' && !c.rcv.pendingAcuses,
-        tagClass: c.rcv.state === 'alerta' ? 'tag--danger' : 'tag--in',
-        status: c.rcv.label,
-        btnLabel: c.rcv.pendingAcuses ? `Revisar ${c.rcv.pendingAcuses} acuses →` : 'Abrir RCV',
+        done: clientHasRcv(c) && c.rcv.state !== 'alerta' && !c.rcv.pendingAcuses,
+        tagClass: !clientHasRcv(c) ? 'tag--out' : c.rcv.state === 'alerta' ? 'tag--danger' : 'tag--in',
+        status: clientHasRcv(c) ? c.rcv.label : 'Sin datos del mes',
+        btnLabel: !clientHasRcv(c) ? 'Subir RCV →' : c.rcv.pendingAcuses ? `Revisar ${c.rcv.pendingAcuses} acuses →` : 'Abrir RCV',
         area: 'impuestos',
         subArea: 'rcv'
       },
@@ -3644,10 +3730,10 @@
         num: 2,
         title: '2. Remuneraciones, PreviRed (105) y LRE (147)',
         sub: 'Verifica fichas completas, calcula liquidaciones y exporta PreviRed / LRE.',
-        done: c.nomina.state === 'ok' && blockers.length === 0,
-        tagClass: (c.nomina.state !== 'ok' || blockers.length) ? 'tag--danger' : 'tag--in',
-        status: blockers.length ? `${blockers.length} ficha(s) bloquean PreviRed` : c.nomina.label,
-        btnLabel: blockers.length ? `Completar ${blockers.length} ficha(s) →` : (c.nomina.leyBustos ? 'Revisar Ley Bustos →' : 'Abrir Nómina'),
+        done: clientHasWorkers(c) && c.nomina.state === 'ok' && blockers.length === 0,
+        tagClass: !clientHasWorkers(c) ? 'tag--out' : (c.nomina.state !== 'ok' || blockers.length) ? 'tag--danger' : 'tag--in',
+        status: !clientHasWorkers(c) ? 'Faltan trabajadores' : blockers.length ? `${blockers.length} ficha(s) bloquean PreviRed` : c.nomina.label,
+        btnLabel: !clientHasWorkers(c) ? 'Agregar trabajadores →' : blockers.length ? `Completar ${blockers.length} ficha(s) →` : (c.nomina.leyBustos ? 'Revisar Ley Bustos →' : 'Abrir Nómina'),
         area: 'remuneraciones',
         subArea: 'nomina'
       },
@@ -3713,7 +3799,7 @@
         <div class="v2-ins-list" style="font-size:12px">
           <button type="button" class="v2-ins-row-btn" data-open-client="${c.id}" data-open-area="impuestos" data-open-sub="rcv">
             <span><strong>Acuses 8d:</strong> pasado el plazo, la factura queda aceptada y pierdes el reclamo.</span>
-            <span class="tag ${c.rcv.pendingAcuses ? 'tag--danger' : 'tag--in'}">${c.rcv.pendingAcuses ? `${c.rcv.pendingAcuses} pend. →` : 'OK'}</span>
+            <span class="tag ${c.rcv.pendingAcuses ? 'tag--danger' : clientHasRcv(c) ? 'tag--in' : 'tag--out'}">${c.rcv.pendingAcuses ? `${c.rcv.pendingAcuses} pend. →` : clientHasRcv(c) ? 'OK' : 'Sin RCV'}</span>
           </button>
           <button type="button" class="v2-ins-row-btn" data-open-client="${c.id}" data-open-area="impuestos" data-open-sub="f29">
             <span><strong>PPM ${c.regime}:</strong> ${c.regime === '14 D3' ? 'en ProPyme tributa sobre cobrado.' : 'validar tasa sobre ingresos.'}</span>
@@ -3721,7 +3807,7 @@
           </button>
           <button type="button" class="v2-ins-row-btn" data-open-client="${c.id}" data-open-area="remuneraciones" data-open-sub="${c.nomina.leyBustos ? 'finiquitos' : 'nomina'}">
             <span><strong>Ley Bustos / Fichas:</strong> no ratificar finiquitos con mora.</span>
-            <span class="tag ${(c.nomina.leyBustos || blockers.length) ? 'tag--danger' : 'tag--in'}">${(c.nomina.leyBustos || blockers.length) ? 'Resolver →' : 'OK'}</span>
+            <span class="tag ${(c.nomina.leyBustos || blockers.length) ? 'tag--danger' : clientHasWorkers(c) ? 'tag--in' : 'tag--out'}">${(c.nomina.leyBustos || blockers.length) ? 'Resolver →' : clientHasWorkers(c) ? 'OK' : 'Sin trabajadores'}</span>
           </button>
           <button type="button" class="v2-ins-row-btn" data-open-client="${c.id}" data-open-area="impuestos" data-open-sub="f29">
             <span><strong>F29 048 vs 151:</strong> IUSC y BHE 15,25% separados.</span>
@@ -3865,8 +3951,8 @@
         { toolName: 'get_tax_alerts', companyRut: '76.543.210-3', clientLabel: 'ChatGPT MCP (ejemplo)', status: 'ok', createdAt: 'Hoy 08:17' },
         { toolName: 'get_previred_status', companyRut: '77.120.450-8', clientLabel: 'Claude Web (ejemplo)', status: 'ok', createdAt: 'Hoy 08:19' }
       ];
-      const logsToShow = accessLogs.length ? accessLogs.slice(0, 6) : sampleLogs;
-      const isSampleLogs = !accessLogs.length;
+      const logsToShow = accessLogs.length ? accessLogs.slice(0, 6) : (state.accountMode === 'studio' ? [] : sampleLogs);
+      const isSampleLogs = !accessLogs.length && state.accountMode !== 'studio';
 
       $('v2-inspector').innerHTML = `
         <div class="v2-ins-block">
@@ -3899,7 +3985,7 @@
               `).join('')}
             </div>
           ` : `<p class="muted" style="margin:0 0 6px;font-size:11.5px">Tokens activos en gateway: ${tokensList.length}. Pulsa «Actualizar» o emite un token para verlo aquí y revocarlo en 1 clic.</p>`}
-          <div style="font-size:11px;font-weight:700;color:#334155;margin:4px 0">${isSampleLogs ? 'Registro de consultas MCP (ejemplo de formato)' : `Registro real de consultas (${accessLogs.length})`}</div>
+          <div style="font-size:11px;font-weight:700;color:#334155;margin:4px 0">${isSampleLogs ? 'Registro de consultas MCP (ejemplo de formato)' : accessLogs.length ? `Registro real de consultas (${accessLogs.length})` : 'Registro de consultas: aún no hay consultas'}</div>
           <div class="v2-ins-list">
             ${logsToShow.map((lg) => `
               <div class="v2-ins-row" style="font-size:11px">
@@ -4146,13 +4232,15 @@
 
   function renderClientRouteStrip(c) {
     const blockers = getClientPayrollBlockers(c);
-    const s1Done = (c.rcv.pendingAcuses || 0) === 0;
-    const s2Done = !c.nomina.leyBustos && blockers.length === 0;
+    const hasRcv = clientHasRcv(c);
+    const hasWorkers = clientHasWorkers(c);
+    const s1Done = hasRcv && (c.rcv.pendingAcuses || 0) === 0;
+    const s2Done = hasWorkers && !c.nomina.leyBustos && blockers.length === 0;
     const s3Done = c.bancos && c.bancos.state === 'ok';
     const s4Done = c.f29.state === 'declarado' || c.f29.state === 'pagado';
     const steps = [
-      { n: '1', label: 'Compras y Acuses', area: 'impuestos', sub: 'rcv', done: s1Done, blocked: !s1Done, st: s1Done ? 'OK' : `${c.rcv.pendingAcuses} pend.` },
-      { n: '2', label: 'Sueldos y PreviRed', area: 'remuneraciones', sub: c.nomina.leyBustos ? 'finiquitos' : 'nomina', done: s2Done, blocked: !s2Done, st: c.nomina.leyBustos ? 'Bloqueo' : blockers.length ? `${blockers.length} ficha(s)` : 'OK' },
+      { n: '1', label: 'Compras y Acuses', area: 'impuestos', sub: 'rcv', done: s1Done, blocked: !s1Done, st: !hasRcv ? 'Sin RCV' : s1Done ? 'OK' : `${c.rcv.pendingAcuses} pend.` },
+      { n: '2', label: 'Sueldos y PreviRed', area: 'remuneraciones', sub: c.nomina.leyBustos ? 'finiquitos' : 'nomina', done: s2Done, blocked: !s2Done, st: !hasWorkers ? 'Sin trabajadores' : c.nomina.leyBustos ? 'Bloqueo' : blockers.length ? `${blockers.length} ficha(s)` : 'OK' },
       { n: '3', label: 'Bancos', area: 'bancos', sub: 'match', done: s3Done, blocked: !c.bankTx || c.bankTx.length === 0, st: s3Done ? '100%' : (!c.bankTx || !c.bankTx.length ? 'Sin cartola' : c.bancos.label) },
       { n: '4', label: 'F29 y Balance', area: 'impuestos', sub: 'f29', done: s4Done, blocked: false, st: s4Done ? 'Cerrado' : f29StateLabel(c.f29.state) }
     ];
@@ -4189,6 +4277,29 @@
         </div>
       `;
     }
+    if (!clientHasRcv(c)) {
+      return `
+        <div class="v2-plain-alert">
+          <span class="v2-plain-alert-k">Siguiente paso · 1 de 4</span>
+          <p><strong>Sube las compras y ventas del mes (RCV).</strong> Con ellas la Suite calcula el IVA del F29 y te avisa de las facturas por aceptar o reclamar.</p>
+          <button type="button" class="btn btn--primary btn--sm" data-open-client="${c.id}" data-open-area="impuestos" data-open-sub="rcv">Subir RCV del SII</button>
+          <details><summary>¿De dónde saco el RCV?</summary><p>En sii.cl, con la clave tributaria de la empresa, entra al Registro de Compras y Ventas, elige ${currentPeriod().label} y descarga el detalle de Compras y el de Ventas (archivos CSV). Luego súbelos con «Importar CSV Compras SII» e «Importar CSV Ventas SII».</p></details>
+        </div>
+      `;
+    }
+    if (!clientHasWorkers(c)) {
+      return `
+        <div class="v2-plain-alert">
+          <span class="v2-plain-alert-k">Siguiente paso · 2 de 4</span>
+          <p><strong>Agrega a los trabajadores de la empresa.</strong> Con sus fichas la Suite calcula liquidaciones, PreviRed y el Libro de Remuneraciones.</p>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn btn--primary btn--sm" data-open-client="${c.id}" data-open-area="remuneraciones" data-open-sub="nomina">Agregar trabajadores</button>
+            <button type="button" class="btn btn--sm" data-no-workers="1">Esta empresa no tiene trabajadores</button>
+          </div>
+          <details><summary>¿Cómo los agrego?</summary><p>Puedes subir el Libro de Remuneraciones Electrónico (LRE) que descargas desde el portal de la Dirección del Trabajo (CSV) con «Importar LRE CSV», o agregarlos uno a uno con «Nuevo trabajador».</p></details>
+        </div>
+      `;
+    }
     if (blockers.length > 0) {
       return `
         <div class="v2-plain-alert">
@@ -4204,8 +4315,11 @@
         <div class="v2-plain-alert">
           <span class="v2-plain-alert-k">Siguiente paso</span>
           <p><strong>Falta cargar la cartola bancaria del mes.</strong> Sin ella no se pueden cuadrar pagos ni separar comisiones de Transbank.</p>
-          <button type="button" class="btn btn--primary btn--sm" data-sample-cartola="1">Cargar cartola ejemplo + Transbank</button>
-          <details><summary>¿Qué significa esto?</summary><p>Puedes subir el archivo CSV/Excel del banco, pedirlo al cliente por enlace sin clave o probar con la cartola de ejemplo.</p></details>
+          ${isDemoClient(c)
+            ? `<button type="button" class="btn btn--primary btn--sm" data-sample-cartola="1">Cargar cartola ejemplo + Transbank</button>
+          <details><summary>¿Qué significa esto?</summary><p>Puedes subir el archivo CSV/Excel del banco, pedirlo al cliente por enlace sin clave o probar con la cartola de ejemplo.</p></details>`
+            : `<button type="button" class="btn btn--primary btn--sm" data-open-client="${c.id}" data-open-area="bancos" data-open-sub="match">Subir cartola del banco</button>
+          <details><summary>¿De dónde saco la cartola?</summary><p>Descárgala desde el banco de la empresa en formato CSV (movimientos de ${currentPeriod().label}) y súbela con «Importar cartola CSV». Si no tienes acceso, pídesela al cliente.</p></details>`}
         </div>
       `;
     }
@@ -4563,6 +4677,11 @@
     c.f29.retenciones = (res.cod48 || 0) + (res.cod151 || 0);
     c.rcv.state = 'ok';
     c.rcv.label = 'RCV procesado (SII)';
+    c.rcv.loaded = true;
+    const resumenRcv = res.resumen || {};
+    if (v) c.rcv.ventasNeto = Math.round(Number(resumenRcv.ingresosNetosGiro) || 0);
+    if (comp) c.rcv.comprasNeto = Math.round(Number(resumenRcv.comprasNetasGiro) || 0);
+    recomputeClientStatus(c);
     toast(`F29 recalculado desde RCV · Total Cód. 91: ${fmt(f29Total(c))}`);
     state.clientSub = 'f29';
     render();
@@ -4752,7 +4871,12 @@
     `).join('');
     list._entries = entries.slice(0, 10);
   }
-  function openDrawer() { $('v2-drawer-wrap').hidden = false; $('nc-name').focus(); }
+  function openDrawer() {
+    const wf = $('nc-workers') && $('nc-workers').closest('.v2-field');
+    if (wf) wf.hidden = state.accountMode === 'studio';
+    $('v2-drawer-wrap').hidden = false;
+    $('nc-name').focus();
+  }
   function closeDrawer() { $('v2-drawer-wrap').hidden = true; }
 
   /* ==================== EVENTS ==================== */
@@ -4764,6 +4888,7 @@
     if (t.id === 'btn-back-studio' || t.dataset.backStudio) { enterStudio('hoy'); return; }
     if (t.id === 'btn-new-client' || t.id === 'btn-ins-new-client' || t.id === 'btn-empty-new-client') { openDrawer(); return; }
     if (t.id === 'btn-open-account' || t.dataset.openAccount === '1') {
+      if (state.accountMode === 'studio' && state.liveStudio) return;
       if (state.accountMode === 'studio') {
         saveAccountState();
         state.accountMode = 'demo';
@@ -4970,6 +5095,15 @@
       const cid = t.dataset.syncLiveCompany;
       const iso = currentPeriod().iso;
       syncRangeFromGateway(cid, iso, iso, 'RCV_COMPRAS');
+      return;
+    }
+    if (t.dataset.noWorkers) {
+      const c = getClient();
+      if (!c) return;
+      c.nomina.sinTrabajadores = true;
+      recomputeClientStatus(c);
+      toast('Anotado: esta empresa no tiene trabajadores. Si contrata, agrégalos en Remuneraciones.');
+      render();
       return;
     }
     if (t.dataset.sampleCartola) {
@@ -5288,7 +5422,7 @@
     }
     if (t.id === 'btn-period-prev') { state.periodIdx = Math.max(0, state.periodIdx - 1); render(); return; }
     if (t.id === 'btn-period-next') { state.periodIdx = Math.min(PERIODS.length - 1, state.periodIdx + 1); render(); return; }
-    if (t.id === 'btn-reset-demo') { state.clients = INITIAL_CLIENTS(); state.inbox = INITIAL_INBOX(); toast('Datos restablecidos'); render(); return; }
+    if (t.id === 'btn-reset-demo') { if (state.accountMode === 'studio') return; state.clients = INITIAL_CLIENTS(); state.inbox = INITIAL_INBOX(); toast('Datos restablecidos'); render(); return; }
     if (t.id === 'btn-batch-clear') { state.selectedIds.clear(); render(); return; }
     if (t.id === 'btn-batch-action') {
       const ids = Array.from(state.selectedIds);
@@ -5381,7 +5515,7 @@
 
     if (t.id === 'v2-primary-cta') {
       if (state.level === 'studio' && state.studioView === 'empresas') {
-        if (state.empresasTab === 'migrador') {
+        if (state.empresasTab === 'migrador' && state.accountMode !== 'studio') {
           const targetC = state.clients.find((x) => x.id === state.migratorClientId) || state.clients[0];
           runMigratorSampleAll(targetC);
           return;
@@ -6130,7 +6264,8 @@
     const name = $('nc-name').value.trim();
     const rut = $('nc-rut').value.trim();
     const regime = $('nc-regime').value;
-    const wCount = Math.min(30, Math.max(0, Number($('nc-workers')?.value) || 0));
+    const own = state.accountMode === 'studio';
+    const wCount = own ? 0 : Math.min(30, Math.max(0, Number($('nc-workers')?.value) || 0));
     if (!name || !rut) return;
     const id = 'cli-' + Date.now();
     const workers = [];
@@ -6151,14 +6286,15 @@
     }
     state.clients.unshift({
       id, name, rut, regime, status: 'revisar',
-      rcv: { state: 'ok', label: 'Sin movimientos', pendingAcuses: 0, ventasNeto: 0, comprasNeto: 0 },
-      nomina: { state: 'ok', label: `${workers.length} trab.`, count: workers.length, previredOk: true, leyBustos: false },
+      rcv: own ? { state: 'esperando', label: 'Sin datos del mes', pendingAcuses: 0, ventasNeto: 0, comprasNeto: 0 } : { state: 'ok', label: 'Sin movimientos', pendingAcuses: 0, ventasNeto: 0, comprasNeto: 0, loaded: true },
+      nomina: own ? { state: 'esperando', label: 'Faltan trabajadores', count: 0, previredOk: false, leyBustos: false } : { state: 'ok', label: `${workers.length} trab.`, count: workers.length, previredOk: true, leyBustos: false },
       bancos: { state: 'esperando', label: 'Sin cartola', matched: 0, total: 0 },
       f29: { state: 'revisar', folio: '', postergar: false, debito: 0, credito: 0, ppm: 0, retenciones: 0, history: [0,0,0,0,0,0,0,0,0,0,0,0] },
       cierre: 'Recién creada',
       workers, bankTx: []
     });
-    if (state.accountMode === 'studio') markOnboardStep('company');
+    if (own) markOnboardStep('company');
+    if (own) recomputeClientStatus(state.clients[0]);
     e.target.reset();
     closeDrawer();
     toast(`${name} agregada a la cartera${workers.length ? ` (${workers.length} trabajador(es))` : ''}`);
