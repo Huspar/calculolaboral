@@ -1,5 +1,5 @@
 /*
- * CalculoLaboral · «Primeros pasos SII»: contenido y reglas de la ruta guiada del Asistente Pyme (v1.2.0).
+ * CalculoLaboral · «Primeros pasos SII»: contenido y reglas de la ruta guiada del Asistente Pyme (v1.3.0).
  *
  * Contenido aprobado por el dueño el 3-dic-2026 (docs/ruta-sii-contenido.md). Aquí va solo lo verificado: lo que en ese
  * documento está «por verificar» no se muestra hasta confirmarlo en la BCN o en sii.cl.
@@ -122,7 +122,7 @@
             que: 'No hay un procedimiento único publicado para regularizar ventas pasadas sin boleta: depende de los montos, las fechas y tu situación. Lo recomendable es preguntarle al SII por escrito.',
             porque: 'La respuesta escrita del SII te dice qué hacer en tu caso y te sirve de respaldo.',
             necesitas: ['La lista de tus ventas sin boleta, con fechas y montos.', 'Tu clave.'],
-            como: ['En sii.cl, entra al formulario de consultas.', 'Explica tu caso en pocas líneas: qué vendes, desde cuándo, cuánto y qué documentos tienes autorizados. El formulario admite unos 1.500 caracteres.', 'Anota el código de seguimiento en «Tus consultas al SII», al final de esta página: te recordamos cuándo insistir si no te responden.'],
+            como: ['En sii.cl, entra al formulario de consultas.', 'Explica tu caso en pocas líneas: qué vendes, desde cuándo, cuánto y qué documentos tienes autorizados. En «Tus consultas al SII», al final de esta página, puedes armar el borrador dentro de los 1.500 caracteres que admite el formulario.', 'Anota el código de seguimiento en «Tus consultas al SII», al final de esta página: te recordamos cuándo insistir si no te responden.'],
             ojo: ['Mientras esperas la respuesta, emite la boleta de todas las ventas nuevas desde hoy.'],
             demora: 'Escribir la consulta, media hora. La respuesta puede tardar semanas.',
             fuentes: []
@@ -296,7 +296,101 @@
     }
     var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
-    var api = { REVISADO: REVISADO, PREGUNTAS: PREGUNTAS, PASOS: PASOS, IDS: IDS, DIAS_INSISTIR: DIAS_INSISTIR, normalizar: normalizar, estados: estados, resumen: resumen, respondida: respondida, plazoF29: plazoF29, sugerirInsistir: sugerirInsistir, consultasPorInsistir: consultasPorInsistir, eventosMes: eventosMes };
+    // ---------- Borrador de consulta al SII (fase 3) ----------
+    // Solo para los casos en que la guía dice «pregúntale al SII por escrito» (pasos «sin-boleta» y «regimen»), más uno libre.
+    // El borrador afirma solo lo que la persona escribió o respondió con certeza («no sé» o sin responder se omite), hace
+    // preguntas abiertas y no cita normas ni promete resultados. No pide RUT ni nombre: el formulario del SII ya sabe quién
+    // es. El texto nunca se guarda: vive en la pantalla hasta que se copia.
+    var LIMITE_CONSULTA = 1500; // lo que admitió el formulario de consultas del SII en el caso real (3-dic-2026)
+    var CASOS_CONSULTA = [
+        {
+            id: 'ventas-sin-boleta', titulo: 'Ventas que hice sin boleta', paso: 'sin-boleta',
+            campos: [
+                { id: 'desde', etiqueta: 'Desde (mes)', tipo: 'mes' },
+                { id: 'hasta', etiqueta: 'Hasta (mes)', tipo: 'mes' },
+                { id: 'cantidad', etiqueta: 'Cuántas ventas, aproximadamente', tipo: 'numero', max: 6 },
+                { id: 'monto', etiqueta: 'Monto total aproximado ($)', tipo: 'pesos', max: 12 },
+                { id: 'medios', etiqueta: 'Cómo te pagaron', tipo: 'medios' },
+                { id: 'detalle', etiqueta: 'Algo más que quieras contar (opcional)', tipo: 'texto', max: 300 }
+            ]
+        },
+        {
+            id: 'regimen', titulo: 'Qué régimen tributario me corresponde', paso: 'regimen',
+            campos: [
+                { id: 'otrosIngresos', etiqueta: 'Tus otros ingresos (opcional), por ejemplo «sueldo como trabajador dependiente»', tipo: 'texto', max: 200 },
+                { id: 'detalle', etiqueta: 'Algo más que quieras contar (opcional)', tipo: 'texto', max: 300 }
+            ]
+        },
+        { id: 'libre', titulo: 'Otra consulta (la escribo yo)', paso: null, campos: [] }
+    ];
+    var MEDIOS = [['transferencia', 'transferencia bancaria'], ['tarjeta', 'tarjeta o pasarela de pago'], ['efectivo', 'efectivo']];
+
+    /** Largo como lo contaría un formulario que guarda los saltos de línea como dos caracteres. */
+    function largoConsulta(texto) { texto = String(texto || ''); return texto.length + (texto.match(/\n/g) || []).length; }
+
+    function nombreMesLargo(p) {
+        var m = /^(\d{4})-(\d{2})$/.exec(p || '');
+        return m && Number(m[2]) >= 1 && Number(m[2]) <= 12 ? MESES[Number(m[2]) - 1] + ' de ' + m[1] : '';
+    }
+    function miles(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.'); }
+    function dmyIso(iso) { var a = iso.split('-'); return a[2] + '-' + a[1] + '-' + a[0]; }
+    function corto(s, max) { return String(s || '').replace(/\s+/g, ' ').trim().slice(0, max); }
+    function entero(v, maxDig) { var s = String(v || '').replace(/\D/g, '').slice(0, maxDig); return s && Number(s) > 0 ? Number(s) : 0; }
+    function listaY(items) { return items.length <= 1 ? items.join('') : items.slice(0, -1).join(', ') + ' y ' + items[items.length - 1]; }
+
+    // Contexto que sale de las respuestas y de los pasos marcados, solo con lo afirmado
+    function contexto(n) {
+        var r = n.respuestas, frases = [];
+        var actividad = { productos: 'vendo productos', servicios: 'presto servicios', ambos: 'vendo productos y presto servicios' }[r.vende];
+        var canal = { internet: 'por internet', local: 'en un local', terreno: 'a domicilio o en terreno' }[r.canal];
+        var quien = r.tipo === 'natural' ? 'Soy persona natural' : r.tipo === 'empresa' ? 'Consulto por mi empresa' : '';
+        if (quien && actividad) frases.push(quien + (r.tipo === 'natural' ? ' y ' : ': ') + actividad + (canal ? ' ' + canal : '') + '.');
+        else if (quien) frases.push(quien + '.');
+        else if (actividad) frases.push(actividad.charAt(0).toUpperCase() + actividad.slice(1) + (canal ? ' ' + canal : '') + '.');
+        if (n.pasos.inicio) frases.push('Hice el inicio de actividades (o la ampliación de giro) el ' + dmyIso(n.pasos.inicio.fecha) + '.');
+        else if (r.inicio === 'si') frases.push('Tengo inicio de actividades para lo que vendo.');
+        else if (r.inicio === 'honorarios') frases.push('Tengo inicio de actividades solo para boletas de honorarios.');
+        else if (r.inicio === 'no') frases.push('Todavía no hago el inicio de actividades para estas ventas.');
+        if (r.factura === 'si') frases.push('Tengo autorizada la factura electrónica.');
+        if (n.pasos.documento) frases.push('Estoy inscrito en el sistema de boleta electrónica del SII.');
+        return frases.join(' ');
+    }
+
+    /** Borrador del caso con los datos del formulario. Devuelve '' si el caso no existe. */
+    function borradorConsulta(caso, datos, ruta) {
+        var n = normalizar(ruta), d = datos && typeof datos === 'object' ? datos : {};
+        var partes = [], ctx = contexto(n);
+        if (caso === 'ventas-sin-boleta') {
+            if (ctx) partes.push(ctx);
+            var desde = nombreMesLargo(d.desde), hasta = nombreMesLargo(d.hasta);
+            if (desde && hasta && d.hasta < d.desde) { var t = desde; desde = hasta; hasta = t; }
+            var periodo = desde && hasta && desde !== hasta ? 'entre ' + desde + ' y ' + hasta : desde ? 'desde ' + desde : hasta ? 'hasta ' + hasta : '';
+            var cant = entero(d.cantidad, 6), monto = entero(d.monto, 12);
+            var medios = MEDIOS.filter(function (m) { return d.medios && d.medios.indexOf(m[0]) >= 0; }).map(function (m) { return m[1]; });
+            var hecho = 'Hice ventas sin emitir boleta' + (periodo ? ' ' + periodo : '') +
+                (cant ? ': ' + (cant === 1 ? '1 venta' : 'unas ' + miles(cant) + ' ventas') : '') +
+                (monto ? ', por un total aproximado de $' + miles(monto) : '') +
+                (medios.length ? ', pagadas por ' + listaY(medios) : '') + '.';
+            partes.push(hecho + ' Quiero regularizarlas.');
+            var det = corto(d.detalle, 300);
+            if (det) partes.push(det);
+            partes.push('Consulto:\n1) ¿Qué documento debo emitir ahora por esas ventas y con qué fecha?\n2) ¿Cómo las declaro en el F29 de cada uno de esos meses?\n3) ¿Debo hacer algún otro trámite o pago?');
+        } else if (caso === 'regimen') {
+            if (ctx) partes.push(ctx);
+            var otros = corto(d.otrosIngresos, 200);
+            if (otros) partes.push('Además tengo estos ingresos: ' + otros.replace(/\.$/, '') + '.');
+            var det2 = corto(d.detalle, 300);
+            if (det2) partes.push(det2);
+            partes.push('Consulto:\n1) ¿En qué régimen tributario quedé registrado?\n2) Con estos antecedentes, ¿qué diferencias tienen para mí el Régimen Pro Pyme General y el Pro Pyme Transparente?\n3) Si quiero cambiarme, ¿cómo y en qué plazo lo hago?');
+        } else if (caso === 'libre') {
+            return '';
+        } else {
+            return '';
+        }
+        return partes.join('\n\n');
+    }
+
+    var api = { REVISADO: REVISADO, PREGUNTAS: PREGUNTAS, PASOS: PASOS, IDS: IDS, DIAS_INSISTIR: DIAS_INSISTIR, normalizar: normalizar, estados: estados, resumen: resumen, respondida: respondida, plazoF29: plazoF29, sugerirInsistir: sugerirInsistir, consultasPorInsistir: consultasPorInsistir, eventosMes: eventosMes, LIMITE_CONSULTA: LIMITE_CONSULTA, CASOS_CONSULTA: CASOS_CONSULTA, MEDIOS: MEDIOS, largoConsulta: largoConsulta, borradorConsulta: borradorConsulta };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.CLRutaSii = api;
 })(typeof window !== 'undefined' ? window : this);

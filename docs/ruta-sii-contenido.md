@@ -201,7 +201,7 @@ Hoy esos documentos son **solo electrónicos**.
 
 **Cómo se hace:**
 1. En sii.cl, entra al formulario de consultas.
-2. Pega el borrador. La app lo arma dentro de los **1.500 caracteres** que admite el formulario.
+2. Pega el borrador. La app lo arma en «Tus consultas al SII» dentro de los **1.500 caracteres** que admite el formulario (ver «Borrador de consulta» más abajo).
 3. Anota el **código de seguimiento** en la app. La app te recuerda cuándo insistir.
 
 **Ojo:** mientras esperas la respuesta, emite la boleta de **todas las ventas nuevas** desde hoy.
@@ -263,6 +263,48 @@ La app te pregunta si tienes factura electrónica autorizada y te muestra tu dí
 **Cómo se hace:** en la app, adjunta cada comprobante en «Documentos» al marcar el paso como hecho.
 
 **Fuente:** DL 825, art. 58; Código Tributario, arts. 17 y 200; ambos verificados en BCN. Res. 74/2020, leída en sii.cl.
+
+---
+
+## Borrador de consulta (fase 3)
+
+Botón «Armar el borrador de la consulta» en los pasos 4 y 7, y «Armar el borrador de una consulta» en «Tus consultas al SII». El texto se arma con las respuestas y los pasos marcados, se puede corregir a mano, se copia con un botón y **nunca se guarda** (vive en la pantalla hasta que se cierra). No pide RUT ni nombre.
+
+**Reglas del texto:** solo afirma lo que la persona respondió o escribió («No sé» o sin responder se omite); hace preguntas abiertas; no cita normas, no toma posición legal y no promete resultados. El contador cuenta cada salto de línea como 2 caracteres y bloquea «Copiar» sobre 1.500. Los campos libres tienen tope (300 y 200 caracteres), así que el borrador armado queda bajo 1.200 aun en el peor caso.
+
+**Contexto (frases que se agregan solo si corresponden):**
+- «Soy persona natural y {vendo productos | presto servicios | vendo productos y presto servicios} {por internet | en un local | a domicilio o en terreno}.» (con empresa: «Consulto por mi empresa: …»)
+- «Hice el inicio de actividades (o la ampliación de giro) el {fecha}.» si el paso 2 está marcado; si no, según la respuesta: «Tengo inicio de actividades para lo que vendo.» / «Tengo inicio de actividades solo para boletas de honorarios.» / «Todavía no hago el inicio de actividades para estas ventas.»
+- «Tengo autorizada la factura electrónica.» si respondió que sí.
+- «Estoy inscrito en el sistema de boleta electrónica del SII.» si el paso 5 está marcado.
+
+**Caso «Ventas que hice sin boleta»** (campos: desde, hasta, cuántas ventas, monto total, cómo te pagaron, algo más):
+
+> {contexto}
+>
+> Hice ventas sin emitir boleta {entre {mes} y {mes}}: {unas N ventas}, por un total aproximado de ${monto}, pagadas por {transferencia bancaria, tarjeta o pasarela de pago y efectivo}. Quiero regularizarlas.
+>
+> {algo más}
+>
+> Consulto:
+> 1) ¿Qué documento debo emitir ahora por esas ventas y con qué fecha?
+> 2) ¿Cómo las declaro en el F29 de cada uno de esos meses?
+> 3) ¿Debo hacer algún otro trámite o pago?
+
+**Caso «Qué régimen tributario me corresponde»** (campos: otros ingresos, algo más):
+
+> {contexto}
+>
+> Además tengo estos ingresos: {otros ingresos}.
+>
+> {algo más}
+>
+> Consulto:
+> 1) ¿En qué régimen tributario quedé registrado?
+> 2) Con estos antecedentes, ¿qué diferencias tienen para mí el Régimen Pro Pyme General y el Pro Pyme Transparente?
+> 3) Si quiero cambiarme, ¿cómo y en qué plazo lo hago?
+
+**Caso «Otra consulta (la escribo yo)»:** caja en blanco con la sugerencia «Cuenta tu caso en pocas líneas: qué vendes, desde cuándo, cuánto y qué documentos tienes autorizados. Termina con tus preguntas, numeradas.»
 
 ---
 
