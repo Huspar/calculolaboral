@@ -266,7 +266,8 @@ caso('eventos del Calendario: F29 según factura, día 28, ventana de régimen y
 });
 
 caso('pendientes: F29 desde 7 días antes (aviso a 3 días, urgente el día) y consultas por insistir como aviso', () => {
-    const est = (rutaSii) => ({ empresa: { razonSocial: 'X' }, trabajadores: [{ id: 't', activo: true, nombre: 'Ana' }], rutaSii });
+    // Persona natural sin trabajadores: el usuario típico de la ruta
+    const est = (rutaSii) => ({ empresa: { razonSocial: 'X' }, trabajadores: [], rutaSii });
     const de = (hoy, rutaSii) => PEND.pendientes(est(rutaSii), { hoy, F: Fer, ultimoRespaldo: hoy }).filter(p => /^ruta-sii/.test(p.id));
     const ruta = { respuestas: { factura: 'no' } };
     assert.deepStrictEqual(de('2026-12-06', ruta), []);
@@ -297,6 +298,13 @@ caso('PUT /ruta-sii guarda las consultas cifradas y las devuelve en el estado', 
     const est = (await leer(m, { query: { ruta: 'estado' }, cookie })).json;
     assert.deepStrictEqual(est.rutaSii.consultas, [CONSULTA]);
     assert.ok(JSON.stringify(m.almacen._estado).indexOf('4109833') < 0);
+    // Sin el campo «consultas» (una pestaña con la versión anterior) se conservan; con una lista vacía se borran
+    r = await escribir(m, { query: { ruta: 'ruta-sii' }, metodo: 'PUT', cookie, body: { rutaSii: { respuestas: { factura: 'si' } } } });
+    assert.strictEqual(r.statusCode, 200);
+    assert.deepStrictEqual(r.json.rutaSii.consultas, [CONSULTA]);
+    assert.deepStrictEqual((await leer(m, { query: { ruta: 'estado' }, cookie })).json.rutaSii.consultas, [CONSULTA]);
+    r = await escribir(m, { query: { ruta: 'ruta-sii' }, metodo: 'PUT', cookie, body: { rutaSii: { respuestas: {}, consultas: [] } } });
+    assert.deepStrictEqual(r.json.rutaSii.consultas, []);
     r = await escribir(m, { query: { ruta: 'ruta-sii' }, metodo: 'PUT', cookie, body: { rutaSii: { consultas: [Object.assign({}, CONSULTA, { codigo: '' })] } } });
     assert.strictEqual(r.statusCode, 400);
     assert.ok(r.json.errores && r.json.errores.consultas);

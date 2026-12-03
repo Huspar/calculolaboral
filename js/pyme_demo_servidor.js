@@ -914,6 +914,8 @@ function crear({ almacen, cifrado, ahora, piloto }) {
         const v = V.validarRutaSii(entrada);
         if (!v.ok) return fallo(400, 'validacion', 'Revisa los primeros pasos SII.', v.errores);
         const actual = cifrado.descifrar(fila.datos, fila.version, ctxEmpresa(cuenta.cuentaId));
+        // Quien no manda «consultas» (por ejemplo una pestaña con la versión anterior) no las borra; una lista vacía sí
+        if (entrada && entrada.consultas === undefined) v.valor.consultas = (actual.rutaSii && Array.isArray(actual.rutaSii.consultas)) ? actual.rutaSii.consultas : [];
         const c = cifrado.cifrar(Object.assign({}, actual, { rutaSii: v.valor }), ctxEmpresa(cuenta.cuentaId));
         const r = await almacen.guardarEmpresa(cuenta.cuentaId, c.datos, c.version, iso(), fila.id);
         if (!r) return fallo(404, 'no_existe', 'No encontramos esa empresa en tu cuenta.');

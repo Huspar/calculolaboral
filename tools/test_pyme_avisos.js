@@ -160,4 +160,20 @@ caso('una sola empresa: los ids y el texto no cambian (no se reenvía nada tras 
     assert.doesNotMatch(m.correos[0].texto, /\[Panadería/);
 });
 
+caso('Primeros pasos SII: una persona sin trabajadores recibe el aviso de su consulta por insistir y del F29, una sola vez', async () => {
+    const m = montar();
+    m.reloj.t = Date.parse('2026-12-11T15:00:00Z');
+    const s = await m.entrar('vende@ejemplo.cl');
+    await m.datos.guardarEmpresa(s.cuenta, EMPRESA);
+    const consulta = { id: 'c1a2b3c4d', codigo: '4109833', tema: 'Ventas <sin> boleta', fecha: '2026-11-20', insistirEl: '2026-12-04', respondida: '' };
+    assert.ok((await m.datos.guardarRutaSii(s.cuenta, { respuestas: { factura: 'no' }, consultas: [consulta] })).ok);
+    await m.datos.guardarAvisosCorreo(s.cuenta, true);
+    let r = await m.avisos.correr();
+    assert.deepStrictEqual([r.revisadas, r.enviados, r.errores], [1, 1, 0]);
+    const c = m.correos[0];
+    assert.ok(/4109833/.test(c.texto) && /F29 de noviembre 2026/.test(c.texto), c.texto);
+    assert.ok(/Ventas &lt;sin&gt; boleta/.test(c.html) && c.html.indexOf('<sin>') < 0, 'el tema llega escapado');
+    assert.strictEqual((await m.avisos.correr()).enviados, 0);
+});
+
 pendientes.then(() => console.log('\n' + ok + ' pruebas correctas' + (process.exitCode ? ' (hay fallas)' : '')));
