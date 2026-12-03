@@ -1,5 +1,5 @@
 /*
- * CalculoLaboral · «Primeros pasos SII»: contenido y reglas de la ruta guiada del Asistente Pyme (v1.1.0).
+ * CalculoLaboral · «Primeros pasos SII»: contenido y reglas de la ruta guiada del Asistente Pyme (v1.2.0).
  *
  * Contenido aprobado por el dueño el 3-dic-2026 (docs/ruta-sii-contenido.md). Aquí va solo lo verificado: lo que en ese
  * documento está «por verificar» no se muestra hasta confirmarlo en la BCN o en sii.cl.
@@ -122,7 +122,7 @@
             que: 'No hay un procedimiento único publicado para regularizar ventas pasadas sin boleta: depende de los montos, las fechas y tu situación. Lo recomendable es preguntarle al SII por escrito.',
             porque: 'La respuesta escrita del SII te dice qué hacer en tu caso y te sirve de respaldo.',
             necesitas: ['La lista de tus ventas sin boleta, con fechas y montos.', 'Tu clave.'],
-            como: ['En sii.cl, entra al formulario de consultas.', 'Explica tu caso en pocas líneas: qué vendes, desde cuándo, cuánto y qué documentos tienes autorizados. El formulario admite unos 1.500 caracteres.', 'Anota aquí el código de seguimiento al marcar el paso, para insistir si no te responden.'],
+            como: ['En sii.cl, entra al formulario de consultas.', 'Explica tu caso en pocas líneas: qué vendes, desde cuándo, cuánto y qué documentos tienes autorizados. El formulario admite unos 1.500 caracteres.', 'Anota el código de seguimiento en «Tus consultas al SII», al final de esta página: te recordamos cuándo insistir si no te responden.'],
             ojo: ['Mientras esperas la respuesta, emite la boleta de todas las ventas nuevas desde hoy.'],
             demora: 'Escribir la consulta, media hora. La respuesta puede tardar semanas.',
             fuentes: []
@@ -182,7 +182,15 @@
             var x = p[id];
             if (x && typeof x === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(x.fecha || '')) pasos[id] = { fecha: x.fecha, nota: typeof x.nota === 'string' ? x.nota : '' };
         });
-        return { respuestas: respuestasLimpias(ruta.respuestas), pasos: pasos, ocultaEnInicio: !!ruta.ocultaEnInicio };
+        return { respuestas: respuestasLimpias(ruta.respuestas), pasos: pasos, ocultaEnInicio: !!ruta.ocultaEnInicio, consultas: consultasLimpias(ruta.consultas) };
+    }
+
+    var FECHA = /^\d{4}-\d{2}-\d{2}$/;
+    function consultasLimpias(lista) {
+        if (!Array.isArray(lista)) return [];
+        return lista.filter(function (c) { return c && typeof c === 'object' && typeof c.id === 'string' && FECHA.test(c.fecha || ''); }).map(function (c) {
+            return { id: c.id, codigo: String(c.codigo || ''), tema: String(c.tema || ''), fecha: c.fecha, insistirEl: FECHA.test(c.insistirEl || '') ? c.insistirEl : '', respondida: FECHA.test(c.respondida || '') ? c.respondida : '' };
+        });
     }
 
     function respondida(ruta) {
@@ -241,7 +249,54 @@
         return null;
     }
 
-    var api = { REVISADO: REVISADO, PREGUNTAS: PREGUNTAS, PASOS: PASOS, IDS: IDS, normalizar: normalizar, estados: estados, resumen: resumen, respondida: respondida, plazoF29: plazoF29 };
+    function sumarDias(iso, n) {
+        var d = new Date(Date.parse(iso + 'T12:00:00Z') + n * 86400000);
+        return d.getUTCFullYear() + '-' + dos(d.getUTCMonth() + 1) + '-' + dos(d.getUTCDate());
+    }
+
+    // Días sugeridos para insistir si el SII no responde. Es un recordatorio propio, no un plazo legal: se puede cambiar.
+    var DIAS_INSISTIR = 14;
+    function sugerirInsistir(fechaEnvio) { return FECHA.test(fechaEnvio || '') ? sumarDias(fechaEnvio, DIAS_INSISTIR) : ''; }
+
+    /** Consultas sin respuesta cuya fecha para insistir ya llegó (la más atrasada primero). */
+    function consultasPorInsistir(ruta, hoy) {
+        return normalizar(ruta).consultas.filter(function (c) { return !c.respondida && c.insistirEl && c.insistirEl <= hoy; })
+            .sort(function (a, b) { return a.insistirEl < b.insistirEl ? -1 : a.insistirEl > b.insistirEl ? 1 : 0; });
+    }
+
+    /**
+     * Fechas de la ruta para el Calendario del mes 'AAAA-MM': [{ fecha, tipo: 'f29' | 'f29-sin' | 'regimen' | 'consulta', texto }].
+     *  - F29 del mes anterior (solo si respondió si tiene factura electrónica) y el día 28 sin movimiento;
+     *  - la ventana para cambiar de régimen (1 de enero y 30 de abril), solo con la ruta respondida;
+     *  - el día para insistir en cada consulta sin respuesta.
+     */
+    function eventosMes(ruta, periodo, esHabil) {
+        var n = normalizar(ruta), ev = [];
+        var m = /^(\d{4})-(\d{2})$/.exec(periodo || '');
+        if (!m) return ev;
+        var anio = Number(m[1]), mes = Number(m[2]);
+        var ini = periodo + '-01', fin = periodo + '-31';
+        if (n.respuestas.factura) {
+            var anterior = mes === 1 ? (anio - 1) + '-12' : anio + '-' + dos(mes - 1);
+            var p = plazoF29(anterior, n.respuestas.factura, esHabil);
+            var nombre = MESES[Number(anterior.slice(5, 7)) - 1];
+            if (p) {
+                ev.push({ fecha: p.fecha, tipo: 'f29', texto: 'F29 de ' + nombre + ' (pago en línea)' });
+                if (p.sinMovimiento !== p.fecha) ev.push({ fecha: p.sinMovimiento, tipo: 'f29-sin', texto: 'F29 de ' + nombre + ' sin movimiento' });
+            }
+        }
+        if (respondida(n)) {
+            if (mes === 1) ev.push({ fecha: anio + '-01-01', tipo: 'regimen', texto: 'Abre el plazo para cambiar de régimen' });
+            if (mes === 4) ev.push({ fecha: anio + '-04-30', tipo: 'regimen', texto: 'Último día para cambiar de régimen' });
+        }
+        n.consultas.forEach(function (c) {
+            if (!c.respondida && c.insistirEl && c.insistirEl >= ini && c.insistirEl <= fin) ev.push({ fecha: c.insistirEl, tipo: 'consulta', texto: 'Insistir en la consulta al SII ' + c.codigo });
+        });
+        return ev.filter(function (e) { return e.fecha >= ini && e.fecha <= fin; });
+    }
+    var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+
+    var api = { REVISADO: REVISADO, PREGUNTAS: PREGUNTAS, PASOS: PASOS, IDS: IDS, DIAS_INSISTIR: DIAS_INSISTIR, normalizar: normalizar, estados: estados, resumen: resumen, respondida: respondida, plazoF29: plazoF29, sugerirInsistir: sugerirInsistir, consultasPorInsistir: consultasPorInsistir, eventosMes: eventosMes };
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
     else root.CLRutaSii = api;
 })(typeof window !== 'undefined' ? window : this);

@@ -12,6 +12,8 @@
  * Ley Karin (art. 211-A, Ley 21.643): un aviso agrupado con quienes no tienen anotada la entrega del protocolo de prevención.
  * Reajuste por IPC pactado en el contrato (ficha: reajusteIPC 'semestral' | 'anual' y reajusteMes 1-12): aviso en el mes que
  * corresponde, sin calcular el IPC (lo publica el INE).
+ * «Primeros pasos SII» (estado.rutaSii, js/ruta_sii_pasos.js): plazo del F29 del mes anterior desde 7 días antes, si la persona
+ * respondió si tiene factura electrónica, y las consultas al SII cuya fecha para insistir ya llegó.
  * Cada aviso dice en qué norma se apoya. Los plazos de cotizaciones se muestran con la advertencia de confirmarlos en Previred
  * (fuentes secundarias; ver docs/asistente-pyme.md, sección 8).
  */
@@ -21,6 +23,10 @@
     var MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
     var ORDEN = { urgente: 0, aviso: 1, info: 2 };
     var AUS = typeof module !== 'undefined' && module.exports ? require('./pyme_ausencias.js') : root.CLPymeAusencias;
+    // «Primeros pasos SII» se carga después en el navegador: se busca al calcular
+    var RS_NODE = typeof module !== 'undefined' && module.exports ? require('./ruta_sii_pasos.js') : null;
+    function rutaSii() { return RS_NODE || root.CLRutaSii || null; }
+    var DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
 
     function aMs(iso) { var a = iso.split('-'); return Date.UTC(+a[0], +a[1] - 1, +a[2]); }
     function dias(desde, hasta) { return Math.round((aMs(hasta) - aMs(desde)) / 86400000); }
@@ -240,6 +246,28 @@
             var plazoTxt = restan === 0 ? 'Vencen hoy' + corre + '.' : restan < 0 ? 'El plazo general venció el ' + fechaLarga(plazo10) + '.' : 'Declaración y pago hasta el ' + fechaLarga(plazo10) + corre + '.';
             agregar('cotizaciones', nivel, 'Cotizaciones de ' + MESES[mesAnt - 1] + ' ' + anioAnt,
                 plazoTxt + (dia13 > plazo10 ? ' Si pagas por internet en Previred, hasta el ' + fechaLarga(dia13) + '.' : '') + ' Confirma el plazo exacto en Previred.');
+        }
+
+        // «Primeros pasos SII»: plazo del F29 según lo que respondió (día 12 o 20) y consultas al SII por insistir
+        var RS = rutaSii();
+        if (RS && estado.rutaSii) {
+            var ruta = RS.normalizar(estado.rutaSii);
+            if (ruta.respuestas.factura) {
+                var h = hoy.split('-').map(Number), pAnt = h[1] === 1 ? (h[0] - 1) + '-12' : h[0] + '-' + dos(h[1] - 1);
+                var esHabil = F && F.esDiaHabil ? function (iso) { return F.esDiaHabil(iso); } : null;
+                var f29 = RS.plazoF29(pAnt, ruta.respuestas.factura, esHabil);
+                var faltan = f29 ? dias(hoy, f29.fecha) : -1;
+                if (f29 && faltan >= 0 && faltan <= 7) {
+                    agregar('ruta-sii-f29-' + pAnt, faltan === 0 ? 'urgente' : faltan <= 3 ? 'aviso' : 'info', 'F29 de ' + nombreMes(pAnt),
+                        (faltan === 0 ? 'Vence hoy' : 'Vence el ' + DIAS_SEMANA[new Date(f29.fecha + 'T12:00:00Z').getUTCDay()] + ' ' + fechaLarga(f29.fecha)) +
+                        ' si declaras y pagas en línea (día ' + f29.dia + (f29.corrida ? ', corrido por día inhábil' : '') + ', según lo que respondiste en Primeros pasos SII). ' +
+                        'Sin movimiento, hasta el ' + fechaLarga(f29.sinMovimiento) + '. Si ya lo presentaste, no tienes que hacer nada.', { tipo: 'primeros-pasos' });
+                }
+            }
+            RS.consultasPorInsistir(ruta, hoy).forEach(function (c) {
+                agregar('ruta-sii-consulta-' + c.id, 'aviso', 'Insiste en tu consulta al SII ' + c.codigo,
+                    'La enviaste el ' + fechaLarga(c.fecha) + ' (' + c.tema + '). Si no te han respondido, insiste con ese código; si ya te respondieron, márcala como respondida en Primeros pasos SII.', { tipo: 'primeros-pasos' });
+            });
         }
 
         // Pase o piloto gratuito por vencer (el piloto trae su fecha de fin en hora de Chile)
