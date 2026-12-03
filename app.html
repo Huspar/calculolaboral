@@ -30,7 +30,7 @@ gtag('js', new Date());
     gtag('config', 'G-9Y03F1WB8J', Object.assign({ send_page_view: false }, esInterno ? { traffic_type: 'internal' } : {}));
 })();
 </script>
-<link rel="stylesheet" href="/assets/css/app.css?v=1.38.0">
+<link rel="stylesheet" href="/assets/css/app.css?v=1.39.0">
 <link rel="stylesheet" href="/assets/css/polish.css?v=1.0.1">
 </head>
 <body class="app-body">
@@ -140,6 +140,7 @@ gtag('js', new Date());
 <p class="app-nav-grupo">Operar el mes</p>
 <a href="/app/liquidaciones" data-ruta="liquidaciones" data-nav="liquidaciones"><span class="material-icons" aria-hidden="true">receipt_long</span>Liquidaciones<span class="app-nav-cuenta" id="nav-liq-n"></span></a>
 <a href="/app/calendario" data-ruta="calendario" data-nav="calendario"><span class="material-icons" aria-hidden="true">calendar_month</span>Calendario y plazos</a>
+<a href="/app/primeros-pasos" data-ruta="primeros-pasos" data-nav="primeros-pasos"><span class="material-icons" aria-hidden="true">route</span>Primeros pasos SII</a>
 <p class="app-nav-grupo">Equipo y documentos</p>
 <a href="/app/trabajadores" data-ruta="trabajadores" data-nav="trabajadores"><span class="material-icons" aria-hidden="true">group</span>Trabajadores</a>
 <a href="/app/vacaciones" data-ruta="vacaciones" data-nav="vacaciones"><span class="material-icons" aria-hidden="true">beach_access</span>Vacaciones y permisos</a>
@@ -227,6 +228,7 @@ gtag('js', new Date());
 </div>
 <p id="ini-marcar-fila" class="lq-estado" hidden><button type="button" id="ini-marcar" class="btn-texto"></button></p>
 <p id="ini-estado" class="lq-estado" role="status"></p>
+<div class="rs-franja" id="ini-ruta-sii" hidden></div>
 <div class="panel" id="ini-empresas" hidden>
 <div class="panel-head"><h2>Tus empresas</h2><button type="button" class="btn-texto" id="ini-empresas-actualizar"><span class="material-icons" aria-hidden="true">refresh</span>Actualizar</button></div>
 <div class="tabla-wrap"><table class="tabla"><caption class="sr-only">Avisos pendientes de cada empresa de tu cuenta</caption>
@@ -985,6 +987,21 @@ gtag('js', new Date());
 </div>
 </div>
 <p class="texto-ayuda" id="cal-nota" style="margin-top:10px"></p>
+</section>
+
+<!-- Primeros pasos SII (js/pyme_ruta_sii.js; contenido en js/ruta_sii_pasos.js) -->
+<section class="vista" data-vista="primeros-pasos" aria-labelledby="rs-titulo" hidden>
+<div class="v-head">
+<div>
+<h1 class="v-titulo" id="rs-titulo">Primeros pasos SII</h1>
+<p class="v-sub">Qué te falta con el SII para vender en regla, en qué orden y por qué. Tú haces cada trámite en sii.cl; aquí marcas tu avance.</p>
+<div class="avance" id="rs-avance" aria-hidden="true"></div>
+</div>
+<p class="rs-cuenta" id="rs-cuenta"></p>
+</div>
+<p class="texto-ayuda rs-legal">Guía basada en las leyes y las instrucciones públicas del SII, revisadas el 3 de diciembre de 2026. No reemplaza la asesoría de un profesional ni garantiza el resultado de un trámite. Esta guía nunca te pide tu clave tributaria.</p>
+<p id="rs-estado" class="lq-estado" role="status"></p>
+<div id="rs-cuerpo"></div>
 </section>
 
 <!-- Contratos y finiquitos -->
@@ -1931,8 +1948,10 @@ gtag('js', new Date());
 <script src="/js/pyme_finanzas.js?v=1.4.4"></script>
 <script src="/js/pyme_cumplimiento.js?v=1.0.0"></script>
 <script src="/js/pyme_datos_ley.js?v=1.5.0"></script>
+<script src="/js/ruta_sii_pasos.js?v=1.0.0"></script>
+<script src="/js/pyme_ruta_sii.js?v=1.0.0"></script>
 <script src="/js/pyme_equipo_ui.js?v=1.1.0"></script>
 <script src="/js/checkout_consent.js?v=1.6.0" defer></script>
-<script src="/js/app_pyme.js?v=1.50.0" defer></script>
+<script src="/js/app_pyme.js?v=1.51.0" defer></script>
 </body>
 </html>

@@ -2443,3 +2443,61 @@ a.cal-ev:hover { filter: brightness(0.97); }
     #pm-cobro-dlg .form-acciones { flex-wrap: wrap; }
     #pm-cobro-dlg .form-acciones .btn { min-height: 44px; flex: 1 1 100%; justify-content: center; }
 }
+
+/* ---------- Primeros pasos SII (js/pyme_ruta_sii.js) ---------- */
+#rs-cuerpo .panel-head { flex-wrap: wrap; row-gap: 4px; }
+#rs-cuerpo .panel-head .texto-ayuda { white-space: normal; }
+.rs-cuenta { font-size: 14px; color: var(--muted); margin: 0; }
+.rs-cuenta .mono { color: var(--ink); font-weight: 600; }
+.rs-legal { max-width: 72ch; margin: -6px 0 16px; }
+#rs-cuerpo .panel + .panel { margin-top: 16px; }
+.rs-aviso { margin-bottom: 16px; }
+.rs-nota-empresa { margin-top: 14px; }
+.rs-lista { list-style: none; margin: 0; padding: 0; }
+.rs-paso + .rs-paso { border-top: 1px solid var(--line); }
+.rs-fila {
+    display: grid; grid-template-columns: 28px minmax(0, 1fr) auto 24px; align-items: center; gap: 12px;
+    width: 100%; min-height: 52px; padding: 8px 20px; border: 0; background: none; text-align: left; cursor: pointer;
+    font: inherit; color: var(--ink); transition: background-color .12s var(--ease);
+}
+.rs-fila:hover { background: var(--hover); }
+.rs-fila:focus-visible { outline: 2px solid var(--forest); outline-offset: -2px; }
+.rs-fila[aria-expanded="true"] { background: var(--forest-50); }
+.rs-num { color: var(--muted); font-size: 13px; }
+.rs-titulo { font-weight: 600; font-size: 14.5px; line-height: 1.35; }
+.rs-no_aplica .rs-titulo { color: var(--muted); font-weight: 500; }
+.rs-hecho .rs-num { color: var(--forest-600); }
+.rs-chev { color: var(--faint); font-size: 22px; }
+.rs-detalle { padding: 4px 20px 20px 60px; max-width: 78ch; font-size: 14px; color: var(--ink-2); line-height: 1.55; }
+.rs-detalle h3 { margin: 16px 0 4px; font-size: 13px; font-weight: 650; color: var(--ink); }
+.rs-detalle p { margin: 0; }
+.rs-items { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.rs-fuentes { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.rs-fuentes a { color: var(--forest-600); font-weight: 600; }
+.rs-revisada { font-size: 12.5px; color: var(--muted); }
+.rs-noaplica { margin-top: 8px; }
+.rs-plazo { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--amber-line); border-left: 3px solid var(--amber); border-radius: var(--radius-sm); background: var(--amber-bg); }
+.rs-plazo-titulo { font-size: 12.5px; color: var(--amber-ink); font-weight: 600; }
+.rs-plazo-fecha { font-size: 18px; font-weight: 600; color: var(--ink); margin: 2px 0 4px !important; }
+.rs-plazo .texto-ayuda { color: var(--ink-2); }
+.rs-marcar { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.rs-marcar p { display: inline-flex; align-items: center; gap: 6px; color: var(--forest-700); font-weight: 600; margin-right: 12px; }
+.rs-marcar p .material-icons { font-size: 18px; color: var(--forest-600); }
+.rs-marcar-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; }
+.rs-marcar-form .campo-mini input[type="date"] { width: 11rem; }
+.rs-nota { flex: 1 1 16rem; }
+.rs-franja { display: flex; align-items: center; gap: 12px; margin: 0 0 16px; padding: 10px 14px 10px 16px; background: rgba(255, 183, 3, 0.06); border: 1px solid var(--line); border-left: 3px solid var(--amber); border-radius: var(--radius-sm); }
+.rs-franja[hidden] { display: none; }
+.rs-franja > .material-icons { color: var(--amber-icon); font-size: 20px; }
+.rs-franja p { flex: 1; margin: 0; font-size: 14px; color: var(--ink); }
+.rs-franja-acciones { display: flex; align-items: center; gap: 10px; }
+@media screen and (max-width: 640px) {
+    .rs-fila { grid-template-columns: 22px minmax(0, 1fr) 22px; padding: 10px 14px; }
+    .rs-fila .sello { grid-column: 2; justify-self: start; }
+    .rs-chev { grid-column: 3; grid-row: 1; }
+    .rs-detalle { padding: 4px 14px 18px; }
+    .rs-franja { flex-wrap: wrap; }
+    .rs-franja p { flex-basis: calc(100% - 40px); }
+    .rs-marcar-form .campo-mini input[type="date"] { width: 100%; }
+    .rs-marcar-form .campo-mini, .rs-marcar-form .btn { flex: 1 1 100%; }
+}

@@ -128,9 +128,9 @@ function crear({ almacen, cifrado, ahora, piloto }) {
         if (!fila && cuenta.empresaId) return fallo(404, 'no_existe', 'No encontramos esa empresa en tu cuenta.');
         if (!fila) return { ok: true, cuenta: { email: cuenta.email }, empresa: null, empresaId: null, empresas, trabajadores: [], limites: lim, maxTotal: MAX_TOTAL };
         const desc = cifrado.descifrar(fila.datos, fila.version, ctxEmpresa(cuenta.cuentaId));
-        const { datosLey21719, ...empresa } = desc;
+        const { datosLey21719, rutaSii, ...empresa } = desc;
         const trabajadores = await leerTrabajadores(cuenta.cuentaId, fila.id);
-        return { ok: true, cuenta: { email: cuenta.email }, empresa, empresaId: fila.id, empresas, trabajadores, datosLey21719: datosLey21719 || datosLeyDefecto(), limites: lim, maxTotal: MAX_TOTAL };
+        return { ok: true, cuenta: { email: cuenta.email }, empresa, empresaId: fila.id, empresas, trabajadores, datosLey21719: datosLey21719 || datosLeyDefecto(), rutaSii: rutaSii || null, limites: lim, maxTotal: MAX_TOTAL };
     }
 
     async function guardarEmpresa(cuenta, entrada) {
@@ -138,7 +138,10 @@ function crear({ almacen, cifrado, ahora, piloto }) {
         if (!v.ok) return fallo(400, 'validacion', 'Revisa los datos de la empresa.', v.errores);
         const fila = await empresaDe(cuenta);
         const previo = fila ? cifrado.descifrar(fila.datos, fila.version, ctxEmpresa(cuenta.cuentaId)) : null;
-        const payload = previo && previo.datosLey21719 ? Object.assign({}, v.valor, { datosLey21719: previo.datosLey21719 }) : v.valor;
+        // Editar la empresa conserva lo que vive junto a ella: Ley 21.719 y primeros pasos SII
+        const payload = Object.assign({}, v.valor);
+        if (previo && previo.datosLey21719) payload.datosLey21719 = previo.datosLey21719;
+        if (previo && previo.rutaSii) payload.rutaSii = previo.rutaSii;
         const c = cifrado.cifrar(payload, ctxEmpresa(cuenta.cuentaId));
         const r = await almacen.guardarEmpresa(cuenta.cuentaId, c.datos, c.version, iso(), cuenta.empresaId);
         if (!r) return fallo(404, 'no_existe', 'No encontramos esa empresa en tu cuenta.');
@@ -156,6 +159,19 @@ function crear({ almacen, cifrado, ahora, piloto }) {
         const r = await almacen.guardarEmpresa(cuenta.cuentaId, c.datos, c.version, iso(), fila.id);
         if (!r) return fallo(404, 'no_existe', 'No encontramos esa empresa en tu cuenta.');
         return { ok: true, datosLey21719: v.valor };
+    }
+
+    /** Guarda las respuestas y los pasos hechos de «Primeros pasos SII», cifrados junto a la empresa. */
+    async function guardarRutaSii(cuenta, entrada) {
+        const fila = await empresaDe(cuenta);
+        if (!fila) return fallo(409, 'sin_empresa', 'Primero guarda los datos de la empresa.');
+        const v = V.validarRutaSii(entrada);
+        if (!v.ok) return fallo(400, 'validacion', 'Revisa los primeros pasos SII.', v.errores);
+        const actual = cifrado.descifrar(fila.datos, fila.version, ctxEmpresa(cuenta.cuentaId));
+        const c = cifrado.cifrar(Object.assign({}, actual, { rutaSii: v.valor }), ctxEmpresa(cuenta.cuentaId));
+        const r = await almacen.guardarEmpresa(cuenta.cuentaId, c.datos, c.version, iso(), fila.id);
+        if (!r) return fallo(404, 'no_existe', 'No encontramos esa empresa en tu cuenta.');
+        return { ok: true, rutaSii: v.valor };
     }
 
     /** Agrega otra empresa a la cuenta (un cliente más del estudio), dentro del máximo de la cuenta. */
@@ -441,6 +457,7 @@ function crear({ almacen, cifrado, ahora, piloto }) {
                 cuenta: { email: cuenta.email },
                 empresa: e.empresa,
                 datosLey21719: e.datosLey21719,
+                rutaSii: e.rutaSii,
                 trabajadores: e.trabajadores,
                 meses: await leerMesesExport(cuenta),
                 documentos: await leerDocumentosExport(cuenta),
@@ -458,7 +475,7 @@ function crear({ almacen, cifrado, ahora, piloto }) {
         return { ok: true };
     }
 
-    return { estado, guardarEmpresa, crearEmpresa, borrarEmpresa, guardarDatosLey21719, crearTrabajador, actualizarTrabajador, guardarPrestamos, guardarAusencias, borrarTrabajador, meses, guardarMes, borrarMes, registrarDocumento, documentos, vacaciones, guardarVacacion, borrarVacacion, honorarios, guardarHonorarios, avisosCorreo, guardarAvisosCorreo, importar, exportar, borrarCuenta };
+    return { estado, guardarEmpresa, crearEmpresa, borrarEmpresa, guardarDatosLey21719, guardarRutaSii, crearTrabajador, actualizarTrabajador, guardarPrestamos, guardarAusencias, borrarTrabajador, meses, guardarMes, borrarMes, registrarDocumento, documentos, vacaciones, guardarVacacion, borrarVacacion, honorarios, guardarHonorarios, avisosCorreo, guardarAvisosCorreo, importar, exportar, borrarCuenta };
 }
 
 function limiteTexto(lim) {

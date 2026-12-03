@@ -202,6 +202,7 @@
             });
             if (ruta === 'empresa') return hecho(datos.guardarEmpresa(s, b.empresa));
             if (ruta === 'datos-personales' && m === 'PUT') return hecho(datos.guardarDatosLey21719(s, b.datosLey21719));
+            if (ruta === 'ruta-sii' && m === 'PUT') return hecho(datos.guardarRutaSii(s, b.rutaSii));
             if (ruta === 'trabajador') return hecho(m === 'POST' ? datos.crearTrabajador(s, b.trabajador) : m === 'PUT' ? datos.actualizarTrabajador(s, q.id, b.trabajador) : datos.borrarTrabajador(s, q.id));
             if (ruta === 'ausencias') return hecho(datos.guardarAusencias(s, q.trabajador, b.ausencias));
             if (ruta === 'prestamos') return hecho(datos.guardarPrestamos(s, q.trabajador, b.prestamos));

@@ -217,7 +217,7 @@ La app te pregunta si tienes factura electrónica autorizada y te muestra tu dí
 - Si el día cae en sábado, domingo o feriado, el plazo se corre al día hábil siguiente.
 - **Ejemplo real:** el dueño creía que tenía hasta el 20, pero solo tiene autorizada la boleta, no la factura. Su plazo es el 12. Para noviembre de 2026 el día 12 de diciembre es sábado, así que el plazo probable es el lunes 14 de diciembre.
 
-**Fuente:** FAQ SII 001.130.1060.011, verificada el 3-dic-2026. *[Antes de publicar: confirmar en BCN la norma del corrimiento por día inhábil.]*
+**Fuente:** FAQ SII 001.130.1060.011, verificada el 3-dic-2026. Corrimiento por día inhábil: Código Tributario, art. 10 (sábado, domingo y festivos son inhábiles; el plazo que vence en día inhábil se prorroga al primer día hábil siguiente), verificado en BCN el 3-dic-2026.
 
 ---
 
@@ -263,14 +263,14 @@ La app te pregunta si tienes factura electrónica autorizada y te muestra tu dí
 3. Lista oficial de documentos que acreditan el domicilio (paso 3).
 4. Dónde ve una persona natural su régimen en Mi SII (paso 4).
 5. Si el comprobante de una pasarela de pago por internet vale como boleta: esperar la respuesta a la consulta 4109864 y leer la Res. 176/2020 (paso 6).
-6. Norma del corrimiento del plazo por día inhábil (paso 8).
+6. ~~Norma del corrimiento del plazo por día inhábil (paso 8).~~ Verificado: Código Tributario, art. 10.
 7. Calendario tributario del año (paso 9).
-8. Desde cuándo rigen las letras b) y c) del art. 68 (paso 2).
+8. ~~Desde cuándo rigen las letras b) y c) del art. 68 (paso 2).~~ Resuelto para publicar: la Ley 21.713 se publicó el 24-10-2024; sea que rijan desde entonces o seis meses después, ya están vigentes. La app no da la fecha.
 
 
 **Fuentes leídas el 3-dic-2026:**
 - BCN, texto vigente:
-  - Código Tributario (DL 830): arts. 17, 68, 97 N° 1 y 200;
+  - Código Tributario (DL 830): arts. 10, 17, 68, 97 N° 1 y 200;
   - DL 825: arts. 52, 53, 54, 58 y 59;
   - LIR (DL 824): art. 14 letra D y art. 69.
 - sii.cl:

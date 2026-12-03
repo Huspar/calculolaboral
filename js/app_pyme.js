@@ -148,11 +148,12 @@
     }
 
     // ---------- rutas ----------
-    var VISTAS = { '': 'inicio', trabajadores: 'trabajadores', vacaciones: 'vacaciones', liquidaciones: 'liquidaciones', documentos: 'documentos', calendario: 'calendario', 'flujo-caja': 'flujo-caja', cobranzas: 'cobranzas', pagos: 'pagos', conciliacion: 'conciliacion', 'mi-contador': 'mi-contador', 'mi-portal': 'mi-portal', contratos: 'contratos', cumplimiento: 'datos-personales', 'datos-personales': 'datos-personales', empresa: 'empresa', equipo: 'equipo', portal: 'portal', cuenta: 'cuenta' };
-    var TITULOS = { inicio: 'Cierre del mes', trabajadores: 'Trabajadores', trabajador: 'Trabajador', vacaciones: 'Vacaciones y permisos', liquidaciones: 'Liquidaciones', documentos: 'Documentos laborales', calendario: 'Calendario', 'flujo-caja': 'Flujo de caja', cobranzas: 'Cobranzas', pagos: 'Cuentas por pagar', conciliacion: 'Conciliación bancaria', 'mi-contador': 'Mi Contador y Cierre', 'mi-portal': 'Mi Portal del Colaborador', contratos: 'Contratos y finiquitos', 'datos-personales': 'Cumplimiento laboral, Ley Karin y Datos', empresa: 'Empresa', equipo: 'Equipo', portal: 'Portal del cliente', cuenta: 'Mi cuenta' };
+    var VISTAS = { '': 'inicio', trabajadores: 'trabajadores', vacaciones: 'vacaciones', liquidaciones: 'liquidaciones', documentos: 'documentos', calendario: 'calendario', 'primeros-pasos': 'primeros-pasos', 'flujo-caja': 'flujo-caja', cobranzas: 'cobranzas', pagos: 'pagos', conciliacion: 'conciliacion', 'mi-contador': 'mi-contador', 'mi-portal': 'mi-portal', contratos: 'contratos', cumplimiento: 'datos-personales', 'datos-personales': 'datos-personales', empresa: 'empresa', equipo: 'equipo', portal: 'portal', cuenta: 'cuenta' };
+    var TITULOS = { inicio: 'Cierre del mes', trabajadores: 'Trabajadores', trabajador: 'Trabajador', vacaciones: 'Vacaciones y permisos', liquidaciones: 'Liquidaciones', documentos: 'Documentos laborales', calendario: 'Calendario', 'primeros-pasos': 'Primeros pasos SII', 'flujo-caja': 'Flujo de caja', cobranzas: 'Cobranzas', pagos: 'Cuentas por pagar', conciliacion: 'Conciliación bancaria', 'mi-contador': 'Mi Contador y Cierre', 'mi-portal': 'Mi Portal del Colaborador', contratos: 'Contratos y finiquitos', 'datos-personales': 'Cumplimiento laboral, Ley Karin y Datos', empresa: 'Empresa', equipo: 'Equipo', portal: 'Portal del cliente', cuenta: 'Mi cuenta' };
     var vistaActual = null;
     var finanzasUI = null;
     var datosLeyUI = null;
+    var rutaSiiUI = null;
     var equipoUI = null;
 
     function rutaActual() { return window.location.pathname.replace(/^\/app\/?/, '').replace(/\/+$/, ''); }
@@ -208,6 +209,7 @@
         else if (vista === 'documentos') rutaDocumentos();
         else if (vista === 'vacaciones') rutaVacaciones();
         else if (vista === 'calendario') dibujarCalendario();
+        else if (vista === 'primeros-pasos' && rutaSiiUI) rutaSiiUI.dibujar();
         else if (vista === 'flujo-caja' && finanzasUI) finanzasUI.dibujarFlujoCaja();
         else if (vista === 'cobranzas' && finanzasUI) finanzasUI.dibujarCobranzas();
         else if (vista === 'pagos' && finanzasUI) finanzasUI.dibujarPagos();
@@ -457,7 +459,7 @@
     });
 
     // ---------- modo de ejemplo ----------
-    var SCRIPTS_EJEMPLO = ['/js/pyme_demo_servidor.js?v=1.0.7', '/js/pyme_demo.js?v=1.0.7'];
+    var SCRIPTS_EJEMPLO = ['/js/pyme_demo_servidor.js?v=1.0.8', '/js/pyme_demo.js?v=1.0.8'];
     var KEY_PERFIL_DEMO = 'cl_pyme_demo_perfil';
     var perfilDemo = 'dueno';
     function recordarEjemplo(si) { try { if (si) window.sessionStorage.setItem(KEY_EJEMPLO, '1'); else window.sessionStorage.removeItem(KEY_EJEMPLO); } catch (e) { /* sin almacenamiento */ } }
@@ -2378,6 +2380,7 @@ function dibujarEquipo() {
         if (!estado) return;
         dibujarResumenEmpresas();
         dibujarInvitacionOpinion();
+        if (rutaSiiUI) rutaSiiUI.dibujarFranja($('ini-ruta-sii'));
         var nombreMes = nombrePeriodo(periodoSel);
         $('ini-titulo').textContent = 'Cierre de ' + nombreMes;
         $('ini-caption').textContent = 'Trabajadores y estado de su liquidación de ' + nombreMes;
@@ -5022,6 +5025,17 @@ function dibujarEquipo() {
             esc: esc,
             fechaCortaAnio: fechaCortaAnio,
             alCambiar: function () { dibujarPendientes(); }
+        });
+    }
+    if (window.CLPymeRutaSii && window.CLPymeRutaSii.montarUI) {
+        rutaSiiUI = window.CLPymeRutaSii.montarUI({
+            api: api,
+            getEstado: function () { return estado; },
+            setRutaSii: function (r) { if (estado) estado.rutaSii = r; },
+            hoyIso: hoyIso,
+            navegar: navegar,
+            avisoGlobal: avisoGlobal,
+            esc: esc
         });
     }
     function arrancar() {
