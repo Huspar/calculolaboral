@@ -40,7 +40,13 @@
 
         // Guarda toda la ruta. Las escrituras van en fila para que una respuesta lenta no pise a la siguiente.
         function guardar(nueva, mensajeOk) {
-            if (!hayEmpresa()) { estadoMsg('Para guardar tu avance, primero completa los datos en Empresa.', true); return Promise.resolve(false); }
+            // Sin empresa la ruta funciona igual en pantalla (las respuestas encienden y apagan pasos), pero no se guarda
+            if (!hayEmpresa()) {
+                ctx.setRutaSii(nueva);
+                dibujar();
+                estadoMsg('Tus respuestas se ven aquí, pero no se guardan hasta que completes tus datos en Empresa.');
+                return Promise.resolve(false);
+            }
             var anterior = ctx.getEstado().rutaSii;
             ctx.setRutaSii(nueva);
             dibujar();
@@ -174,7 +180,10 @@
             var r = ruta();
             r.respuestas[sel.getAttribute('data-rs-pregunta')] = sel.value;
             if (!sel.value) delete r.respuestas[sel.getAttribute('data-rs-pregunta')];
+            var idSel = sel.id;
             guardar(soloValidas(r), 'Respuesta guardada.');
+            var nuevoSel = $(idSel);
+            if (nuevoSel) nuevoSel.focus();
         });
         document.addEventListener('click', function (ev) {
             var t = ev.target.closest && ev.target.closest('[data-rs-abrir], [data-rs-marcar], [data-rs-desmarcar], [data-rs-franja]');

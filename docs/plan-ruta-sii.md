@@ -30,7 +30,9 @@ Nada de esto está construido.
 
 ## 3. Cómo funciona
 
-### 3.1 Cinco preguntas al entrar (se pueden cambiar después)
+### 3.1 Seis preguntas al entrar (se pueden cambiar después)
+
+*Construido (fase 1): las cinco de abajo más «¿Tienes factura electrónica autorizada?», que decide el plazo del F29.*
 1. ¿Eres persona natural o tienes una empresa (SpA, EIRL, Ltda.)?
 2. ¿Ya hiciste inicio de actividades en el SII? (sí / no / no sé)
 3. ¿Qué vendes? (productos / servicios / ambos)
@@ -81,9 +83,10 @@ En el caso real, el dueño creía que tenía hasta el 20, pero solo tiene autori
 - **Dónde se guarda:** se guarda como un objeto más dentro de los datos cifrados de la empresa, igual que `datosLey21719`, en `api/_pyme/datos.js`. No necesita tabla nueva ni función nueva en Vercel (siguen 12/12). La ruta va dentro de `api/pyme/[ruta].js`.
   ```
   rutaSii: {
-    respuestas: { tipo, inicio, vende, canal, ventasSinBoleta },
-    pasos: { [idPaso]: { estado: 'pendiente'|'hecho'|'no_aplica', fecha, nota } },
-    consultas: [ { codigo, fecha, tema, insistirEl } ]
+    respuestas: { tipo, inicio, vende, canal, factura, ventasSinBoleta },
+    pasos: { [idPaso]: { fecha, nota } },   // solo los hechos; pendiente o no aplica se calcula
+    ocultaEnInicio: false
+    // consultas: [ { codigo, fecha, tema, insistirEl } ] → fase 2
   }
   ```
 - **API:** `GET` con el estado y `PUT /api/pyme/ruta-sii` para guardar. Se valida en `api/_pyme/validar.js` y se registra la actividad (`ruta_sii_actualizada`).

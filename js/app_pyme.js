@@ -1219,6 +1219,7 @@ function dibujarEquipo() {
     var ETIQUETA_ACTIVIDAD = {
         empresa_creada: 'Empresa creada', empresa_editada: 'Datos de la empresa editados', empresa_borrada: 'Empresa borrada',
         datos_ley_actualizados: 'Controles Ley 21.719 actualizados',
+        ruta_sii_actualizada: 'Primeros pasos SII actualizados',
         ficha_creada: 'Ficha de trabajador creada', ficha_editada: 'Ficha de trabajador editada', ficha_borrada: 'Ficha de trabajador borrada',
         liquidacion_guardada: 'Liquidación guardada', liquidacion_emitida: 'Liquidación emitida', liquidacion_borrada: 'Liquidación borrada',
         enlace_creado: 'Enlace de liquidación creado', enlace_anulado: 'Enlace de liquidación anulado', honorarios_guardados: 'Boletas de honorarios guardadas',

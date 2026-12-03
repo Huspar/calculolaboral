@@ -18,7 +18,8 @@
         iva: { texto: 'Ley del IVA (DL 825)', url: 'https://www.bcn.cl/leychile/navegar?idNorma=6369' },
         lir: { texto: 'Ley sobre Impuesto a la Renta (DL 824)', url: 'https://www.bcn.cl/leychile/navegar?idNorma=6368' },
         res74: { texto: 'Res. Ex. SII N° 74 de 2020 (boleta electrónica)', url: 'https://www.sii.cl/normativa_legislacion/resoluciones/2020/reso74.pdf' },
-        res12: { texto: 'Res. Ex. SII N° 12 de 2025 (entrega de la boleta)', url: 'https://www.sii.cl/normativa_legislacion/resoluciones/2025/reso12.pdf' },
+        res53: { texto: 'Res. Ex. SII N° 53 de 2025 (entrega impresa o virtual de la boleta)', url: 'https://www.sii.cl/normativa_legislacion/resoluciones/2025/reso53.pdf' },
+        faqRes53: { texto: 'Preguntas frecuentes del SII: cambios de la Res. 53 de 2025 (001.380.8793)', url: 'https://www.sii.cl/preguntas_frecuentes/bol_electr_vtas_serv/001_380_8793.htm' },
         faqVoucher: { texto: 'Preguntas frecuentes del SII: boleta electrónica (001.003.7859.004)', url: 'https://www.sii.cl/preguntas_frecuentes/factura_electronica/001_003_7859.htm' },
         faqF29: { texto: 'Preguntas frecuentes del SII: plazo del F29 (001.130.1060.011)', url: 'https://www.sii.cl/preguntas_frecuentes/impuestos_mensuales/001_130_1060.htm' },
         guiaDatos: { texto: 'SII, guía «Actualizar datos persona natural» (junio 2025)', url: 'https://www.sii.cl/servicios_online/docs/guia_actualizar_datos_persona_natural.pdf' }
@@ -97,12 +98,12 @@
             id: 'entrega', titulo: 'Cómo entregar la boleta de cada venta',
             aplica: function () { return true; },
             que: 'Emitir la boleta el mismo día de la venta y hacérsela llegar a tu cliente.',
-            porque: 'En ventas presenciales (local o terreno), desde el 1 de mayo de 2025 hay que entregar la boleta impresa: siempre si te pagan en efectivo o por transferencia, y la boleta impresa o el comprobante de pago si te pagan con tarjeta. Si aún no tienes cómo imprimir, desde el 1 de marzo de 2026 debes entregarla de forma virtual (correo, SMS, mensajería o código QR). En ventas por internet, la boleta se puede entregar por medios electrónicos. Cuando te pagan con tarjeta, el comprobante de pago (voucher) tiene valor de boleta aunque no se imprima, en las condiciones que fija el SII.',
+            porque: 'En ventas presenciales (local o terreno) hay que entregarle a tu cliente la boleta impresa o virtual: si te paga en efectivo o por transferencia, la boleta; si te paga con tarjeta u otro medio electrónico, la boleta o el comprobante de pago, según tu sistema. Virtual es, por ejemplo, por correo, SMS, mensajería, foto o código QR, y debes poder mostrarla si el SII la pide en terreno. Esta regla rige para todos desde el 1 de marzo de 2026. Las boletas electrónicas se pueden entregar impresas o virtuales, también en ventas por internet. Cuando te pagan con tarjeta, el comprobante de pago (voucher) tiene valor de boleta, en las condiciones que fija el SII, y también hay que entregarlo.',
             necesitas: ['La boleta electrónica habilitada (paso anterior).'],
             como: ['Emite la boleta en el sistema gratuito del SII, en su sitio o en su app.', 'Pon el monto total con IVA incluido.', 'Si tu cliente no quiere dar su RUT, se usa el RUT genérico 66.666.666-6.'],
-            ojo: ['No supongas que el comprobante de tu pasarela de pago por internet vale como boleta: depende de las condiciones del SII. Si tienes dudas, pregúntale por escrito y, mientras tanto, emite tú la boleta de cada venta.', 'No entregar la boleta tiene sanción (art. 97 N° 10 del Código Tributario, que cita la Res. 12 de 2025).'],
+            ojo: ['No supongas que el comprobante de tu pasarela de pago por internet vale como boleta: depende de las condiciones del SII. Si tienes dudas, pregúntale por escrito y, mientras tanto, emite tú la boleta de cada venta.', 'No entregar la boleta o el comprobante tiene sanción (art. 97 N° 10 del Código Tributario, según la Res. 53 de 2025).'],
             demora: 'Un minuto por venta.',
-            fuentes: [fuente('res12'), fuente('res74', 'letras F y G'), fuente('faqVoucher', 'actualizada el 27-04-2023'), fuente('iva', 'art. 54')]
+            fuentes: [fuente('res53'), fuente('faqRes53', 'actualizada el 10-11-2026'), fuente('res74', 'letras F y G'), fuente('faqVoucher', 'actualizada el 27-04-2023'), fuente('iva', 'art. 54')]
         },
         {
             id: 'sin-boleta', titulo: 'Si ya vendiste sin boleta',

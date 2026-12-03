@@ -155,24 +155,28 @@ Hoy esos documentos son **solo electrónicos**.
 **Qué es:** emitir la boleta el mismo día de la venta y hacérsela llegar al cliente.
 
 **Por qué:**
-- **Ventas presenciales (en un local o en terreno):** desde el 1-may-2025 hay que entregar la boleta **impresa**:
-  - si te pagan en efectivo o por transferencia, siempre;
-  - si te pagan con tarjeta, la boleta impresa y/o el comprobante de pago, según tu sistema.
-  - Si aún no tienes cómo imprimir, desde el 1-mar-2026 debes entregarla de forma **virtual**: correo, SMS, mensajería o código QR (Res. Ex. SII N° 12/2025).
-- **Ventas por internet:** la boleta se puede entregar por medios electrónicos, con su representación virtual (Res. 74/2020).
-- **Pagos con tarjeta:** el comprobante de pago electrónico (voucher) tiene valor de boleta, aunque no se imprima (FAQ SII 001.003.7859.004, actualizada el 27-04-2023, que se basa en la Res. 176/2020). La ley lo permite «en la forma y condiciones» que fije el SII (art. 54 DL 825).
+> **Corregido el 3-dic-2026, al construir la fase 1:** la versión anterior de este paso se basaba en la Res. Ex. SII N° 12/2025, que la **Res. Ex. SII N° 53 del 29-abr-2025** dejó sin efecto desde el 1-may-2025 (resolutivo 9°). Lo que sigue es la regla de la Res. 53, leída en sii.cl.
+
+- **Ventas presenciales (en un local o en terreno):** hay que entregarle al cliente la boleta **impresa o virtual** (Res. 53, resolutivos 1° y 2°):
+  - si te pagan en efectivo o por transferencia, la boleta;
+  - si te pagan con tarjeta u otro medio electrónico, la boleta o el comprobante de pago, según tu sistema.
+  - Virtual es, por ejemplo, correo, SMS, mensajería, foto, NFC o código QR. Si la entregas virtual, debes poder mostrarla si el SII la pide en terreno.
+  - Rige desde el 1-may-2025 para quien tenía impresora y desde el 1-mar-2026 para los demás (resolutivo 7°): hoy, para todos.
+- **Cualquier canal:** «Las boletas electrónicas podrán ser entregadas de forma impresa o virtual» (texto que la Res. 53 agregó a la Res. 99/2019).
+- **Pagos con tarjeta:** el comprobante de pago electrónico (voucher) tiene valor de boleta (FAQ SII 001.003.7859.004, actualizada el 27-04-2023, que se basa en la Res. 176/2020). La ley lo permite «en la forma y condiciones» que fije el SII (art. 54 DL 825). La Res. 53 eliminó la opción de no entregar el comprobante cuando el cliente no lo pide.
 
 **Cómo se hace:** en el sistema gratuito del SII (sitio o app), con el monto total **con IVA incluido**. Si el cliente no quiere dar su RUT, se usa el RUT genérico 66.666.666-6.
 
 **Ojo:**
 - **No supongas que el comprobante de tu pasarela de pago por internet vale como boleta.** La regla del voucher depende de las condiciones del SII, y en el caso real eso quedó consultado (consulta 4109864). Hasta tener respuesta, emite tú la boleta de cada venta.
-- No entregar la boleta tiene sanción (art. 97 N° 10 del Código Tributario, según la Res. 12/2025).
+- No entregar la boleta o el comprobante tiene sanción (art. 97 N° 10 del Código Tributario, según la Res. 53/2025, resolutivo 6°).
 
 **Cuánto demora:** un minuto por venta.
 
 **Fuente:**
-- Res. Ex. SII N° 12 del 17-ene-2025, leída en sii.cl.
-- Res. 74/2020, letra F N° 5 en su texto original y letra G.
+- Res. Ex. SII N° 53 del 29-abr-2025, leída en sii.cl (deja sin efecto la Res. 12/2025).
+- FAQ SII 001.380.8793 (cambios de la Res. 53), actualizada el 10-11-2026.
+- Res. 74/2020, letras F y G, con los cambios de la Res. 53.
 - FAQ SII 001.003.7859.004.
 - DL 825, art. 54, verificado en BCN.
 - RUT genérico: Formato Boletas v4.2 (SII, 2025), leído el 3-dic.
@@ -265,7 +269,7 @@ La app te pregunta si tienes factura electrónica autorizada y te muestra tu dí
 5. Si el comprobante de una pasarela de pago por internet vale como boleta: esperar la respuesta a la consulta 4109864 y leer la Res. 176/2020 (paso 6).
 6. ~~Norma del corrimiento del plazo por día inhábil (paso 8).~~ Verificado: Código Tributario, art. 10.
 7. Calendario tributario del año (paso 9).
-8. ~~Desde cuándo rigen las letras b) y c) del art. 68 (paso 2).~~ Resuelto para publicar: la Ley 21.713 se publicó el 24-10-2024; sea que rijan desde entonces o seis meses después, ya están vigentes. La app no da la fecha.
+8. ~~Desde cuándo rigen las letras b) y c) del art. 68 (paso 2).~~ Verificado: están en el inciso duodécimo del art. 68 que, según la nota de la BCN (Ley 21.713, art. primero transitorio N° 8), rige desde seis meses después del 24-10-2024. Ya están vigentes.
 
 
 **Fuentes leídas el 3-dic-2026:**
@@ -275,7 +279,7 @@ La app te pregunta si tienes factura electrónica autorizada y te muestra tu dí
   - LIR (DL 824): art. 14 letra D y art. 69.
 - sii.cl:
   - Res. Ex. N° 74/2020;
-  - Res. Ex. N° 12/2025;
+  - Res. Ex. N° 53/2025 (y la N° 12/2025, que dejó sin efecto);
   - FAQ 001.003.7859.004;
   - FAQ 001.130.1060.011;
   - Guía «Actualizar datos persona natural» (junio 2025);
