@@ -483,7 +483,11 @@
   // Empresas de ejemplo (demo) vs empresas propias del estudio. Solo las de ejemplo pueden tener datos inventados.
   const DEMO_CLIENT_IDS = new Set(INITIAL_CLIENTS().map((c) => c.id));
   function isDemoClient(c) { return !!c && DEMO_CLIENT_IDS.has(c.id); }
-  function clientHasRcv(c) { return isDemoClient(c) || !!(c && c.rcv && c.rcv.loaded); }
+  function clientHasRcv(c) {
+    if (isDemoClient(c)) return true;
+    if (!(c && c.rcv && c.rcv.loaded)) return false;
+    return !c.rcv.period || c.rcv.period === currentPeriod().iso;
+  }
   function clientHasWorkers(c) { return isDemoClient(c) || !!(c && ((c.workers || []).length > 0 || (c.nomina && c.nomina.sinTrabajadores))); }
   // Limpia lo que versiones anteriores inventaban en empresas propias: facturas y cuentas por cobrar ficticias,
   // "Trabajador 1..N" de la dotación inicial y, en una cuenta real, las empresas de ejemplo que cargaba «Reiniciar».
@@ -1044,6 +1048,7 @@
     closeMobileSidebar();
     closeMobileInspector();
     render();
+    maybeAutoSiiRcv(c);
   }
 
   function enterStudio(view = 'hoy') {
@@ -1778,9 +1783,9 @@
       const v = F.parsearRcv(F.ejemploRcvVentasCsv(), 'ventas');
       const comp = F.parsearRcv(F.ejemploRcvComprasCsv(), 'compras');
       const res = F.calcularF29({ ventas: v, compras: comp, regimen: c.regime.replace(/\s+/g, ''), periodo: currentPeriod().iso, impuestoUnico48: 0 });
-      c.f29.debito = res.cod538;
-      c.f29.credito = res.cod537;
-      if (res.cod62) c.f29.ppm = res.cod62;
+      c.f29.debito = Math.round(Number((res.codigos || {})[538]) || 0);
+      c.f29.credito = Math.round(Number((res.codigos || {})[537]) || 0);
+      if ((res.codigos || {})[62]) c.f29.ppm = Math.round(Number(res.codigos[62]) || 0);
       c.rcv.pendingAcuses = 0;
       c.rcv.state = 'ok';
       c.rcv.label = 'RCV migrado';
@@ -2423,12 +2428,13 @@
       $('v2-canvas').innerHTML = `
         ${pendDocs.length ? `
           <div class="v2-f29-hint" style="margin-bottom:8px;border-color:#fecaca;background:#fff5f5">
-            <span><strong>${pendDocs.length} factura(s) por revisar antes de 8 días:</strong> desde que la factura llega al SII tienes 8 días corridos para aceptarla o reclamarla; si el plazo vence, queda aceptada y ya no puedes reclamarla. Pulsa <strong>Dar acuse</strong> en cada fila o acúsalas juntas.</span>
-            <button type="button" class="btn btn--primary btn--sm" data-acuse-all="1">Acusar las ${pendDocs.length} pendientes</button>
+            <span><strong>${pendDocs.length} factura(s) por revisar antes de 8 días:</strong> desde que la factura llega al SII tienes 8 días corridos para aceptarla o reclamarla; si el plazo vence, queda aceptada y ya no puedes reclamarla. ${c.rcv.source === 'sii' ? 'Acéptalas o reclámalas en el Registro de Compras y Ventas del SII; al volver, pulsa «Actualizar desde el SII».' : 'Pulsa <strong>Dar acuse</strong> en cada fila o acúsalas juntas.'}</span>
+            ${c.rcv.source === 'sii' ? acuseAllControl(c, pendDocs.length) : `<button type="button" class="btn btn--primary btn--sm" data-acuse-all="1">Acusar las ${pendDocs.length} pendientes</button>`}
           </div>
-        ` : !clientHasRcv(c) ? `
+        ` : !clientHasRcv(c) ? (isDemoClient(c) ? '' : renderSiiRcvStep(c)) : c.rcv.source === 'sii' ? `
           <div class="v2-f29-hint" style="margin-bottom:8px">
-            <span><strong>Aún no hay compras ni ventas de ${currentPeriod().label}.</strong> Descarga desde sii.cl el detalle de Compras y de Ventas del Registro de Compras y Ventas (CSV) y súbelos con los botones de abajo.</span>
+            <span><strong>RCV de ${currentPeriod().label} traído del SII:</strong> ${(c.rcv.siiConteo && c.rcv.siiConteo.ventas) || 0} venta(s) y ${(c.rcv.siiConteo && c.rcv.siiConteo.compras) || 0} compra(s) registradas${c.rcv.updatedAt ? ` · actualizado ${new Date(c.rcv.updatedAt).toLocaleString('es-CL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}` : ''}. Sin compras por acusar.</span>
+            <button type="button" class="btn btn--sm" data-client-sub="f29">Ver el F29 →</button>
           </div>
         ` : `
           <div class="v2-f29-hint" style="margin-bottom:8px">
@@ -2441,7 +2447,7 @@
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <label class="btn btn--sm">Importar CSV Ventas SII<input type="file" accept=".csv,.txt" id="v2-csv-ventas" class="sr-only"></label>
             <label class="btn btn--sm">Importar CSV Compras SII<input type="file" accept=".csv,.txt" id="v2-csv-compras" class="sr-only"></label>
-            ${isDemoClient(c) ? '<button type="button" class="btn btn--sm" id="btn-run-rcv-sample">Recalcular con RCV de ejemplo</button>' : ''}
+            ${isDemoClient(c) ? '<button type="button" class="btn btn--sm" id="btn-run-rcv-sample">Recalcular con RCV de ejemplo</button>' : `<button type="button" class="btn btn--sm" data-sii-rcv="${c.id}"${siiRcvInfo(c) && siiRcvInfo(c).busy ? ' disabled' : ''}>${siiRcvInfo(c) && siiRcvInfo(c).busy ? 'Consultando el SII…' : 'Actualizar desde el SII'}</button>`}
           </div>
         </div>
         <div class="v2-table-wrap">
@@ -2460,8 +2466,10 @@
                     <td class="num">${fmt(d.iva)}</td>
                     <td><span class="tag ${d.plazoTag}">${d.plazo}</span></td>
                     <td>${isPending
-                      ? `<button type="button" class="btn btn--primary btn--sm" data-acuse-doc="${d.id}">Dar acuse</button>`
-                      : `<span class="muted" style="font-size:12px">Acusado ✓</span>`}</td>
+                      ? (d.source === 'sii'
+                        ? `<a class="btn btn--sm" href="${SII_RCV_URL}" target="_blank" rel="noopener" style="text-decoration:none">Acusar en el SII ↗</a>`
+                        : `<button type="button" class="btn btn--primary btn--sm" data-acuse-doc="${d.id}">Dar acuse</button>`)
+                      : `<span class="muted" style="font-size:12px">${d.source === 'sii' ? 'Aceptada' : 'Acusado ✓'}</span>`}</td>
                   </tr>
                 `;
               }).join('')}
@@ -3722,7 +3730,7 @@
         done: clientHasRcv(c) && c.rcv.state !== 'alerta' && !c.rcv.pendingAcuses,
         tagClass: !clientHasRcv(c) ? 'tag--out' : c.rcv.state === 'alerta' ? 'tag--danger' : 'tag--in',
         status: clientHasRcv(c) ? c.rcv.label : 'Sin datos del mes',
-        btnLabel: !clientHasRcv(c) ? 'Subir RCV →' : c.rcv.pendingAcuses ? `Revisar ${c.rcv.pendingAcuses} acuses →` : 'Abrir RCV',
+        btnLabel: !clientHasRcv(c) ? 'Traer RCV →' : c.rcv.pendingAcuses ? `Revisar ${c.rcv.pendingAcuses} acuses →` : 'Abrir RCV',
         area: 'impuestos',
         subArea: 'rcv'
       },
@@ -4255,6 +4263,45 @@
     `;
   }
 
+  function renderSiiRcvStep(c) {
+    const info = siiRcvInfo(c);
+    const csvBtn = `<button type="button" class="btn btn--sm" data-open-client="${c.id}" data-open-area="impuestos" data-open-sub="rcv">Subir CSV del RCV</button>`;
+    const ayudaCsv = `<details><summary>¿Cómo lo subo a mano?</summary><p>En sii.cl, con la clave tributaria de la empresa, entra al Registro de Compras y Ventas, elige ${currentPeriod().label} y descarga el detalle de Compras y el de Ventas (archivos CSV). Luego súbelos con «Importar CSV Compras SII» e «Importar CSV Ventas SII».</p></details>`;
+    let cuerpo, botones;
+    if (info && info.busy) {
+      cuerpo = `<strong>Trayendo el RCV de ${currentPeriod().label} desde el SII…</strong> ${escapeHtmlLite(info.texto || '')} Puede tardar hasta un minuto; puedes seguir trabajando.`;
+      botones = '';
+    } else if (!state.gatewayConnected) {
+      cuerpo = `<strong>Trae las compras y ventas del mes (RCV).</strong> Entra con tu correo en Conexiones y conecta esta empresa con su clave tributaria: la Suite traerá el RCV sola cada mes. También puedes subir el CSV.`;
+      botones = `<button type="button" class="btn btn--primary btn--sm" data-studio-nav="conexiones">Ir a Conexiones</button>${csvBtn}`;
+    } else if (info && (info.estado === 'no_conectada' || info.estado === 'sin_clave')) {
+      cuerpo = info.estado === 'no_conectada'
+        ? `<strong>Conecta esta empresa al SII para traer su RCV sola.</strong> Guarda su clave tributaria una vez en Conexiones (queda cifrada en el servidor, nunca en el navegador).`
+        : `<strong>Falta la clave tributaria de esta empresa.</strong> Guárdala en Conexiones para que la Suite traiga el RCV del SII.`;
+      botones = `<button type="button" class="btn btn--primary btn--sm" data-sii-connect="${c.id}">Conectar al SII</button>${csvBtn}`;
+    } else if (info && info.estado === 'fallo') {
+      cuerpo = `<strong>El SII no entregó el RCV esta vez</strong> (código ${escapeHtmlLite(info.errorCode || 'error')}). Puede ser la clave o el SII lento: reintenta en unos minutos o sube el CSV.`;
+      botones = `<button type="button" class="btn btn--primary btn--sm" data-sii-rcv="${c.id}">Reintentar</button>${csvBtn}`;
+    } else if (info && info.estado === 'vacio') {
+      cuerpo = `<strong>El SII todavía no entrega el RCV de ${currentPeriod().label}.</strong> Puede estar procesando la consulta: vuelve a intentar en unos minutos.`;
+      botones = `<button type="button" class="btn btn--primary btn--sm" data-sii-rcv="${c.id}">Traer RCV ahora</button>${csvBtn}`;
+    } else if (info && info.estado === 'error') {
+      cuerpo = `<strong>No se pudo consultar el Gateway SII.</strong> ${escapeHtmlLite(info.mensaje || '')}`;
+      botones = `<button type="button" class="btn btn--primary btn--sm" data-sii-rcv="${c.id}">Reintentar</button>${csvBtn}`;
+    } else {
+      cuerpo = `<strong>Trae las compras y ventas del mes (RCV) desde el SII.</strong> Con ellas la Suite calcula el IVA del F29 y te avisa de las facturas por aceptar o reclamar.`;
+      botones = `<button type="button" class="btn btn--primary btn--sm" data-sii-rcv="${c.id}">Traer RCV desde el SII</button>${csvBtn}`;
+    }
+    return `
+        <div class="v2-plain-alert">
+          <span class="v2-plain-alert-k">Siguiente paso · 1 de 4</span>
+          <p>${cuerpo}</p>
+          ${botones ? `<div style="display:flex;gap:6px;flex-wrap:wrap">${botones}</div>` : ''}
+          ${ayudaCsv}
+        </div>
+      `;
+  }
+
   function renderPlainAlertBlock(c) {
     const blockers = getClientPayrollBlockers(c);
     if (c.nomina && c.nomina.leyBustos) {
@@ -4272,20 +4319,13 @@
         <div class="v2-plain-alert is-urgent">
           <span class="v2-plain-alert-k">Qué resolver primero</span>
           <p><strong>${c.rcv.pendingAcuses} factura(s) de compra vencen el plazo de 8 días.</strong> Revísalas: si no las reclamas a tiempo, quedan aceptadas y ya no puedes rechazar errores ni compras que no recibiste.</p>
-          <button type="button" class="btn btn--primary btn--sm" data-acuse-all="1">Aceptar ${c.rcv.pendingAcuses} acuse(s) ahora</button>
+          ${acuseAllControl(c, c.rcv.pendingAcuses)}
           <details><summary>¿Qué significa esto? (Ley 19.983)</summary><p>El comprador tiene 8 días corridos desde que la factura llega al SII para aceptarla o reclamarla, por su contenido o por falta de entrega. Si no hace nada, la factura se entiende irrevocablemente aceptada y pasa al Registro de Compras. El crédito fiscal no se pierde (se registra en el mes de esa aceptación), pero ya no se puede reclamar la factura.</p></details>
         </div>
       `;
     }
     if (!clientHasRcv(c)) {
-      return `
-        <div class="v2-plain-alert">
-          <span class="v2-plain-alert-k">Siguiente paso · 1 de 4</span>
-          <p><strong>Sube las compras y ventas del mes (RCV).</strong> Con ellas la Suite calcula el IVA del F29 y te avisa de las facturas por aceptar o reclamar.</p>
-          <button type="button" class="btn btn--primary btn--sm" data-open-client="${c.id}" data-open-area="impuestos" data-open-sub="rcv">Subir RCV del SII</button>
-          <details><summary>¿De dónde saco el RCV?</summary><p>En sii.cl, con la clave tributaria de la empresa, entra al Registro de Compras y Ventas, elige ${currentPeriod().label} y descarga el detalle de Compras y el de Ventas (archivos CSV). Luego súbelos con «Importar CSV Compras SII» e «Importar CSV Ventas SII».</p></details>
-        </div>
-      `;
+      return renderSiiRcvStep(c);
     }
     if (!clientHasWorkers(c)) {
       return `
@@ -4658,12 +4698,13 @@
     }
   }
 
-  function applyRcvToClient(c, ventasCsv, comprasCsv) {
+  // Calcula el F29 con ventas/compras ya leídas (CSV o SII). completo = el RCV trae el mes entero (SII):
+  // se fijan débito y crédito aunque una de las dos venga vacía.
+  function applyRcvParsed(c, v, comp, opts) {
+    const o = opts || {};
     const F = window.CLContadoresF29;
-    if (!F) return;
-    const v = ventasCsv ? F.parsearRcv(ventasCsv, 'ventas') : null;
-    const comp = comprasCsv ? F.parsearRcv(comprasCsv, 'compras') : null;
-    const impUnicoSum = c.workers.reduce((s, w) => s + calcularWorkerReal(w, currentPeriod().iso).impUnico, 0);
+    if (!F || !c) return null;
+    const impUnicoSum = (c.workers || []).reduce((s, w) => s + calcularWorkerReal(w, currentPeriod().iso).impUnico, 0);
     const res = F.calcularF29({
       ventas: v || undefined,
       compras: comp || undefined,
@@ -4671,20 +4712,143 @@
       periodo: currentPeriod().iso,
       impuestoUnico48: impUnicoSum
     });
-    if (v) c.f29.debito = res.cod538;
-    if (comp) c.f29.credito = res.cod537;
-    if (res.cod62) c.f29.ppm = res.cod62;
-    c.f29.retenciones = (res.cod48 || 0) + (res.cod151 || 0);
-    c.rcv.state = 'ok';
-    c.rcv.label = 'RCV procesado (SII)';
-    c.rcv.loaded = true;
+    const cod = res.codigos || {};
     const resumenRcv = res.resumen || {};
-    if (v) c.rcv.ventasNeto = Math.round(Number(resumenRcv.ingresosNetosGiro) || 0);
-    if (comp) c.rcv.comprasNeto = Math.round(Number(resumenRcv.comprasNetasGiro) || 0);
+    if (v || o.completo) {
+      c.f29.debito = Math.round(Number(cod[538]) || 0);
+      c.rcv.ventasNeto = Math.round(Number(resumenRcv.ingresosNetosGiro) || 0);
+    }
+    if (comp || o.completo) {
+      c.f29.credito = Math.round(Number(cod[537]) || 0);
+      c.rcv.comprasNeto = Math.round(Number(resumenRcv.comprasNetasGiro) || 0);
+    }
+    if (cod[62] || o.completo) c.f29.ppm = Math.round(Number(cod[62]) || 0);
+    c.f29.retenciones = Math.round((Number(cod[48]) || 0) + (Number(cod[151]) || 0));
+    c.rcv.state = 'ok';
+    c.rcv.label = o.fuente === 'sii' ? 'RCV del SII' : 'RCV procesado (CSV)';
+    c.rcv.loaded = true;
+    c.rcv.period = currentPeriod().iso;
+    c.rcv.source = o.fuente || 'csv';
+    c.rcv.updatedAt = new Date().toISOString();
     recomputeClientStatus(c);
+    return res;
+  }
+
+  function applyRcvToClient(c, ventasCsv, comprasCsv) {
+    const F = window.CLContadoresF29;
+    if (!F) return;
+    const v = ventasCsv ? F.parsearRcv(ventasCsv, 'ventas') : null;
+    const comp = comprasCsv ? F.parsearRcv(comprasCsv, 'compras') : null;
+    if (!applyRcvParsed(c, v, comp, { fuente: 'csv' })) return;
     toast(`F29 recalculado desde RCV · Total Cód. 91: ${fmt(f29Total(c))}`);
     state.clientSub = 'f29';
     render();
+  }
+
+  /* ==================== RCV DESDE EL SII (Gateway) ==================== */
+  // Al entrar a una empresa propia sin RCV del mes se lee el espejo del Gateway (rápido, sin entrar al SII).
+  // Si está vacío, se pide al SII una vez por empresa y período cada 6 h como máximo (cada sync usa la clave
+  // del cliente y cuenta para el límite de escrituras de la cuenta). Con el botón se puede pedir a mano.
+  const SII_SYNC_COOLDOWN_MS = 6 * 3600 * 1000;
+  const SII_RCV_URL = 'https://www4.sii.cl/consdcvinternetui/';
+  function siiRcvInfo(c) { return (c && state.siiRcv && state.siiRcv[c.id]) || null; }
+  function canAutoSiiSync(c) {
+    const s = c && c.rcv && c.rcv.siiSyncAt;
+    return !(s && s.period === currentPeriod().iso && Date.now() - Number(s.at || 0) < SII_SYNC_COOLDOWN_MS);
+  }
+  function applySiiRcv(c, rcv) {
+    const l = window.CLSuiteSii.leerRcv(rcv, window.CLContadoresF29, window.CLSii, new Date());
+    applyRcvParsed(c, l.ventas, l.compras, { fuente: 'sii', completo: true });
+    // Solo se guardan las compras por acusar (máx. 100), no el RCV completo: el estudio tiene tope de 2 MB
+    c.rcvDocs = l.pendientes.slice(0, 100).map((p) => {
+      const vencido = p.estadoPlazo === 'tacito';
+      return {
+        id: 'sii-' + p.id, source: 'sii', tipoDoc: p.tipoDoc, folio: p.folio, rut: p.rut,
+        supplier: p.razonSocial || p.rut || 'Proveedor', neto: p.neto, iva: p.iva, account: '—',
+        plazo: vencido ? 'Aceptada (plazo vencido)' : `Quedan ${p.diasRestantes} día(s)`,
+        plazoTag: vencido ? 'tag--in' : (p.estadoPlazo === 'critico' ? 'tag--on' : 'tag--out'),
+        action: '', closed: false
+      };
+    });
+    const pend = c.rcvDocs.filter((d) => d.plazoTag !== 'tag--in').length;
+    c.rcv.pendingAcuses = pend;
+    c.rcv.state = pend ? 'alerta' : 'ok';
+    c.rcv.label = pend ? `${pend} por acusar (SII)` : 'RCV del SII';
+    c.rcv.siiConteo = l.conteo;
+    recomputeClientStatus(c);
+    return l;
+  }
+  async function fetchSiiRcv(c, opts) {
+    const manual = !!(opts && opts.manual);
+    if (!c || isDemoClient(c) || !window.CLSuiteSii || !window.CLSii) return;
+    if (!state.siiRcv) state.siiRcv = {};
+    if (state.siiRcv[c.id] && state.siiRcv[c.id].busy) return;
+    const info = state.siiRcv[c.id] = { busy: true, texto: 'Conectando con el SII…' };
+    const periodo = currentPeriod();
+    const rerender = () => { if (state.level === 'client' && state.clientId === c.id) render(); };
+    rerender();
+    const permitirSync = manual || canAutoSiiSync(c);
+    let r;
+    try {
+      r = await window.CLSuiteSii.traerRcv({
+        call: gatewayCall, rut: c.rut, period: periodo.iso, permitirSync,
+        onEstado: (t) => { info.texto = t; rerender(); }
+      });
+    } catch (_) {
+      r = { estado: 'error', mensaje: 'Error inesperado al consultar el SII' };
+    }
+    if (currentPeriod().iso !== periodo.iso) { info.busy = false; rerender(); return; } // cambiaron de mes a mitad
+    if (permitirSync && (r.sincronizado || r.estado === 'sin_movimiento' || r.estado === 'fallo' || (r.estado === 'vacio' && r.enCurso))) {
+      c.rcv.siiSyncAt = { period: periodo.iso, at: Date.now() };
+    }
+    info.busy = false;
+    info.estado = r.estado;
+    info.errorCode = r.errorCode || '';
+    info.mensaje = r.mensaje || '';
+    if (r.estado === 'ok') {
+      if (c.rcv.source === 'csv' && c.rcv.period === periodo.iso && !manual) {
+        info.estado = 'csv';
+      } else {
+        const l = applySiiRcv(c, r.rcv);
+        toast(`RCV de ${periodo.label} traído del SII: ${l.conteo.ventas} venta(s) y ${l.conteo.compras} compra(s)${l.conteo.pendientes ? `, ${l.conteo.pendientes} por acusar` : ''}.`);
+      }
+    } else if (r.estado === 'sin_movimiento') {
+      applyRcvParsed(c, null, null, { fuente: 'sii', completo: true });
+      c.rcvDocs = [];
+      c.rcv.pendingAcuses = 0;
+      c.rcv.label = 'Sin movimientos en el SII';
+      c.rcv.siiConteo = { ventas: 0, compras: 0, pendientes: 0, reclamados: 0 };
+      recomputeClientStatus(c);
+      toast(`El SII no registra compras ni ventas de ${c.name} en ${periodo.label}.`);
+    } else if (manual) {
+      const msg = {
+        sin_conexion: 'Entra con tu correo en Conexiones para traer datos del SII.',
+        no_conectada: 'Esta empresa aún no está conectada al SII: conéctala con su clave tributaria.',
+        sin_clave: 'Falta guardar la clave tributaria de esta empresa en Conexiones.',
+        fallo: `El SII no respondió (${info.errorCode || 'error'}). Intenta más tarde o sube el CSV.`,
+        vacio: 'El SII sigue procesando el mes. Vuelve a intentar en unos minutos.',
+        error: info.mensaje || 'No se pudo consultar el Gateway SII.'
+      }[r.estado];
+      if (msg) toast(msg);
+    }
+    scheduleStudioSave();
+    rerender();
+  }
+  function maybeAutoSiiRcv(c) {
+    if (!c || isDemoClient(c) || !state.gatewayConnected || state.accountMode !== 'studio') return;
+    if (clientHasRcv(c) || isPeriodClosed(c)) return;
+    if (!state.siiAutoTried) state.siiAutoTried = {};
+    const key = c.id + '|' + currentPeriod().iso;
+    if (state.siiAutoTried[key]) return;
+    state.siiAutoTried[key] = true;
+    fetchSiiRcv(c, { manual: false });
+  }
+  // Botón de acuse: en documentos del SII el acuse se hace en sii.cl (la Suite aún no lo envía)
+  function acuseAllControl(c, n, cls) {
+    if (c && c.rcv && c.rcv.source === 'sii') {
+      return `<a class="btn ${cls || 'btn--primary btn--sm'}" href="${SII_RCV_URL}" target="_blank" rel="noopener" style="text-decoration:none">Revisar y acusar en el SII ↗</a>`;
+    }
+    return `<button type="button" class="btn ${cls || 'btn--primary btn--sm'}" data-acuse-all="1">Aceptar ${n} acuse(s) ahora</button>`;
   }
 
   const LRE_AFP_BY_CODE = { '3': 'Cuprum', '03': 'Cuprum', '5': 'Habitat', '05': 'Habitat', '8': 'Provida', '08': 'Provida', '29': 'Planvital', '33': 'Capital', '34': 'Modelo', '35': 'Uno' };
@@ -5086,9 +5250,36 @@
         }
         await loadLiveCompanies();
         const iso = currentPeriod().iso;
+        const limpiar = (x) => String(x || '').toUpperCase().replace(/[^0-9K]/g, '').replace(/^0+/, '');
+        const propia = kind === 'CLAVE_TRIBUTARIA' ? state.clients.find((x) => !isDemoClient(x) && limpiar(x.rut) === limpiar(rut)) : null;
+        if (propia) {
+          toast(`Clave guardada. Trayendo el RCV de ${propia.name} desde el SII…`);
+          renderStudioConexiones();
+          fetchSiiRcv(propia, { manual: true }).then(() => renderStudioConexiones());
+          return;
+        }
         await syncRangeFromGateway(companyId, iso, iso, kind === 'PREVIRED_CREDENTIALS' ? 'PREVIRED_STATUS' : 'RCV_COMPRAS');
         renderStudioConexiones();
       })();
+      return;
+    }
+    if (t.dataset.siiRcv) {
+      const c = state.clients.find((x) => x.id === t.dataset.siiRcv) || getClient();
+      if (!c) return;
+      if (c.rcv && c.rcv.source === 'csv' && c.rcv.period === currentPeriod().iso && !confirm('Esta empresa tiene un RCV subido en CSV para este mes. ¿Reemplazarlo por el del SII?')) return;
+      if (isPeriodClosed(c)) { toast('Mes cerrado: reábrelo con motivo antes de traer de nuevo el RCV'); return; }
+      fetchSiiRcv(c, { manual: true });
+      return;
+    }
+    if (t.dataset.siiConnect) {
+      const c = state.clients.find((x) => x.id === t.dataset.siiConnect);
+      state.selectedConn = 'sii';
+      enterStudio('conexiones');
+      if (c) setTimeout(() => {
+        if ($('inp-conn-rut')) $('inp-conn-rut').value = c.rut || '';
+        if ($('inp-conn-name')) $('inp-conn-name').value = c.name || '';
+        if ($('inp-conn-pass')) $('inp-conn-pass').focus();
+      }, 60);
       return;
     }
     if (t.dataset.syncLiveCompany) {
@@ -5200,7 +5391,7 @@
       if (targetC) {
         const docs = ensureRcvDocs(targetC);
         const d = docs.find((x) => x.id === did);
-        if (d && !d.acuseDone && d.plazoTag !== 'tag--in') {
+        if (d && d.source !== 'sii' && !d.acuseDone && d.plazoTag !== 'tag--in') {
           d.acuseDone = true;
           d.plazo = 'Acusado';
           d.plazoTag = 'tag--in';
@@ -5259,7 +5450,7 @@
       let count = 0;
       docs.forEach((d) => {
         const isPend = !d.acuseDone && d.plazoTag !== 'tag--in';
-        if (isPend && (t.dataset.acuseAll || d.id === t.dataset.acuseDoc)) {
+        if (isPend && d.source !== 'sii' && (t.dataset.acuseAll || d.id === t.dataset.acuseDoc)) {
           d.acuseDone = true;
           d.plazo = 'Acusado';
           d.plazoTag = 'tag--in';
@@ -5436,7 +5627,7 @@
               if (targetC) {
                 const docs = ensureRcvDocs(targetC);
                 const d = docs.find((x) => x.id === parts[2]);
-                if (d && !d.acuseDone && d.plazoTag !== 'tag--in') {
+                if (d && d.source !== 'sii' && !d.acuseDone && d.plazoTag !== 'tag--in') {
                   d.acuseDone = true;
                   d.plazo = 'Acusado';
                   d.plazoTag = 'tag--in';
@@ -5549,7 +5740,7 @@
             const docs = ensureRcvDocs(c);
             let changed = false;
             docs.forEach((d) => {
-              if (!d.acuseDone && d.plazoTag !== 'tag--in') {
+              if (d.source !== 'sii' && !d.acuseDone && d.plazoTag !== 'tag--in') {
                 d.acuseDone = true;
                 d.plazo = 'Acusado';
                 d.plazoTag = 'tag--in';

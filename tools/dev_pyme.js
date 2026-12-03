@@ -160,7 +160,10 @@ async function fetchGatewayDev(urlTexto, o) {
     const responder = (status, data) => ({ status, headers: { get: () => null }, text: async () => JSON.stringify(data) });
     let m;
     if (u.pathname === '/api/v1/me') return responder(200, { accountId: cuenta });
-    if (u.pathname === '/api/v1/companies' && o.method === 'GET') return responder(200, { items: lista });
+    if (u.pathname === '/api/v1/companies' && o.method === 'GET') {
+        const rutQ = String(u.searchParams.get('rut') || '').toUpperCase().replace(/[^0-9K]/g, '').replace(/^0+/, '');
+        return responder(200, { items: rutQ ? lista.filter((x) => String(x.rut || '').toUpperCase().replace(/[^0-9K]/g, '').replace(/^0+/, '') === rutQ) : lista });
+    }
     if (u.pathname === '/api/v1/companies' && o.method === 'POST') {
         if (!cuerpo.rut || !cuerpo.razonSocial) return responder(400, { error: 'rut y razonSocial son obligatorios' });
         const c = { id: 'emp' + (lista.length + 1), rut: cuerpo.rut, razonSocial: cuerpo.razonSocial, name: cuerpo.razonSocial, siiEnv: cuerpo.siiEnv || 'PRODUCTION' };
@@ -176,6 +179,55 @@ async function fetchGatewayDev(urlTexto, o) {
         return responder(201, { id: 'cred-' + c.id, companyId: c.id, kind: cuerpo.kind, isActive: true });
     }
     if (/\/sync-range$/.test(u.pathname)) return responder(202, { enqueuedCount: 1 });
+    // RCV: empresa por id o por RUT; el espejo se llena cuando terminan los jobs de compras y ventas.
+    // RUT que empieza con 99 = el SII falla; RUT 22.222.222-2 = mes sin movimientos.
+    const limpio = (x) => String(x || '').toUpperCase().replace(/[^0-9K]/g, '').replace(/^0+/, '');
+    const buscar = (idORut) => lista.find((x) => x.id === idORut || limpio(x.rut) === limpio(idORut));
+    if ((m = /^\/api\/v1\/companies\/([^/]+)\/status$/.exec(u.pathname))) {
+        const c = buscar(decodeURIComponent(m[1]));
+        return c ? responder(200, { hasCredentials: !!c.credencial, lastSyncAt: c.lastSyncAt || null }) : responder(404, { error: 'COMPANY_NOT_FOUND' });
+    }
+    if ((m = /^\/api\/v1\/accounting\/([^/]+)\/sync$/.exec(u.pathname)) && o.method === 'POST') {
+        const c = buscar(decodeURIComponent(m[1]));
+        if (!c) return responder(404, { error: 'COMPANY_NOT_FOUND' });
+        if (!c.credencial) return responder(422, { error: 'CREDENTIAL_NOT_FOUND' });
+        c.jobs = c.jobs || {};
+        const jobId = 'job-' + Date.now() + '-' + Object.keys(c.jobs).length;
+        c.jobs[jobId] = { tipo: cuerpo.jobType, period: cuerpo.period, consultas: 0 };
+        console.log('[gateway simulado] sync ' + cuerpo.jobType + ' ' + cuerpo.period + ' de ' + c.rut);
+        return responder(202, { jobId, status: 'QUEUED' });
+    }
+    if ((m = /^\/api\/v1\/accounting\/([^/]+)\/sync\/([^/]+)$/.exec(u.pathname))) {
+        const c = buscar(decodeURIComponent(m[1]));
+        const j = c && c.jobs && c.jobs[m[2]];
+        if (!j) return responder(404, { error: 'SYNC_JOB_NOT_FOUND' });
+        j.consultas++;
+        if (j.consultas < 2) return responder(200, { status: 'RUNNING' });
+        if (limpio(c.rut).indexOf('99') === 0) return responder(200, { status: 'FAILED', errorCode: 'SII_LOGIN_FAILED' });
+        c.espejo = c.espejo || {};
+        const per = String(j.period);
+        const hace = (d) => new Date(Date.now() - d * 86400000).toISOString().slice(0, 10);
+        if (!c.espejo[per]) c.espejo[per] = [];
+        if (limpio(c.rut) !== '222222222' && !c.espejo[per].some((x) => x.jobTipo === j.tipo)) {
+            const docs = j.tipo === 'RCV_VENTAS'
+                ? [{ tipoDoc: 33, folio: 1201, rutContraparte: '76.111.222-3', razonSocialContraparte: 'Cliente Uno SpA', fechaEmision: hace(10), montoNeto: 2500000, montoIvaRecuperable: 475000, montoTotal: 2975000, operacion: 'VENTA', estadoContab: 'REGISTRO' },
+                   { tipoDoc: 39, folio: 85, rutContraparte: '', razonSocialContraparte: 'Resumen boletas', fechaEmision: hace(2), montoNeto: 840000, montoIvaRecuperable: 159600, montoTotal: 999600, operacion: 'VENTA', estadoContab: 'REGISTRO' }]
+                : [{ tipoDoc: 33, folio: 5501, rutContraparte: '96.510.220-4', razonSocialContraparte: 'Proveedor Giro SA', fechaEmision: hace(15), montoNeto: 900000, montoIvaRecuperable: 171000, montoTotal: 1071000, operacion: 'COMPRA', estadoContab: 'REGISTRO', tipoTransaccion: '1' },
+                   { tipoDoc: 33, folio: 778, rutContraparte: '76.999.888-1', razonSocialContraparte: 'Proveedor Pendiente Ltda.', fechaEmision: hace(3), fechaRecepcion: hace(3), montoNeto: 150000, montoIvaRecuperable: 28500, montoTotal: 178500, operacion: 'COMPRA', estadoContab: 'PENDIENTE', tipoTransaccion: '1' }];
+            docs.forEach((d, i) => c.espejo[per].push(Object.assign({ id: j.tipo + '-' + i, jobTipo: j.tipo }, d)));
+        }
+        c.lastSyncAt = new Date().toISOString();
+        return responder(200, { status: 'COMPLETED', recordsProcessed: c.espejo[per].length });
+    }
+    if ((m = /^\/api\/v1\/accounting\/([^/]+)\/rcv$/.exec(u.pathname))) {
+        const c = buscar(decodeURIComponent(m[1]));
+        if (!c) return responder(404, { error: 'COMPANY_NOT_FOUND' });
+        const per = String(u.searchParams.get('period') || '').replace('-', '');
+        const per2 = String(u.searchParams.get('period') || '');
+        const docs = ((c.espejo || {})[per2] || (c.espejo || {})[per] || []);
+        const off = Number(u.searchParams.get('offset')) || 0, lim = Number(u.searchParams.get('limit')) || 2000;
+        return responder(200, { companyId: c.id, period: per, totalCount: docs.length, documents: docs.slice(off, off + lim) });
+    }
     return responder(200, { ok: true, items: [] });
 }
 const studioProxy = require('../api/studio-proxy').createHandler({ env: { SII_GATEWAY_API_KEY: 'dev' }, fetchFn: fetchGatewayDev, pymeAuth: auth });
