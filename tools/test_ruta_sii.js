@@ -217,4 +217,97 @@ caso('PUT /ruta-sii: pide empresa, guarda cifrado, aparece en el estado y en el 
     assert.strictEqual(r.statusCode, 405);
 });
 
+// ---------- Fase 2: consultas al SII, Calendario y pendientes ----------
+const PEND = require('../js/pyme_pendientes');
+const CONSULTA = { id: 'c1a2b3c4d', codigo: '4109833', tema: 'Ventas sin boleta', fecha: '2026-12-03', insistirEl: '2026-12-17', respondida: '' };
+
+caso('validarRutaSii acepta consultas, las limpia y rechaza las mal formadas', () => {
+    let v = V.validarRutaSii({ respuestas: {}, consultas: [Object.assign({}, CONSULTA, { tema: '  Ventas   sin boleta ' })] });
+    assert.ok(v.ok);
+    assert.deepStrictEqual(v.valor.consultas, [CONSULTA]);
+    assert.deepStrictEqual(V.validarRutaSii({}).valor.consultas, []);
+    const mal = [
+        { consultas: 'x' },
+        { consultas: [Object.assign({}, CONSULTA, { codigo: '' })] },
+        { consultas: [Object.assign({}, CONSULTA, { tema: 'x'.repeat(121) })] },
+        { consultas: [Object.assign({}, CONSULTA, { fecha: '2026-13-01' })] },
+        { consultas: [Object.assign({}, CONSULTA, { insistirEl: '2026-12-01' })] },
+        { consultas: [Object.assign({}, CONSULTA, { respondida: '2026-11-30' })] },
+        { consultas: [Object.assign({}, CONSULTA, { id: 'A!' })] },
+        { consultas: [CONSULTA, CONSULTA] },
+        { consultas: Array.from({ length: V.MAX_CONSULTAS_SII + 1 }, (x, i) => Object.assign({}, CONSULTA, { id: 'c' + String(100000 + i) })) }
+    ];
+    mal.forEach((e, i) => { v = V.validarRutaSii(e); assert.ok(!v.ok && v.errores.consultas, 'caso ' + i); });
+});
+
+caso('normalizar conserva las consultas; insistir se sugiere a 14 días y solo avisa las sin respuesta vencidas', () => {
+    const r = { consultas: [CONSULTA, Object.assign({}, CONSULTA, { id: 'c2', insistirEl: '2026-12-10', respondida: '2026-12-08' }), { id: 'roto' }] };
+    assert.strictEqual(R.normalizar(r).consultas.length, 2);
+    assert.strictEqual(R.sugerirInsistir('2026-12-03'), '2026-12-17');
+    assert.strictEqual(R.sugerirInsistir('2026-12-25'), '2027-01-08');
+    assert.deepStrictEqual(R.consultasPorInsistir(r, '2026-12-16'), []);
+    assert.deepStrictEqual(R.consultasPorInsistir(r, '2026-12-17').map(c => c.codigo), ['4109833']);
+});
+
+caso('eventos del Calendario: F29 según factura, día 28, ventana de régimen y consultas', () => {
+    const fer = iso => Fer.esDiaHabil(iso);
+    let ev = R.eventosMes({ respuestas: { factura: 'no' } }, '2026-12', fer);
+    assert.deepStrictEqual(ev.map(e => e.tipo + ' ' + e.fecha), ['f29 2026-12-14', 'f29-sin 2026-12-28']);
+    assert.ok(/noviembre/.test(ev[0].texto));
+    ev = R.eventosMes({ respuestas: { factura: 'si' } }, '2026-12', fer);
+    assert.strictEqual(ev[0].fecha, '2026-12-21');
+    assert.deepStrictEqual(R.eventosMes({ respuestas: { tipo: 'natural' } }, '2026-12', fer), []);
+    assert.deepStrictEqual(R.eventosMes({ respuestas: TODAS }, '2027-01', fer).filter(e => e.tipo === 'regimen').map(e => e.fecha), ['2027-01-01']);
+    assert.deepStrictEqual(R.eventosMes({ respuestas: TODAS }, '2027-04', fer).filter(e => e.tipo === 'regimen').map(e => e.fecha), ['2027-04-30']);
+    assert.deepStrictEqual(R.eventosMes({ respuestas: { tipo: 'natural', factura: 'no' } }, '2027-04', fer).filter(e => e.tipo === 'regimen'), []);
+    ev = R.eventosMes({ consultas: [CONSULTA] }, '2026-12', fer);
+    assert.deepStrictEqual(ev.map(e => e.tipo + ' ' + e.fecha), ['consulta 2026-12-17']);
+    assert.deepStrictEqual(R.eventosMes({ consultas: [Object.assign({}, CONSULTA, { respondida: '2026-12-10' })] }, '2026-12', fer), []);
+});
+
+caso('pendientes: F29 desde 7 días antes (aviso a 3 días, urgente el día) y consultas por insistir como aviso', () => {
+    // Persona natural sin trabajadores: el usuario típico de la ruta
+    const est = (rutaSii) => ({ empresa: { razonSocial: 'X' }, trabajadores: [], rutaSii });
+    const de = (hoy, rutaSii) => PEND.pendientes(est(rutaSii), { hoy, F: Fer, ultimoRespaldo: hoy }).filter(p => /^ruta-sii/.test(p.id));
+    const ruta = { respuestas: { factura: 'no' } };
+    assert.deepStrictEqual(de('2026-12-06', ruta), []);
+    let l = de('2026-12-07', ruta);
+    assert.strictEqual(l.length, 1);
+    assert.strictEqual(l[0].id, 'ruta-sii-f29-2026-11');
+    assert.strictEqual(l[0].nivel, 'info');
+    assert.ok(/lunes 14 de diciembre/.test(l[0].texto) && /28 de diciembre/.test(l[0].texto), l[0].texto);
+    assert.deepStrictEqual(l[0].accion, { tipo: 'primeros-pasos' });
+    assert.strictEqual(de('2026-12-11', ruta)[0].nivel, 'aviso');
+    assert.strictEqual(de('2026-12-14', ruta)[0].nivel, 'urgente');
+    assert.deepStrictEqual(de('2026-12-15', ruta), []);
+    assert.deepStrictEqual(de('2026-12-10', { respuestas: {} }), []);
+    l = de('2026-12-18', { respuestas: {}, consultas: [CONSULTA] });
+    assert.strictEqual(l.length, 1);
+    assert.strictEqual(l[0].id, 'ruta-sii-consulta-c1a2b3c4d');
+    assert.strictEqual(l[0].nivel, 'aviso');
+    assert.ok(/4109833/.test(l[0].titulo) && /3 de diciembre/.test(l[0].texto));
+    assert.deepStrictEqual(de('2026-12-18', { respuestas: {}, consultas: [Object.assign({}, CONSULTA, { respondida: '2026-12-17' })] }), []);
+});
+
+caso('PUT /ruta-sii guarda las consultas cifradas y las devuelve en el estado', async () => {
+    const m = montar();
+    const { cookie } = await m.entrar('consultas@ejemplo.cl');
+    assert.strictEqual((await escribir(m, { query: { ruta: 'empresa' }, metodo: 'PUT', cookie, body: { empresa: EMPRESA } })).statusCode, 200);
+    let r = await escribir(m, { query: { ruta: 'ruta-sii' }, metodo: 'PUT', cookie, body: { rutaSii: { respuestas: { factura: 'no' }, consultas: [CONSULTA] } } });
+    assert.strictEqual(r.statusCode, 200);
+    const est = (await leer(m, { query: { ruta: 'estado' }, cookie })).json;
+    assert.deepStrictEqual(est.rutaSii.consultas, [CONSULTA]);
+    assert.ok(JSON.stringify(m.almacen._estado).indexOf('4109833') < 0);
+    // Sin el campo «consultas» (una pestaña con la versión anterior) se conservan; con una lista vacía se borran
+    r = await escribir(m, { query: { ruta: 'ruta-sii' }, metodo: 'PUT', cookie, body: { rutaSii: { respuestas: { factura: 'si' } } } });
+    assert.strictEqual(r.statusCode, 200);
+    assert.deepStrictEqual(r.json.rutaSii.consultas, [CONSULTA]);
+    assert.deepStrictEqual((await leer(m, { query: { ruta: 'estado' }, cookie })).json.rutaSii.consultas, [CONSULTA]);
+    r = await escribir(m, { query: { ruta: 'ruta-sii' }, metodo: 'PUT', cookie, body: { rutaSii: { respuestas: {}, consultas: [] } } });
+    assert.deepStrictEqual(r.json.rutaSii.consultas, []);
+    r = await escribir(m, { query: { ruta: 'ruta-sii' }, metodo: 'PUT', cookie, body: { rutaSii: { consultas: [Object.assign({}, CONSULTA, { codigo: '' })] } } });
+    assert.strictEqual(r.statusCode, 400);
+    assert.ok(r.json.errores && r.json.errores.consultas);
+});
+
 pendientes.then(() => { console.log('\n' + ok + ' pruebas correctas'); });

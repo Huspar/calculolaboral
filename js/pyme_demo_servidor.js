@@ -561,8 +561,40 @@ function validarRutaSii(entrada) {
         pasos[id] = { fecha, nota };
     });
     const ocultaEnInicio = normalizar('ocultaEnInicio', { t: 'bool', def: false }, entrada.ocultaEnInicio, errores);
+    const consultas = validarConsultasSii(entrada.consultas, errores);
     if (Object.keys(errores).length) return { ok: false, errores };
-    return { ok: true, valor: { respuestas, pasos, ocultaEnInicio } };
+    return { ok: true, valor: { respuestas, pasos, ocultaEnInicio, consultas } };
+}
+
+// Consultas escritas al SII que la persona registra para no olvidar insistir (fase 2). Solo el código que entrega el SII,
+// el tema y las fechas: nunca el texto de la consulta ni la clave. insistirEl y respondida son opcionales.
+const MAX_CONSULTAS_SII = 20;
+function validarConsultasSii(lista, errores) {
+    if (lista === undefined || lista === null) return [];
+    if (!Array.isArray(lista)) { errores.consultas = 'Las consultas no tienen el formato esperado.'; return []; }
+    if (lista.length > MAX_CONSULTAS_SII) { errores.consultas = 'Puedes registrar hasta ' + MAX_CONSULTAS_SII + ' consultas. Elimina las que ya no necesites.'; return []; }
+    const out = [], ids = {};
+    lista.forEach((it, i) => {
+        if (errores.consultas) return;
+        const n = 'Consulta ' + (i + 1) + ': ';
+        if (!it || typeof it !== 'object' || Array.isArray(it)) { errores.consultas = n + 'no tiene el formato esperado.'; return; }
+        const id = typeof it.id === 'string' ? it.id : '';
+        if (!/^[a-z0-9]{6,16}$/.test(id) || ids[id]) { errores.consultas = n + 'falta un identificador válido.'; return; }
+        ids[id] = true;
+        const e = {};
+        const codigo = normalizar('codigo', { t: 'texto', max: 30, req: true }, it.codigo, e);
+        const tema = normalizar('tema', { t: 'texto', max: 120, req: true }, it.tema, e);
+        const fecha = normalizar('fecha', { t: 'fecha', req: true }, it.fecha, e);
+        const insistirEl = normalizar('insistirEl', { t: 'fecha' }, it.insistirEl, e);
+        const respondida = normalizar('respondida', { t: 'fecha' }, it.respondida, e);
+        if (e.codigo) { errores.consultas = n + 'escribe el código de seguimiento (hasta 30 caracteres).'; return; }
+        if (e.tema) { errores.consultas = n + 'escribe el tema (hasta 120 caracteres).'; return; }
+        if (e.fecha || e.insistirEl || e.respondida) { errores.consultas = n + 'revisa las fechas.'; return; }
+        if (insistirEl && insistirEl < fecha) { errores.consultas = n + 'la fecha para insistir no puede ser anterior al envío.'; return; }
+        if (respondida && respondida < fecha) { errores.consultas = n + 'la respuesta no puede ser anterior al envío.'; return; }
+        out.push({ id, codigo, tema, fecha, insistirEl: insistirEl || '', respondida: respondida || '' });
+    });
+    return out;
 }
 
 const TIPOS_FIRMA_EXCLUIDOS = ['finiquito', 'carta_161', 'carta_159_4'];
@@ -706,7 +738,7 @@ function validarDatosLey21719(entrada) {
     return { ok: true, valor: { correoPrivacidad, responsableDatos, checklist, encargados, solicitudesArcop, brechas, rat, cumplimientoDt, denunciasKarin, documentosFirma } };
 }
 
-module.exports = { validarMes, validarHonorarios, validarAusencias, validarPeriodo, validarEmpresa, validarTrabajador, validarPrestamos, validarVacacion, validarDatosLey21719, validarRutaSii, IDS_PASOS_RUTA_SII, PREGUNTAS_RUTA_SII, esFechaIso, CAMPOS_EMPRESA, CAMPOS_TRABAJADOR, CAMPOS_MES, AFPS, MAX_LOGO, MAX_PRESTAMOS, MAX_CUOTAS, TIPOS_FIRMA_EXCLUIDOS, TIPOS_FIRMA_PERMITIDOS };
+module.exports = { validarMes, validarHonorarios, validarAusencias, validarPeriodo, validarEmpresa, validarTrabajador, validarPrestamos, validarVacacion, validarDatosLey21719, validarRutaSii, IDS_PASOS_RUTA_SII, PREGUNTAS_RUTA_SII, MAX_CONSULTAS_SII, esFechaIso, CAMPOS_EMPRESA, CAMPOS_TRABAJADOR, CAMPOS_MES, AFPS, MAX_LOGO, MAX_PRESTAMOS, MAX_CUOTAS, TIPOS_FIRMA_EXCLUIDOS, TIPOS_FIRMA_PERMITIDOS };
 
     });
 
@@ -882,6 +914,8 @@ function crear({ almacen, cifrado, ahora, piloto }) {
         const v = V.validarRutaSii(entrada);
         if (!v.ok) return fallo(400, 'validacion', 'Revisa los primeros pasos SII.', v.errores);
         const actual = cifrado.descifrar(fila.datos, fila.version, ctxEmpresa(cuenta.cuentaId));
+        // Quien no manda «consultas» (por ejemplo una pestaña con la versión anterior) no las borra; una lista vacía sí
+        if (entrada && entrada.consultas === undefined) v.valor.consultas = (actual.rutaSii && Array.isArray(actual.rutaSii.consultas)) ? actual.rutaSii.consultas : [];
         const c = cifrado.cifrar(Object.assign({}, actual, { rutaSii: v.valor }), ctxEmpresa(cuenta.cuentaId));
         const r = await almacen.guardarEmpresa(cuenta.cuentaId, c.datos, c.version, iso(), fila.id);
         if (!r) return fallo(404, 'no_existe', 'No encontramos esa empresa en tu cuenta.');

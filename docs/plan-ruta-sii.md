@@ -86,7 +86,7 @@ En el caso real, el dueño creía que tenía hasta el 20, pero solo tiene autori
     respuestas: { tipo, inicio, vende, canal, factura, ventasSinBoleta },
     pasos: { [idPaso]: { fecha, nota } },   // solo los hechos; pendiente o no aplica se calcula
     ocultaEnInicio: false
-    // consultas: [ { codigo, fecha, tema, insistirEl } ] → fase 2
+    consultas: [ { id, codigo, tema, fecha, insistirEl, respondida } ]   // fase 2, máximo 20
   }
   ```
 - **API:** `GET` con el estado y `PUT /api/pyme/ruta-sii` para guardar. Se valida en `api/_pyme/validar.js` y se registra la actividad (`ruta_sii_actualizada`).
@@ -118,9 +118,15 @@ En el caso real, el dueño creía que tenía hasta el 20, pero solo tiene autori
 |---|---|---|
 | 0. Contenido | Redactar los 10 pasos y verificar cada fuente en BCN y sii.cl, sin citar nada de memoria. El dueño revisa los textos | 1-2 días |
 | 1. Ruta | Preguntas, lista, detalle, marcar hecho, guardar en la cuenta, franja en Inicio, modo de ejemplo, pruebas | 2-3 días |
-| 2. Calendario y consultas | Plazo del F29 según el caso en el Calendario; registro de consultas al SII con fecha para insistir; aviso por correo (ya existe `avisosCorreo`) | 1-2 días |
+| 2. Calendario y consultas | Plazo del F29 según el caso en el Calendario; registro de consultas al SII con fecha para insistir; aviso por correo (ya existe `avisosCorreo`) | Construida el 3-dic-2026 (ver abajo) |
 | 3. Borrador de consulta | Arma el texto de la consulta al SII según el caso, dentro de los 1.500 caracteres, para copiar y pegar | 1 día |
 | 4. Diagnóstico y Suite | Marcar pasos solos leyendo el SII con el Gateway (giro, documentos autorizados), solo con permiso del usuario. La misma lista por cliente en la Suite | Después del Gateway |
+
+### Fase 2, cómo quedó (3-dic-2026)
+- **Calendario:** con la pregunta de factura respondida, muestra el F29 del mes anterior (pago en línea) y el día 28 sin movimiento. Con la ruta completa de respuestas, el 1 de enero y el 30 de abril (ventana para cambiar de régimen). Además, el día para insistir en cada consulta sin respuesta. Sale de `CLRutaSii.eventosMes`.
+- **Consultas al SII:** panel al final de Primeros pasos con el código de seguimiento, el tema, la fecha de envío y la fecha para insistir (se sugieren 14 días; es un recordatorio propio, no un plazo legal). Se marcan como respondidas o se eliminan con confirmación. Nunca se guarda el texto de la consulta.
+- **Pendientes y correo:** `js/pyme_pendientes.js` agrega el F29 desde 7 días antes (aviso a 3 días, urgente el día) y las consultas por insistir (aviso). Los avisos por correo de `api/_pyme/avisos.js` usan esa misma lista, así que llegan solos a quien los activó en «Mi cuenta», sin repetir el mismo aviso antes de 7 días.
+- **Pruebas:** `node tools/test_ruta_sii.js` (21).
 
 ## 8. Decisiones del dueño (3-dic-2026)
 Aprobó las 4 propuestas:

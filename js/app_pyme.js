@@ -459,7 +459,7 @@
     });
 
     // ---------- modo de ejemplo ----------
-    var SCRIPTS_EJEMPLO = ['/js/pyme_demo_servidor.js?v=1.0.8', '/js/pyme_demo.js?v=1.0.8'];
+    var SCRIPTS_EJEMPLO = ['/js/pyme_demo_servidor.js?v=1.0.9', '/js/pyme_demo.js?v=1.0.9'];
     var KEY_PERFIL_DEMO = 'cl_pyme_demo_perfil';
     var perfilDemo = 'dueno';
     function recordarEjemplo(si) { try { if (si) window.sessionStorage.setItem(KEY_EJEMPLO, '1'); else window.sessionStorage.removeItem(KEY_EJEMPLO); } catch (e) { /* sin almacenamiento */ } }
@@ -2321,7 +2321,7 @@ function dibujarEquipo() {
         $('pm-pend').innerHTML = lista.length ? lista.map(function (p, i) {
             var accion = '';
             if (p.accion) {
-                var etiqueta = { empresa: 'Completar empresa', 'trabajador-nuevo': 'Agregar trabajador', trabajador: 'Ver ficha', respaldo: 'Descargar respaldo', liquidaciones: 'Ver el mes', documento: p.accion.doc === 'anexo_contrato' ? 'Preparar anexo' : 'Emitir contrato', midt: 'Datos para Mi DT', 'datos-personales': 'Ver en Datos Personales' }[p.accion.tipo];
+                var etiqueta = { empresa: 'Completar empresa', 'trabajador-nuevo': 'Agregar trabajador', trabajador: 'Ver ficha', respaldo: 'Descargar respaldo', liquidaciones: 'Ver el mes', documento: p.accion.doc === 'anexo_contrato' ? 'Preparar anexo' : 'Emitir contrato', midt: 'Datos para Mi DT', 'datos-personales': 'Ver en Datos Personales', 'primeros-pasos': 'Ver Primeros pasos SII' }[p.accion.tipo];
                 accion = '<button type="button" class="btn-texto" data-pend="' + i + '">' + esc(etiqueta) + '</button>';
             }
             return '<li class="n-' + p.nivel + '"><span class="material-icons" aria-hidden="true">' + ICONO[p.nivel] + '</span><div><strong>' + esc(p.titulo) + '</strong><p>' + esc(p.texto) + '</p></div>' + accion + '</li>';
@@ -2341,6 +2341,7 @@ function dibujarEquipo() {
         else if (a.tipo === 'respaldo') exportar();
         else if (a.tipo === 'liquidaciones') { cambiarPeriodo(a.periodo); window.scrollTo({ top: 0, behavior: 'smooth' }); }
         else if (a.tipo === 'datos-personales') navegar('datos-personales', { query: a.tab ? 'tab=' + encodeURIComponent(a.tab) : '' });
+        else if (a.tipo === 'primeros-pasos') navegar('primeros-pasos');
     });
 
     // ---------- Inicio: cierre del mes ----------
@@ -3413,7 +3414,12 @@ function dibujarEquipo() {
             });
         });
         if (estado.limites.paseVence) { var pv = isoChile(estado.limites.paseVence); if (pv >= ini && pv <= fin) ev.push({ fecha: pv, tipo: 'pase', texto: estado.limites.piloto ? 'Termina el piloto gratuito' : 'Vence tu Pase Pyme', ruta: 'cuenta' }); }
-        var orden = { feriado: 0, cotiz: 1, previred: 2, plazo: 3, dt: 3, pase: 4, vac: 5, aus: 5, aniv: 6 };
+        // «Primeros pasos SII»: F29 según lo respondido, ventana para cambiar de régimen y consultas por insistir
+        if (window.CLRutaSii && estado.rutaSii) {
+            var esHabilSii = F && F.esDiaHabil ? function (iso) { return F.esDiaHabil(iso); } : null;
+            window.CLRutaSii.eventosMes(estado.rutaSii, periodo, esHabilSii).forEach(function (e) { ev.push({ fecha: e.fecha, tipo: e.tipo === 'f29-sin' ? 'f29sin' : e.tipo === 'consulta' ? 'consultasii' : e.tipo, texto: e.texto, ruta: 'primeros-pasos' }); });
+        }
+        var orden = { feriado: 0, cotiz: 1, f29: 1, previred: 2, f29sin: 2, plazo: 3, dt: 3, consultasii: 3, regimen: 4, pase: 4, vac: 5, aus: 5, aniv: 6 };
         ev.sort(function (a, b) { return a.fecha < b.fecha ? -1 : a.fecha > b.fecha ? 1 : orden[a.tipo] - orden[b.tipo]; });
         return { eventos: ev, sinFeriados: sinFeriados, ini: ini, fin: fin, ultimo: ultimo };
     }
