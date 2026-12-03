@@ -2381,6 +2381,14 @@
     return { rows, maxConsecRem };
   }
 
+  // La Suite guarda un solo F29 y un RCV por empresa: si son de otro mes, se dice en pantalla
+  function rcvOtherMonthNote(c) {
+    if (!c || isDemoClient(c) || !c.rcv || !c.rcv.loaded || !c.rcv.period || c.rcv.period === currentPeriod().iso) return '';
+    const p = PERIODS.find((x) => x.iso === c.rcv.period);
+    const mes = p ? p.label : c.rcv.period;
+    return `<div class="v2-f29-hint" style="margin-bottom:8px"><span><strong>Estas cifras y facturas son de ${mes}</strong>, no de ${currentPeriod().label}: la Suite guarda un solo F29 por empresa.</span></div>`;
+  }
+
   function renderClientImpuestos(c) {
     cleanState();
     const iva = Math.max(0, c.f29.debito - c.f29.credito);
@@ -2398,6 +2406,7 @@
         { code: '151', glosa: 'Retención Boletas de Honorarios BHE (15,25% Ley 21.133)', field: 'bhe', val: c.f29.bhe || 0, editable: true }
       ];
       $('v2-canvas').innerHTML = `
+        ${rcvOtherMonthNote(c)}
         <div class="v2-tape">
           <div class="v2-tape-cell"><span class="v2-tape-label">Débito (538)</span><span class="v2-tape-val" data-f29-tape="debito">${fmt(c.f29.debito)}</span></div>
           <div class="v2-tape-cell"><span class="v2-tape-label">Crédito (537)</span><span class="v2-tape-val" data-f29-tape="credito">${fmt(c.f29.credito)}</span></div>
@@ -2434,6 +2443,7 @@
       if (selRcv) state.selectedRcvId = selRcv.id;
       const pendDocs = rcvDocs.filter((d) => !d.acuseDone && d.plazoTag !== 'tag--in');
       $('v2-canvas').innerHTML = `
+        ${rcvOtherMonthNote(c)}
         ${pendDocs.length ? `
           <div class="v2-f29-hint" style="margin-bottom:8px;border-color:#fecaca;background:#fff5f5">
             <span><strong>${pendDocs.length} factura(s) por revisar antes de 8 días:</strong> desde que la factura llega al SII tienes 8 días corridos para aceptarla o reclamarla; si el plazo vence, queda aceptada y ya no puedes reclamarla. ${c.rcv.source === 'sii' ? 'Acéptalas o reclámalas en el Registro de Compras y Ventas del SII; al volver, pulsa «Actualizar desde el SII».' : 'Pulsa <strong>Dar acuse</strong> en cada fila o acúsalas juntas.'}</span>
@@ -4801,9 +4811,10 @@
     const s = c && c.rcv && c.rcv.siiSyncAt;
     return !(s && s.period === currentPeriod().iso && Date.now() - Number(s.at || 0) < SII_SYNC_COOLDOWN_MS);
   }
-  function applySiiRcv(c, rcv) {
+  function applySiiRcv(c, rcv, opts) {
     const l = window.CLSuiteSii.leerRcv(rcv, window.CLContadoresF29, window.CLSii, new Date());
-    applyRcvParsed(c, l.ventas, l.compras, { fuente: 'sii', completo: true });
+    // soloAcuses: relectura de fondo, no toca el F29 (sus códigos se pueden editar a mano o ya estar contabilizados)
+    if (!(opts && opts.soloAcuses)) applyRcvParsed(c, l.ventas, l.compras, { fuente: 'sii', completo: true });
     // Solo se guardan las compras por acusar (máx. 100), no el RCV completo: el estudio tiene tope de 2 MB
     c.rcvDocs = l.pendientes.slice(0, 100).map((p) => {
       const vencido = p.estadoPlazo === 'tacito';
@@ -4858,8 +4869,9 @@
       if (c.rcv.source === 'csv' && c.rcv.period === periodo.iso && !manual) {
         info.estado = 'csv';
       } else {
-        const l = applySiiRcv(c, r.rcv);
-        if (!soloLeer) toast(`RCV de ${periodo.label} traído del SII: ${l.conteo.ventas} venta(s) y ${l.conteo.compras} compra(s)${l.conteo.pendientes ? `, ${l.conteo.pendientes} por acusar` : ''}.`);
+        const l = applySiiRcv(c, r.rcv, { soloAcuses: soloLeer });
+        if (r.enCurso) toast(`El SII sigue procesando ${periodo.label}: por ahora ves lo último guardado. Vuelve a actualizar en unos minutos.`);
+        else if (!soloLeer) toast(`RCV de ${periodo.label} traído del SII: ${l.conteo.ventas} venta(s) y ${l.conteo.compras} compra(s)${l.conteo.pendientes ? `, ${l.conteo.pendientes} por acusar` : ''}.`);
       }
     } else if (r.estado === 'parcial') {
       // Falta un lado (compras o ventas) sin confirmar que esté vacío: no se toca el F29 para no dejar un 0 falso

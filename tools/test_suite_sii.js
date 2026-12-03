@@ -164,6 +164,11 @@ caso('un job termina y el otro no: parcial en curso, no sin_movimiento', async (
     const r = await S.traerRcv(Object.assign({ call: g.call, permitirSync: true, maxIntentos: 2 }, BASE));
     assert.deepStrictEqual([r.estado, r.enCurso], ['parcial', true]);
 });
+caso('«Actualizar» con el SII lento: ok con enCurso (lo guardado, no «recién traído»)', async () => {
+    const g = gateway({ espejo: DOCS, pasos: 99 });
+    const r = await S.traerRcv(Object.assign({ call: g.call, forzarSync: true, maxIntentos: 2 }, BASE));
+    assert.deepStrictEqual([r.estado, r.enCurso], ['ok', true]);
+});
 caso('leerRcv: ventas y compras en REGISTRO al motor F29, pendientes aparte con plazo', () => {
     const l = S.leerRcv({ documents: DOCS }, F, Sii, new Date(2026, 11, 1));
     assert.deepStrictEqual(l.conteo, { ventas: 1, compras: 1, pendientes: 1, reclamados: 0 });

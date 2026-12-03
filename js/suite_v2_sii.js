@@ -157,9 +157,10 @@
         var despues = ladosConDatos(espejo.rcv.documents);
         var sinTerminar = jobs.some(function (x) { return !TERMINALES[x.status]; });
         var r2 = resultado(null, id, espejo.rcv, despues, completados, true);
-        if (sinTerminar && r2.estado !== 'ok') {
+        if (sinTerminar) {
+            // Jobs sin terminar: lo leído puede ser lo guardado antes, no lo que el SII tiene hoy
             if (!espejo.rcv.documents.length) return { estado: 'vacio', companyId: id, enCurso: true };
-            r2.estado = 'parcial';
+            if (r2.estado !== 'ok') r2.estado = 'parcial';
             r2.enCurso = true;
         }
         return r2;
