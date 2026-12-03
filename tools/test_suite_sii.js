@@ -43,7 +43,7 @@ function gateway(o) {
             assert.deepStrictEqual(Object.keys(body).sort(), ['jobType', 'period']);
             const id = 'job' + (Object.keys(jobs).length + 1);
             jobs[id] = { n: 0, tipo: body.jobType };
-            return { ok: true, status: 202, data: { jobId: id, status: 'QUEUED' } };
+            return { ok: true, status: 202, data: cfg.sinJobId ? { status: 'QUEUED' } : { jobId: id, status: 'QUEUED' } };
         }
         if ((m = /^\/api\/v1\/accounting\/([^/]+)\/sync\/([^/]+)$/.exec(u.pathname))) {
             const j = jobs[m[2]];
@@ -126,6 +126,43 @@ caso('datos inválidos: sin RUT o sin período no llama al Gateway', async () =>
     assert.strictEqual((await S.traerRcv({ call: g.call, rut: '', period: '2026-11' })).estado, 'datos_invalidos');
     assert.strictEqual((await S.traerRcv({ call: g.call, rut: '76.543.210-3', period: 'nov' })).estado, 'datos_invalidos');
     assert.strictEqual(g.llamadas.length, 0);
+});
+const SOLO_COMPRAS = DOCS.filter((d) => d.operacion === 'COMPRA');
+caso('forzarSync: con espejo lleno igual pide compras y ventas al SII y trae lo nuevo', async () => {
+    const nuevo = DOCS.concat([Object.assign({}, DOCS[0], { id: 'v2', folio: 1002 })]);
+    const g = gateway({ espejo: DOCS, trasSync: nuevo });
+    const r = await S.traerRcv(Object.assign({ call: g.call, forzarSync: true }, BASE));
+    assert.strictEqual(r.estado, 'ok');
+    assert.strictEqual(r.sincronizado, true);
+    assert.deepStrictEqual(Object.values(g.jobs).map((j) => j.tipo), ['RCV_COMPRAS', 'RCV_VENTAS']);
+    assert.strictEqual(r.rcv.documents.length, 4);
+});
+caso('espejo solo con compras: pide solo las ventas', async () => {
+    const g = gateway({ espejo: SOLO_COMPRAS, trasSync: DOCS });
+    const r = await S.traerRcv(Object.assign({ call: g.call, permitirSync: true }, BASE));
+    assert.deepStrictEqual(Object.values(g.jobs).map((j) => j.tipo), ['RCV_VENTAS']);
+    assert.deepStrictEqual([r.estado, r.lados.VENTA], ['ok', 'datos']);
+});
+caso('espejo solo con compras sin permiso de sincronizar: parcial, faltan las ventas', async () => {
+    const g = gateway({ espejo: SOLO_COMPRAS });
+    const r = await S.traerRcv(Object.assign({ call: g.call, permitirSync: false }, BASE));
+    assert.deepStrictEqual([r.estado, r.faltan], ['parcial', ['VENTA']]);
+    assert.ok(!g.llamadas.some((l) => l.indexOf('POST') === 0));
+});
+caso('ventas sincronizadas y vacías de verdad: vacio_confirmado y ok', async () => {
+    const g = gateway({ espejo: SOLO_COMPRAS, trasSync: SOLO_COMPRAS });
+    const r = await S.traerRcv(Object.assign({ call: g.call, permitirSync: true }, BASE));
+    assert.deepStrictEqual([r.estado, r.lados.VENTA, r.lados.COMPRA], ['ok', 'vacio_confirmado', 'datos']);
+});
+caso('job sin número: error, nunca sin_movimiento', async () => {
+    const g = gateway({ sinJobId: true, trasSync: [] });
+    const r = await S.traerRcv(Object.assign({ call: g.call, permitirSync: true }, BASE));
+    assert.strictEqual(r.estado, 'error');
+});
+caso('un job termina y el otro no: parcial en curso, no sin_movimiento', async () => {
+    const g = gateway({ pasos: 99, espejo: SOLO_COMPRAS });
+    const r = await S.traerRcv(Object.assign({ call: g.call, permitirSync: true, maxIntentos: 2 }, BASE));
+    assert.deepStrictEqual([r.estado, r.enCurso], ['parcial', true]);
 });
 caso('leerRcv: ventas y compras en REGISTRO al motor F29, pendientes aparte con plazo', () => {
     const l = S.leerRcv({ documents: DOCS }, F, Sii, new Date(2026, 11, 1));

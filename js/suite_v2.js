@@ -920,6 +920,13 @@
     return res;
   }
 
+  // El F29 necesita compras y ventas: se encolan las dos
+  async function syncRcvBothFromGateway(companyId, iso) {
+    const r = await syncRangeFromGateway(companyId, iso, iso, 'RCV_COMPRAS');
+    if (r && r.ok) return syncRangeFromGateway(companyId, iso, iso, 'RCV_VENTAS');
+    return r;
+  }
+
   async function loadLiveCompanies() {
     if (!state.gatewayConnected) return [];
     const res = await gatewayCall('GET', '/api/v1/companies');
@@ -1047,6 +1054,7 @@
     state.selectedIds.clear();
     closeMobileSidebar();
     closeMobileInspector();
+    refreshSiiPlazos(c);
     render();
     maybeAutoSiiRcv(c);
   }
@@ -4285,6 +4293,10 @@
     } else if (info && info.estado === 'vacio') {
       cuerpo = `<strong>El SII todavía no entrega el RCV de ${currentPeriod().label}.</strong> Puede estar procesando la consulta: vuelve a intentar en unos minutos.`;
       botones = `<button type="button" class="btn btn--primary btn--sm" data-sii-rcv="${c.id}">Traer RCV ahora</button>${csvBtn}`;
+    } else if (info && info.estado === 'parcial') {
+      const faltaV = (info.faltan || []).indexOf('VENTA') >= 0;
+      cuerpo = `<strong>Del SII llegaron solo las ${faltaV ? 'compras' : 'ventas'} de ${currentPeriod().label}.</strong> Faltan las ${faltaV ? 'ventas' : 'compras'}; el F29 no se calcula a medias. Reintenta en unos minutos.`;
+      botones = `<button type="button" class="btn btn--primary btn--sm" data-sii-rcv="${c.id}">Reintentar</button>${csvBtn}`;
     } else if (info && info.estado === 'error') {
       cuerpo = `<strong>No se pudo consultar el Gateway SII.</strong> ${escapeHtmlLite(info.mensaje || '')}`;
       botones = `<button type="button" class="btn btn--primary btn--sm" data-sii-rcv="${c.id}">Reintentar</button>${csvBtn}`;
@@ -4751,7 +4763,40 @@
   // del cliente y cuenta para el límite de escrituras de la cuenta). Con el botón se puede pedir a mano.
   const SII_SYNC_COOLDOWN_MS = 6 * 3600 * 1000;
   const SII_RCV_URL = 'https://www4.sii.cl/consdcvinternetui/';
+  const SII_MANUAL_MIN_MS = 2 * 60 * 1000; // «Actualizar» vuelve a entrar al SII como máximo cada 2 min
   function siiRcvInfo(c) { return (c && state.siiRcv && state.siiRcv[c.id]) || null; }
+  // Mes que se declara en el F29 de este mes (el anterior al de hoy). La Suite guarda un solo F29 por
+  // empresa, así que la lectura automática solo trae ese mes y no pisa las cifras al mirar otros meses.
+  function workPeriodIso() {
+    const d = new Date();
+    const prev = new Date(d.getFullYear(), d.getMonth() - 1, 1);
+    return prev.getFullYear() + '-' + String(prev.getMonth() + 1).padStart(2, '0');
+  }
+  function lastSiiSyncMs(c) {
+    const s = c && c.rcv && c.rcv.siiSyncAt;
+    return s && s.period === currentPeriod().iso ? Number(s.at || 0) : 0;
+  }
+  // El plazo de 8 días de acuse se recalcula cada vez que se entra a la empresa (no queda congelado)
+  function refreshSiiPlazos(c) {
+    if (!c || !Array.isArray(c.rcvDocs) || !window.CLSii || typeof window.CLSii.calcularPlazoAcuse !== 'function') return;
+    let cambio = false;
+    c.rcvDocs.forEach((d) => {
+      if (d.source !== 'sii' || d.closed || !(d.fechaRecepcion || d.fechaEmision)) return;
+      const p = window.CLSii.calcularPlazoAcuse(d.fechaRecepcion, d.fechaEmision, new Date());
+      const vencido = p.estadoPlazo === 'tacito';
+      const plazo = vencido ? 'Aceptada (plazo vencido)' : `Quedan ${p.diasRestantes} día(s)`;
+      const tag = vencido ? 'tag--in' : (p.estadoPlazo === 'critico' ? 'tag--on' : 'tag--out');
+      if (plazo !== d.plazo || tag !== d.plazoTag) { d.plazo = plazo; d.plazoTag = tag; cambio = true; }
+    });
+    if (cambio && c.rcv && c.rcv.source === 'sii') {
+      const pend = c.rcvDocs.filter((d) => d.source === 'sii' && !d.closed && d.plazoTag !== 'tag--in').length;
+      c.rcv.pendingAcuses = pend;
+      c.rcv.state = pend ? 'alerta' : 'ok';
+      c.rcv.label = pend ? `${pend} por acusar (SII)` : 'RCV del SII';
+      recomputeClientStatus(c);
+      scheduleStudioSave();
+    }
+  }
   function canAutoSiiSync(c) {
     const s = c && c.rcv && c.rcv.siiSyncAt;
     return !(s && s.period === currentPeriod().iso && Date.now() - Number(s.at || 0) < SII_SYNC_COOLDOWN_MS);
@@ -4765,6 +4810,7 @@
       return {
         id: 'sii-' + p.id, source: 'sii', tipoDoc: p.tipoDoc, folio: p.folio, rut: p.rut,
         supplier: p.razonSocial || p.rut || 'Proveedor', neto: p.neto, iva: p.iva, account: '—',
+        fechaRecepcion: p.fechaRecepcion || '', fechaEmision: p.fechaEmision || '',
         plazo: vencido ? 'Aceptada (plazo vencido)' : `Quedan ${p.diasRestantes} día(s)`,
         plazoTag: vencido ? 'tag--in' : (p.estadoPlazo === 'critico' ? 'tag--on' : 'tag--out'),
         action: '', closed: false
@@ -4780,6 +4826,7 @@
   }
   async function fetchSiiRcv(c, opts) {
     const manual = !!(opts && opts.manual);
+    const soloLeer = !!(opts && opts.soloLeer);
     if (!c || isDemoClient(c) || !window.CLSuiteSii || !window.CLSii) return;
     if (!state.siiRcv) state.siiRcv = {};
     if (state.siiRcv[c.id] && state.siiRcv[c.id].busy) return;
@@ -4787,31 +4834,36 @@
     const periodo = currentPeriod();
     const rerender = () => { if (state.level === 'client' && state.clientId === c.id) render(); };
     rerender();
-    const permitirSync = manual || canAutoSiiSync(c);
+    const permitirSync = !soloLeer && (manual || canAutoSiiSync(c));
+    const forzarSync = manual && Date.now() - lastSiiSyncMs(c) >= SII_MANUAL_MIN_MS;
     let r;
     try {
       r = await window.CLSuiteSii.traerRcv({
-        call: gatewayCall, rut: c.rut, period: periodo.iso, permitirSync,
+        call: gatewayCall, rut: c.rut, period: periodo.iso, permitirSync, forzarSync,
         onEstado: (t) => { info.texto = t; rerender(); }
       });
     } catch (_) {
       r = { estado: 'error', mensaje: 'Error inesperado al consultar el SII' };
     }
     if (currentPeriod().iso !== periodo.iso) { info.busy = false; rerender(); return; } // cambiaron de mes a mitad
-    if (permitirSync && (r.sincronizado || r.estado === 'sin_movimiento' || r.estado === 'fallo' || (r.estado === 'vacio' && r.enCurso))) {
+    if ((permitirSync || forzarSync) && (r.sincronizado || r.estado === 'fallo' || (r.estado === 'vacio' && r.enCurso))) {
       c.rcv.siiSyncAt = { period: periodo.iso, at: Date.now() };
     }
     info.busy = false;
     info.estado = r.estado;
     info.errorCode = r.errorCode || '';
     info.mensaje = r.mensaje || '';
+    info.faltan = r.faltan || [];
     if (r.estado === 'ok') {
       if (c.rcv.source === 'csv' && c.rcv.period === periodo.iso && !manual) {
         info.estado = 'csv';
       } else {
         const l = applySiiRcv(c, r.rcv);
-        toast(`RCV de ${periodo.label} traído del SII: ${l.conteo.ventas} venta(s) y ${l.conteo.compras} compra(s)${l.conteo.pendientes ? `, ${l.conteo.pendientes} por acusar` : ''}.`);
+        if (!soloLeer) toast(`RCV de ${periodo.label} traído del SII: ${l.conteo.ventas} venta(s) y ${l.conteo.compras} compra(s)${l.conteo.pendientes ? `, ${l.conteo.pendientes} por acusar` : ''}.`);
       }
+    } else if (r.estado === 'parcial') {
+      // Falta un lado (compras o ventas) sin confirmar que esté vacío: no se toca el F29 para no dejar un 0 falso
+      if (manual) toast(`Del SII llegaron solo las ${info.faltan.indexOf('VENTA') >= 0 ? 'compras' : 'ventas'}; faltan las ${info.faltan.indexOf('VENTA') >= 0 ? 'ventas' : 'compras'}. Reintenta en unos minutos.`);
     } else if (r.estado === 'sin_movimiento') {
       applyRcvParsed(c, null, null, { fuente: 'sii', completo: true });
       c.rcvDocs = [];
@@ -4836,12 +4888,15 @@
   }
   function maybeAutoSiiRcv(c) {
     if (!c || isDemoClient(c) || !state.gatewayConnected || state.accountMode !== 'studio') return;
-    if (clientHasRcv(c) || isPeriodClosed(c)) return;
+    if (isPeriodClosed(c) || currentPeriod().iso !== workPeriodIso()) return;
+    const yaTiene = clientHasRcv(c);
+    if (yaTiene && c.rcv.source !== 'sii') return; // RCV subido en CSV: no se toca
     if (!state.siiAutoTried) state.siiAutoTried = {};
     const key = c.id + '|' + currentPeriod().iso;
     if (state.siiAutoTried[key]) return;
     state.siiAutoTried[key] = true;
-    fetchSiiRcv(c, { manual: false });
+    // Ya tiene RCV del SII: una lectura del espejo por sesión (no entra al SII) para traer acuses nuevos
+    fetchSiiRcv(c, yaTiene ? { soloLeer: true } : { manual: false });
   }
   // Botón de acuse: en documentos del SII el acuse se hace en sii.cl (la Suite aún no lo envía)
   function acuseAllControl(c, n, cls) {
@@ -5258,7 +5313,8 @@
           fetchSiiRcv(propia, { manual: true }).then(() => renderStudioConexiones());
           return;
         }
-        await syncRangeFromGateway(companyId, iso, iso, kind === 'PREVIRED_CREDENTIALS' ? 'PREVIRED_STATUS' : 'RCV_COMPRAS');
+        if (kind === 'PREVIRED_CREDENTIALS') await syncRangeFromGateway(companyId, iso, iso, 'PREVIRED_STATUS');
+        else await syncRcvBothFromGateway(companyId, iso);
         renderStudioConexiones();
       })();
       return;
@@ -5268,6 +5324,8 @@
       if (!c) return;
       if (c.rcv && c.rcv.source === 'csv' && c.rcv.period === currentPeriod().iso && !confirm('Esta empresa tiene un RCV subido en CSV para este mes. ¿Reemplazarlo por el del SII?')) return;
       if (isPeriodClosed(c)) { toast('Mes cerrado: reábrelo con motivo antes de traer de nuevo el RCV'); return; }
+      if (currentPeriod().iso !== workPeriodIso() && c.rcv && c.rcv.loaded && c.rcv.period && c.rcv.period !== currentPeriod().iso
+        && !confirm(`La Suite guarda un solo F29 por empresa. Traer el RCV de ${currentPeriod().label} reemplaza las cifras que hoy tiene el F29. ¿Seguir?`)) return;
       fetchSiiRcv(c, { manual: true });
       return;
     }
@@ -5285,7 +5343,7 @@
     if (t.dataset.syncLiveCompany) {
       const cid = t.dataset.syncLiveCompany;
       const iso = currentPeriod().iso;
-      syncRangeFromGateway(cid, iso, iso, 'RCV_COMPRAS');
+      syncRcvBothFromGateway(cid, iso);
       return;
     }
     if (t.dataset.noWorkers) {

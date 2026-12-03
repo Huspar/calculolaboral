@@ -10,6 +10,16 @@
 
     var TERMINALES = { COMPLETED: true, FAILED: true, CANCELLED: true, ERROR: true };
     var JOBS_RCV = ['RCV_COMPRAS', 'RCV_VENTAS'];
+    var JOB_DE_LADO = { COMPRA: 'RCV_COMPRAS', VENTA: 'RCV_VENTAS' };
+
+    function ladosConDatos(docs) {
+        var l = { COMPRA: false, VENTA: false };
+        (docs || []).forEach(function (d) {
+            var op = String((d && d.operacion) || '').toUpperCase();
+            if (l.hasOwnProperty(op)) l[op] = true;
+        });
+        return l;
+    }
     var LIMITE = 2000;
     var MAX_PAGINAS = 10;
 
@@ -54,9 +64,13 @@
 
     /**
      * opts: { call(method, path, body) -> {ok,status,data}|null, rut, period ('YYYY-MM'),
-     *         permitirSync, onEstado(texto), esperar(ms), maxIntentos, intervaloMs }
-     * Devuelve { estado, companyId?, rcv?, sincronizado?, mensaje?, errorCode? }
-     * estados: ok | sin_movimiento | vacio | no_conectada | sin_clave | fallo | error | sin_conexion | datos_invalidos
+     *         permitirSync, forzarSync, onEstado(texto), esperar(ms), maxIntentos, intervaloMs }
+     *  - permitirSync: si al espejo le faltan compras, ventas o ambas, se piden al SII solo las que faltan.
+     *  - forzarSync: se piden al SII compras y ventas aunque el espejo tenga datos (botón «Actualizar»).
+     * Devuelve { estado, companyId?, rcv?, lados?, faltan?, sincronizado?, mensaje?, errorCode? }
+     *  lados: { COMPRA, VENTA } con 'datos' | 'vacio_confirmado' | 'desconocido'. Un lado vacío solo se da por
+     *  confirmado si su job tuvo id y terminó COMPLETED en esta llamada.
+     * estados: ok | parcial | sin_movimiento | vacio | no_conectada | sin_clave | fallo | error | sin_conexion | datos_invalidos
      */
     async function traerRcv(opts) {
         var o = opts || {};
@@ -84,8 +98,16 @@
         avisar('Leyendo el RCV guardado…');
         var espejo = await leerEspejo(call, id, periodo);
         if (!espejo.ok) return Object.assign({ companyId: id }, espejo);
-        if (espejo.rcv.documents.length) return { estado: 'ok', companyId: id, rcv: espejo.rcv, sincronizado: false };
-        if (!o.permitirSync) return { estado: 'vacio', companyId: id };
+        var antes = ladosConDatos(espejo.rcv.documents);
+        var faltanAntes = Object.keys(antes).filter(function (k) { return !antes[k]; });
+        if (!o.forzarSync) {
+            if (!faltanAntes.length) return { estado: 'ok', companyId: id, rcv: espejo.rcv, lados: { COMPRA: 'datos', VENTA: 'datos' }, sincronizado: false };
+            if (!o.permitirSync) {
+                if (!espejo.rcv.documents.length) return { estado: 'vacio', companyId: id };
+                return resultado('parcial', id, espejo.rcv, antes, {}, false);
+            }
+        }
+        var tipos = o.forzarSync ? JOBS_RCV.slice() : faltanAntes.map(function (k) { return JOB_DE_LADO[k]; });
 
         // 3. Sin clave guardada no se puede sincronizar
         var st = await call('GET', '/api/v1/companies/' + encodeURIComponent(id) + '/status');
@@ -94,8 +116,8 @@
         // 4. Encolar compras y ventas del mes
         avisar('Pidiendo compras y ventas al SII…');
         var jobs = [];
-        for (var j = 0; j < JOBS_RCV.length; j++) {
-            var r = await call('POST', '/api/v1/accounting/' + encodeURIComponent(id) + '/sync', { period: periodo, jobType: JOBS_RCV[j] });
+        for (var j = 0; j < tipos.length; j++) {
+            var r = await call('POST', '/api/v1/accounting/' + encodeURIComponent(id) + '/sync', { period: periodo, jobType: tipos[j] });
             if (!r) return { estado: 'sin_conexion', companyId: id };
             if (!r.ok) {
                 var cod = String((r.data && (r.data.error || r.data.code)) || '');
@@ -103,7 +125,9 @@
                 return { estado: 'error', companyId: id, mensaje: mensajeDe(r, 'No se pudo pedir la sincronización'), status: r.status };
             }
             var job = r.data || {};
-            jobs.push({ id: String(job.jobId || job.id || ''), status: String(job.status || 'QUEUED').toUpperCase() });
+            var jobId = String(job.jobId || job.id || '');
+            if (!jobId) return { estado: 'error', companyId: id, mensaje: 'El Gateway no confirmó la sincronización (sin número de job).' };
+            jobs.push({ id: jobId, tipo: tipos[j], status: String(job.status || 'QUEUED').toUpperCase() });
         }
 
         // 5. Esperar a que terminen
@@ -124,13 +148,33 @@
         }
         var fallido = jobs.filter(function (x) { return x.status === 'FAILED' || x.status === 'ERROR' || x.status === 'CANCELLED'; })[0];
         if (fallido) return { estado: 'fallo', companyId: id, errorCode: String(fallido.errorCode || fallido.status) };
-        var sinTerminar = jobs.some(function (x) { return x.id && !TERMINALES[x.status]; });
-        if (sinTerminar) return { estado: 'vacio', companyId: id, enCurso: true };
+        var completados = {};
+        jobs.forEach(function (x) { if (x.status === 'COMPLETED') completados[x.tipo] = true; });
 
         // 6. Volver a leer el espejo
         espejo = await leerEspejo(call, id, periodo);
         if (!espejo.ok) return Object.assign({ companyId: id }, espejo);
-        return { estado: espejo.rcv.documents.length ? 'ok' : 'sin_movimiento', companyId: id, rcv: espejo.rcv, sincronizado: true };
+        var despues = ladosConDatos(espejo.rcv.documents);
+        var sinTerminar = jobs.some(function (x) { return !TERMINALES[x.status]; });
+        var r2 = resultado(null, id, espejo.rcv, despues, completados, true);
+        if (sinTerminar && r2.estado !== 'ok') {
+            if (!espejo.rcv.documents.length) return { estado: 'vacio', companyId: id, enCurso: true };
+            r2.estado = 'parcial';
+            r2.enCurso = true;
+        }
+        return r2;
+    }
+
+    // Arma el resultado según qué lados tienen datos o quedaron confirmados vacíos por un job COMPLETED
+    function resultado(estado, id, rcv, conDatos, completados, sincronizado) {
+        var lados = {};
+        Object.keys(JOB_DE_LADO).forEach(function (k) {
+            lados[k] = conDatos[k] ? 'datos' : (completados[JOB_DE_LADO[k]] ? 'vacio_confirmado' : 'desconocido');
+        });
+        var faltan = Object.keys(lados).filter(function (k) { return lados[k] === 'desconocido'; });
+        var hayDatos = conDatos.COMPRA || conDatos.VENTA;
+        var est = estado || (faltan.length ? 'parcial' : (hayDatos ? 'ok' : 'sin_movimiento'));
+        return { estado: est, companyId: id, rcv: rcv, lados: lados, faltan: faltan, sincronizado: sincronizado };
     }
 
     /**
