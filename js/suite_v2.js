@@ -8,12 +8,19 @@
 (() => {
   'use strict';
 
-  const PERIODS = [
-    { label: 'Septiembre 2026', iso: '2026-09' },
-    { label: 'Octubre 2026', iso: '2026-10' },
-    { label: 'Noviembre 2026', iso: '2026-11' },
-    { label: 'Diciembre 2026', iso: '2026-12' }
-  ];
+  // Meses del selector: septiembre 2026 a diciembre 2027. Al abrir, la Suite parte en el mes que se
+  // declara en el F29 de este mes (el anterior al de hoy). Para 2028 basta subir el año final.
+  const MESES_ES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+  const PERIODS = [];
+  for (let y = 2026, m = 9; y < 2027 || (y === 2027 && m <= 12); m === 12 ? (y++, m = 1) : m++) {
+    PERIODS.push({ label: `${MESES_ES[m - 1]} ${y}`, iso: `${y}-${String(m).padStart(2, '0')}` });
+  }
+  function defaultPeriodIdx() {
+    const iso = workPeriodIso();
+    const i = PERIODS.findIndex((p) => p.iso === iso);
+    if (i >= 0) return i;
+    return iso < PERIODS[0].iso ? 0 : PERIODS.length - 1;
+  }
 
   // Helper Módulo 11 para garantizar RUTs válidos en datos de ejemplo
   function rutConDv(cuerpoNum) {
@@ -35,7 +42,13 @@
       afp: { Capital: 0.1144, Cuprum: 0.1144, Habitat: 0.1127, Modelo: 0.1058, Planvital: 0.1116, Provida: 0.1145, Uno: 0.1046 },
       empleador: { afp: 0.001, seguroSocial: 0.0161, sis: 0.0179 }
     };
-    const resp = (P && P.RESPALDO && (P.RESPALDO[iso] || P.RESPALDO['2026-11'] || P.RESPALDO['2026-09'])) || { uf: 41439.89, utm: 72440 };
+    // UF y UTM del mes; si aún no están cargados (mes futuro), los del último mes conocido
+    let resp = P && P.RESPALDO && P.RESPALDO[iso];
+    if (!resp && P && P.RESPALDO) {
+      const previo = Object.keys(P.RESPALDO).filter((k) => k <= iso).sort().pop();
+      resp = P.RESPALDO[previo || Object.keys(P.RESPALDO).sort()[0]];
+    }
+    resp = resp || { uf: 41439.89, utm: 72440 };
     return Object.assign({}, vig, { uf: resp.uf, utm: resp.utm });
   }
 
@@ -422,7 +435,7 @@
     clientId: 'san-isidro',
     clientArea: 'impuestos',
     clientSub: 'f29',
-    periodIdx: 2,
+    periodIdx: defaultPeriodIdx(),
     filter: 'todos',
     ownerFilter: 'todos',
     currentUser: 'Camila Vega',
