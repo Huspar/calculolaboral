@@ -28,13 +28,14 @@ Encabezado fijo de la sección:
 
 **Cómo se hace:**
 1. Entra a sii.cl, luego a «Mi SII», con tu RUT y tu clave.
-2. Revisa tu correo y tu teléfono de contacto. *[Por verificar: la ruta exacta del menú para el correo. La guía del SII que se leyó trata otra cosa: los datos de identificación (nombre, apellidos), en «Trámites en línea» → «Actualización de Información» → «Actualizar datos de identificación».]*
+2. Revisa tu correo y tu teléfono de contacto. Para cambiarlos: «Servicios online» → «Actualización de información» → «Cambiar email y/o teléfono móvil». El SII manda un código de validación al correo nuevo y otro por SMS al celular. *(Verificado el 3-dic-2026.)*
+3. Los datos de identificación (nombre, apellidos) se corrigen en «Trámites en línea» → «Actualización de Información» → «Actualizar datos de identificación».
 
 **Ojo:** algunas pantallas del SII abren una ventana de confirmación. Si no aparece, revisa que tu navegador no la esté bloqueando.
 
 **Cuánto demora:** minutos. Se puede cambiar cuantas veces quieras.
 
-**Fuente:** SII, «Guía de ayuda: Actualizar datos persona natural» (junio 2025), verificada para los datos de identificación. La parte del correo está por verificar.
+**Fuente:** FAQ SII 001.430.8728 (actualizada el 20-01-2025); SII, «Paso a paso para registrar o actualizar y verificar tu correo único de contacto y teléfono» (abril 2025); SII, «Guía de ayuda: Actualizar datos persona natural» (junio 2025).
 
 ---
 
@@ -57,7 +58,7 @@ Encabezado fijo de la sección:
 3. Guarda el número del trámite y el certificado.
 
 **Ojo:**
-- Los medios de pago electrónico (como Flow o Webpay) y las plataformas de venta por internet deben exigirte que acredites tu inicio de actividades, salvo que declares que tu actividad no lo requiere. Además, informan al SII cada año a quienes hicieron esa declaración, con la cantidad y el monto de sus operaciones. Fuente: art. 68, letras b) y c), texto agregado por la Ley 21.713 (D.O. 24-10-2024). *[Por verificar: desde cuándo rigen estas letras. La nota de la BCN solo da la vigencia de los «incisos duodécimo y final».]*
+- Los medios de pago electrónico (como Flow o Webpay) y las plataformas de venta por internet deben exigirte que acredites tu inicio de actividades, salvo que declares que tu actividad no lo requiere. Además, informan al SII cada año a quienes hicieron esa declaración, con la cantidad y el monto de sus operaciones. Fuente: art. 68, letras b) y c), texto agregado por la Ley 21.713 (D.O. 24-10-2024). *(Vigencia verificada: inciso duodécimo, rige desde seis meses después del 24-10-2024.)*
 - No informar a tiempo tiene multa de 1 UTM a 1 UTA (art. 97 N° 1).
 
 **Cuánto demora:** el trámite en línea, unos minutos. La revisión del SII puede tardar días.
@@ -74,7 +75,12 @@ Encabezado fijo de la sección:
 
 **Por qué:** es parte de la información de inicio de actividades. Cambiarla es una modificación que se comunica en el plazo del art. 68: dos meses.
 
-**Qué necesitas:** un documento que acredite que puedes usar esa dirección. En el caso real fue el contrato de la oficina. *[Por verificar: la lista oficial de documentos aceptados (arriendo, propiedad, cesión, oficina virtual). La página del SII que se consultó no la trae.]*
+**Qué necesitas:** un respaldo de que puedes usar esa dirección. En el caso real fue el contrato de la oficina. *(Verificado el 3-dic-2026, con matices.)* La página vigente del SII («Requisitos para el inicio de actividades») solo pide «respaldos del uso del domicilio», sin una lista cerrada. La FAQ 001.105.3793 (actualizada el 08-05-2025) agrega que, en primera categoría, el formulario pide la calidad en que se ocupa la dirección, el RUT del dueño y el rol de avalúo, y en arriendo el monto. La única lista publicada es una ficha del SII de 2010 («Cómo acreditar domicilio»):
+- propia: certificado de dominio vigente, certificado de avalúo, escritura o factura de compra;
+- arrendada: contrato a nombre del contribuyente; si emite facturas, firmado ante notario;
+- cedida: autorización ante notario del dueño o del arrendatario, con copia de su cédula;
+- no sirven los contratos que prohíben usar el inmueble para actividades comerciales.
+La app la muestra como ejemplos y dice que es de 2010. Sobre oficina virtual no hay nada publicado.
 
 **Cómo se hace:**
 1. En Mi SII, abre el trámite de modificación de domicilio.
@@ -109,7 +115,7 @@ Encabezado fijo de la sección:
 - capital efectivo inicial de hasta 85.000 UF;
 - promedio de ingresos de los últimos 3 años de hasta 75.000 UF.
 
-**Cómo se hace:** en Mi SII, revisa qué régimen tienes registrado. *[Por verificar: dónde se ve. En el caso real, Mi SII no mostraba un régimen.]*
+**Cómo se hace:** para verlo, en Mi SII, «Datos personales y tributarios» → «Características del contribuyente» (SII, «Regímenes Operación Renta 2025»), o la «Consulta de Régimen Tributario» de sii.cl. Para cambiarlo: «Servicios online» → «Peticiones Administrativas y Otras Solicitudes» → «Regímenes Tributarios», entre el 1 de enero y el 30 de abril (SII, ayuda para nuevos contribuyentes). *(Verificado el 3-dic-2026. En el caso real, la portada de Mi SII no mostraba el régimen: está en esa sección.)*
 
 **Ojo:** la guía no te recomienda un régimen. Elegirlo depende de tus otros ingresos, y si dudas, pregúntale al SII (paso 7 explica cómo).
 
@@ -168,7 +174,7 @@ Hoy esos documentos son **solo electrónicos**.
 **Cómo se hace:** en el sistema gratuito del SII (sitio o app), con el monto total **con IVA incluido**. Si el cliente no quiere dar su RUT, se usa el RUT genérico 66.666.666-6.
 
 **Ojo:**
-- **No supongas que el comprobante de tu pasarela de pago por internet vale como boleta.** La regla del voucher depende de las condiciones del SII, y en el caso real eso quedó consultado (consulta 4109864). Hasta tener respuesta, emite tú la boleta de cada venta.
+- **Pasarelas de pago por internet** *(verificado el 3-dic-2026 en la Res. Ex. SII N° 176 de 2020)*. La resolución incluye en «Terminal Transaccional de Ventas» los «sistemas provistos por el administrador de medios de pago» para transacciones presenciales «o ventas por internet». El comprobante vale como boleta si trae, entre otros, el RUT, el nombre y el domicilio del vendedor, el IVA por separado y la leyenda «Válido como Boleta» (letra E). El operador debe estar inscrito en el registro del SII e informar a diario (letra D). Las transferencias bancarias no cuentan como pago electrónico (letra A): por ellas se emite boleta, igual que por la parte pagada de otra forma (resolutivo 2°). Si se emiten boleta y comprobante por la misma venta, se anula con nota de crédito antes del F29 (letra B). La app dice: revisa el comprobante de tu pasarela; si no trae esos datos, emite tú la boleta. La consulta 4109864 sigue abierta para el caso real.
 - No entregar la boleta o el comprobante tiene sanción (art. 97 N° 10 del Código Tributario, según la Res. 53/2025, resolutivo 6°).
 
 **Cuánto demora:** un minuto por venta.
@@ -239,7 +245,7 @@ La app te pregunta si tienes factura electrónica autorizada y te muestra tu dí
 
 **Por qué:** las declaraciones anuales de renta se presentan en abril de cada año (Ley de la Renta, art. 69). El día exacto de abril lo fija el calendario del SII cada año.
 
-**Fuente:** LIR, art. 69, y art. 14 letra D N° 5 y 7, verificados en BCN. *[Por verificar cada año: el calendario tributario del SII.]*
+**Fuente:** LIR, art. 69, y art. 14 letra D N° 5 y 7, verificados en BCN. La app no pone fechas fijas: enlaza al Calendario Tributario del SII, que el 3-dic-2026 mostraba el de 2026 (el de 2027 aún no estaba). En diciembre de 2026 el calendario da para el F29: día 14 con pago en línea (PEL) y día 13 con mandato al banco (PEC) para contribuyentes en general; días 21 (PEL) y 20 (PEC) para facturadores electrónicos; día 28 sin movimiento.
 
 ---
 
@@ -262,13 +268,13 @@ La app te pregunta si tienes factura electrónica autorizada y te muestra tu dí
 
 ## Pendientes antes de publicar en la app
 
-1. Ruta exacta del menú para cambiar el correo de contacto en Mi SII (paso 1).
-2. Ruta del menú y nombre del trámite de ampliación de giro, tomados del trámite 5084 (paso 2).
-3. Lista oficial de documentos que acreditan el domicilio (paso 3).
-4. Dónde ve una persona natural su régimen en Mi SII (paso 4).
-5. Si el comprobante de una pasarela de pago por internet vale como boleta: esperar la respuesta a la consulta 4109864 y leer la Res. 176/2020 (paso 6).
+1. ~~Ruta del menú para cambiar el correo (paso 1).~~ Verificado el 3-dic-2026: FAQ 001.430.8728 y paso a paso del SII.
+2. ~~Ruta y nombre del trámite de ampliación de giro (paso 2).~~ Verificado: «Cambiar/ampliar giro o actividad económica» (guía del SII de junio 2025 y FAQ 001.110.3133).
+3. ~~Documentos que acreditan el domicilio (paso 3).~~ Verificado con matices: hoy el SII pide «respaldos del uso del domicilio»; la única lista es una ficha de 2010, que la app muestra como ejemplos con su año.
+4. ~~Dónde se ve el régimen (paso 4).~~ Verificado: Mi SII → «Datos personales y tributarios» → «Características del contribuyente».
+5. ~~Si el comprobante de una pasarela vale como boleta (paso 6).~~ Verificada la regla general en la Res. 176/2020. La consulta 4109864 sigue abierta para el caso real.
 6. ~~Norma del corrimiento del plazo por día inhábil (paso 8).~~ Verificado: Código Tributario, art. 10.
-7. Calendario tributario del año (paso 9).
+7. ~~Calendario tributario del año (paso 9).~~ Resuelto: la app enlaza al calendario del SII en vez de poner fechas. Revisar en enero de 2027 que esté publicado el de 2027.
 8. ~~Desde cuándo rigen las letras b) y c) del art. 68 (paso 2).~~ Verificado: están en el inciso duodécimo del art. 68 que, según la nota de la BCN (Ley 21.713, art. primero transitorio N° 8), rige desde seis meses después del 24-10-2024. Ya están vigentes.
 
 
@@ -284,3 +290,11 @@ La app te pregunta si tienes factura electrónica autorizada y te muestra tu dí
   - FAQ 001.130.1060.011;
   - Guía «Actualizar datos persona natural» (junio 2025);
   - Formato Boletas v4.2.
+- sii.cl, leídas el 3-dic-2026 al cerrar los pendientes:
+  - Res. Ex. N° 176/2020 (texto completo);
+  - FAQ 001.430.8728, 001.110.3133 y 001.105.3793;
+  - paso a paso «correo único de contacto y teléfono» (abril 2025);
+  - guía «Actualizar domicilio, actividad económica y sucursales» (junio 2025);
+  - «Requisitos para el inicio de actividades» y ficha «Cómo acreditar domicilio» (2010);
+  - «Regímenes Operación Renta 2025» y ayuda para nuevos contribuyentes;
+  - Calendario Tributario (diciembre de 2026).

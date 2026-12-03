@@ -1,5 +1,5 @@
 /*
- * CalculoLaboral · «Primeros pasos SII»: contenido y reglas de la ruta guiada del Asistente Pyme (v1.0.0).
+ * CalculoLaboral · «Primeros pasos SII»: contenido y reglas de la ruta guiada del Asistente Pyme (v1.1.0).
  *
  * Contenido aprobado por el dueño el 3-dic-2026 (docs/ruta-sii-contenido.md). Aquí va solo lo verificado: lo que en ese
  * documento está «por verificar» no se muestra hasta confirmarlo en la BCN o en sii.cl.
@@ -22,7 +22,18 @@
         faqRes53: { texto: 'Preguntas frecuentes del SII: cambios de la Res. 53 de 2025 (001.380.8793)', url: 'https://www.sii.cl/preguntas_frecuentes/bol_electr_vtas_serv/001_380_8793.htm' },
         faqVoucher: { texto: 'Preguntas frecuentes del SII: boleta electrónica (001.003.7859.004)', url: 'https://www.sii.cl/preguntas_frecuentes/factura_electronica/001_003_7859.htm' },
         faqF29: { texto: 'Preguntas frecuentes del SII: plazo del F29 (001.130.1060.011)', url: 'https://www.sii.cl/preguntas_frecuentes/impuestos_mensuales/001_130_1060.htm' },
-        guiaDatos: { texto: 'SII, guía «Actualizar datos persona natural» (junio 2025)', url: 'https://www.sii.cl/servicios_online/docs/guia_actualizar_datos_persona_natural.pdf' }
+        guiaDatos: { texto: 'SII, guía «Actualizar datos persona natural» (junio 2025)', url: 'https://www.sii.cl/servicios_online/docs/guia_actualizar_datos_persona_natural.pdf' },
+        faqCorreo: { texto: 'Preguntas frecuentes del SII: cambiar el correo electrónico (001.430.8728)', url: 'https://www.sii.cl/preguntas_frecuentes/preguntas_generales/001_430_8728.htm' },
+        pasoCorreo: { texto: 'SII, «Paso a paso para registrar o actualizar y verificar tu correo único de contacto y teléfono»', url: 'https://www.sii.cl/destacados/ley_cumplimiento_obligaciones_tributarias/pasoapaso_correorevision_11042025.pdf' },
+        guiaModif: { texto: 'SII, guía «Actualizar domicilio, actividad económica y sucursales» (junio 2025)', url: 'https://www.sii.cl/servicios_online/docs/guia_actualizar_domicilio_actividad_economica_sucursales.pdf' },
+        faqGiro: { texto: 'Preguntas frecuentes del SII: modificación de actividad económica (001.110.3133)', url: 'https://www.sii.cl/preguntas_frecuentes/solic_actualiz_info/001_110_3133.htm' },
+        faqInicio: { texto: 'Preguntas frecuentes del SII: inicio de actividades por internet (001.105.3793)', url: 'https://www.sii.cl/preguntas_frecuentes/rut_inicio_actividades/001_105_3793.htm' },
+        reqInicio: { texto: 'SII, «Requisitos para el inicio de actividades» (Ley de Cumplimiento Tributario)', url: 'https://www.sii.cl/destacados/ley_cumplimiento_obligaciones_tributarias/requisitos_inicio_actividades.html' },
+        fichaDomicilio: { texto: 'SII, ficha «Cómo acreditar domicilio» (Registro de Contribuyentes, 2010)', url: 'https://www.sii.cl/material_inf/acreditar_domicilio.pdf' },
+        regimenes: { texto: 'SII, «Regímenes Operación Renta 2025»', url: 'https://www.sii.cl/destacados/renta/2025/regimenes_renta2025.html' },
+        ayudaNuevos: { texto: 'SII, ayuda para nuevos contribuyentes: boleta de ventas y servicios y facturador', url: 'https://www.sii.cl/ayudas/nuevos_contribuyentes/boleta-vys-facturador.html' },
+        res176: { texto: 'Res. Ex. SII N° 176 de 2020 (comprobante de pago electrónico como boleta)', url: 'https://www.sii.cl/normativa_legislacion/resoluciones/2020/reso176.pdf' },
+        calendario: { texto: 'SII, Calendario Tributario', url: 'https://www.sii.cl/pagina/intermedia/calendario_tributario/intermedia01.htm' }
     };
     function fuente(clave, detalle) { return { texto: F[clave].texto + (detalle ? ', ' + detalle : ''), url: F[clave].url, revisada: REVISADO }; }
 
@@ -45,10 +56,10 @@
             que: 'Entrar a Mi SII con tu RUT y tu clave, y revisar que tus datos estén correctos. Por ahí te llega todo lo del SII.',
             porque: 'Todos los trámites de esta ruta se hacen en Mi SII. Si tu correo está mal, no te llegan los certificados ni las respuestas a tus consultas.',
             necesitas: ['Tu clave tributaria o tu Clave Única.'],
-            como: ['Entra a sii.cl y luego a «Mi SII» con tu RUT y tu clave.', 'Revisa que tu correo y tu teléfono de contacto estén al día.', 'Si cambiaste un dato de identificación (nombre, apellidos), se corrige en «Trámites en línea» → «Actualización de Información» → «Actualizar datos de identificación».'],
+            como: ['Entra a sii.cl y luego a «Mi SII» con tu RUT y tu clave.', 'Para cambiar tu correo o tu celular: «Servicios online» → «Actualización de información» → «Cambiar email y/o teléfono móvil». El SII te manda un código de validación al correo nuevo y otro por SMS al celular.', 'Si cambiaste un dato de identificación (nombre, apellidos), se corrige en «Trámites en línea» → «Actualización de Información» → «Actualizar datos de identificación».'],
             ojo: ['Algunas pantallas del SII abren una ventana de confirmación. Si no aparece, revisa que tu navegador no la esté bloqueando.'],
             demora: 'Minutos. Se puede cambiar cuantas veces quieras.',
-            fuentes: [fuente('guiaDatos')]
+            fuentes: [fuente('faqCorreo', 'actualizada el 20-01-2025'), fuente('pasoCorreo', 'abril 2025'), fuente('guiaDatos')]
         },
         {
             id: 'inicio', titulo: 'Inicio de actividades o ampliación de giro',
@@ -56,21 +67,21 @@
             que: 'Avisarle al SII que empezaste un negocio y qué actividad haces (el «giro»). Si ya tenías inicio solo por honorarios, no se hace otro: se agrega la actividad nueva.',
             porque: 'La ley pide presentar la declaración de inicio dentro de los dos meses siguientes al mes en que empiezas tus actividades, y comunicar cualquier cambio (como un giro nuevo) dentro de dos meses. Se considera que inicias actividades con cualquier acto u operación necesaria para determinar los impuestos de tu actividad o que los genere, como la primera venta.',
             necesitas: ['Tu clave.', 'El código de la actividad que vas a agregar (por ejemplo, 479100: venta al por menor por internet).', 'Tu domicilio con su respaldo (paso siguiente).'],
-            como: ['En Mi SII, entra al trámite para agregar o modificar actividades económicas.', 'Agrega la actividad como primera categoría y afecta a IVA.', 'Guarda el número del trámite y el certificado. Puedes anotar el número aquí al marcar el paso.'],
+            como: ['Si no tienes inicio: hazlo en línea en sii.cl, desde Mi SII.', 'Si ya tienes inicio por honorarios: en Mi SII, «Trámites en línea» → «Actualización de Información» → «Cambiar/ampliar giro o actividad económica». Agrega la actividad nueva y la fecha en que empezó.', 'Si vas a emitir facturas, en ese mismo trámite puedes pedir la verificación de actividades.', 'Revisa el resumen, acepta la cláusula de responsabilidad y envía. Según tu caso, el trámite termina en línea o lo revisa un funcionario, y el SII puede pedirte documentos por correo.', 'Al terminar te llega por correo el Certificado de Actualización de Información. Puedes anotar el número aquí al marcar el paso.'],
             ojo: ['Los medios de pago electrónico (como Flow o Webpay) y las plataformas de venta por internet deben exigirte que acredites tu inicio de actividades, salvo que declares que tu actividad no lo requiere. Además informan cada año al SII a quienes hicieron esa declaración (art. 68, letras b y c, texto de la Ley 21.713).', 'No informar a tiempo tiene multa de 1 UTM a 1 UTA (art. 97 N° 1 del Código Tributario).'],
             demora: 'El trámite en línea, unos minutos. La revisión del SII puede tardar días.',
-            fuentes: [fuente('ct', 'art. 68 y art. 97 N° 1')]
+            fuentes: [fuente('ct', 'art. 68 y art. 97 N° 1'), fuente('guiaModif'), fuente('faqGiro', 'actualizada el 11-09-2026')]
         },
         {
             id: 'domicilio', titulo: 'Tu domicilio (casa matriz)',
             aplica: function () { return true; },
             que: 'La dirección que el SII registra como sede de tu negocio. Aunque vendas solo por internet, igual necesitas una.',
             porque: 'Es parte de la información de inicio de actividades, y cambiarla es una modificación que se comunica dentro de dos meses (art. 68 del Código Tributario).',
-            necesitas: ['Un documento que acredite que puedes usar esa dirección, por ejemplo tu contrato de arriendo o el de tu oficina.'],
-            como: ['En Mi SII, abre el trámite de modificación de domicilio.', 'Para cambiar la dirección, agrega la nueva y elimina la antigua.', 'Adjunta el documento y guarda el comprobante.'],
-            ojo: ['El botón «Modificar» solo cambia el tipo de domicilio, no la dirección.', 'Si el contrato de la dirección vence, anota la fecha: el domicilio tiene que seguir siendo válido.'],
+            necesitas: ['Un respaldo de que puedes usar esa dirección. El SII pide «respaldos del uso del domicilio» y no publica hoy una lista cerrada.', 'Una ficha del SII de 2010 da estos ejemplos: si es propia, el certificado de dominio vigente, el certificado de avalúo o la escritura; si es arrendada, el contrato de arriendo a tu nombre; si te la prestan, una autorización del dueño o del arrendatario firmada ante notario, con copia de su cédula.', 'Para vender (primera categoría) el formulario pide además en qué calidad usas la dirección (propia, arrendada o cedida), el RUT del dueño y el rol de avalúo; si es arrendada, también el monto del arriendo.'],
+            como: ['En Mi SII, «Trámites en línea» → «Actualización de Información» → «Actualizar domicilio».', 'Para cambiar la dirección, agrega la nueva y elimina la antigua.', 'Adjunta el documento y guarda el certificado que te llega por correo.'],
+            ojo: ['El botón «Modificar» solo cambia el tipo de domicilio, no la dirección.', 'Según esa ficha de 2010, no sirve un contrato de arriendo que prohíba usar el inmueble para actividades comerciales, y si emites facturas el contrato debe estar firmado ante notario.', 'Si el contrato de la dirección vence, anota la fecha: el domicilio tiene que seguir siendo válido.'],
             demora: 'Minutos en línea. Puede quedar en revisión.',
-            fuentes: [fuente('ct', 'art. 68')]
+            fuentes: [fuente('ct', 'art. 68'), fuente('guiaModif'), fuente('reqInicio'), fuente('faqInicio', 'actualizada el 08-05-2025'), fuente('fichaDomicilio')]
         },
         {
             id: 'regimen', titulo: 'Tu régimen tributario',
@@ -78,10 +89,10 @@
             que: 'La forma en que tu negocio paga el impuesto a la renta. Para una pyme existen el Régimen Pro Pyme General y el Pro Pyme Transparente (en este, la empresa no paga impuesto de primera categoría y tú tributas directo en tu impuesto personal).',
             porque: 'Define cuánto pagas por adelantado cada mes en el F29 (el PPM). En el Régimen Pro Pyme el PPM es 0,25 % de tus ventas el año en que inicias, y sigue en 0,25 % si el año anterior vendiste hasta 50.000 UF. Si al iniciar no eliges otro régimen y cumples los requisitos (capital inicial de hasta 85.000 UF e ingresos promedio de hasta 75.000 UF), quedas en Pro Pyme por el solo ministerio de la ley y el SII lo informa en Mi SII. Para cambiarte de régimen, el aviso se da entre el 1 de enero y el 30 de abril.',
             necesitas: ['Tu clave.'],
-            como: ['Revisa en Mi SII qué régimen tienes registrado.', 'Si quieres cambiarlo, anota en tu calendario la ventana del 1 de enero al 30 de abril.'],
+            como: ['Para ver tu régimen: en Mi SII, «Datos personales y tributarios» → «Características del contribuyente». También está la «Consulta de Régimen Tributario» en sii.cl.', 'Para cambiarlo: «Servicios online» → «Peticiones Administrativas y Otras Solicitudes» → «Regímenes Tributarios», entre el 1 de enero y el 30 de abril. Anota esa ventana en tu calendario.'],
             ojo: ['Esta guía no te recomienda un régimen: depende de tus otros ingresos. Si dudas, pregúntale al SII por escrito.'],
             demora: 'Revisarlo, minutos. Cambiarlo, solo entre enero y abril.',
-            fuentes: [fuente('lir', 'art. 14 letra D, números 1, 3, 5, 7 y 8')]
+            fuentes: [fuente('lir', 'art. 14 letra D, números 1, 3, 5, 7 y 8'), fuente('regimenes'), fuente('ayudaNuevos')]
         },
         {
             id: 'documento', titulo: 'Un documento por cada venta: boleta o factura',
@@ -101,9 +112,9 @@
             porque: 'En ventas presenciales (local o terreno) hay que entregarle a tu cliente la boleta impresa o virtual: si te paga en efectivo o por transferencia, la boleta; si te paga con tarjeta u otro medio electrónico, la boleta o el comprobante de pago, según tu sistema. Virtual es, por ejemplo, por correo, SMS, mensajería, foto o código QR, y debes poder mostrarla si el SII la pide en terreno. Esta regla rige para todos desde el 1 de marzo de 2026. Las boletas electrónicas se pueden entregar impresas o virtuales, también en ventas por internet. Cuando te pagan con tarjeta, el comprobante de pago (voucher) tiene valor de boleta, en las condiciones que fija el SII, y también hay que entregarlo.',
             necesitas: ['La boleta electrónica habilitada (paso anterior).'],
             como: ['Emite la boleta en el sistema gratuito del SII, en su sitio o en su app.', 'Pon el monto total con IVA incluido.', 'Si tu cliente no quiere dar su RUT, se usa el RUT genérico 66.666.666-6.'],
-            ojo: ['No supongas que el comprobante de tu pasarela de pago por internet vale como boleta: depende de las condiciones del SII. Si tienes dudas, pregúntale por escrito y, mientras tanto, emite tú la boleta de cada venta.', 'No entregar la boleta o el comprobante tiene sanción (art. 97 N° 10 del Código Tributario, según la Res. 53 de 2025).'],
+            ojo: ['Si vendes por internet y te pagan con tarjeta a través de una pasarela, su comprobante puede valer como boleta: la Res. 176 de 2020 incluye los sistemas del operador de pagos para ventas por internet. Para eso el comprobante debe traer, entre otros datos, tu RUT, tu nombre, tu domicilio, el IVA por separado y la leyenda «Válido como Boleta». Revisa el que manda tu pasarela; si no los trae, emite tú la boleta.', 'Las transferencias bancarias no cuentan como pago electrónico para esto: por ellas siempre se emite boleta. Si te pagan una parte con tarjeta y otra de otra forma, la boleta es por esa otra parte.', 'Si emitiste por error boleta y comprobante por la misma venta, se anula con una nota de crédito electrónica antes del F29.', 'No entregar la boleta o el comprobante tiene sanción (art. 97 N° 10 del Código Tributario, según la Res. 53 de 2025).'],
             demora: 'Un minuto por venta.',
-            fuentes: [fuente('res53'), fuente('faqRes53', 'actualizada el 10-11-2026'), fuente('res74', 'letras F y G'), fuente('faqVoucher', 'actualizada el 27-04-2023'), fuente('iva', 'art. 54')]
+            fuentes: [fuente('res53'), fuente('faqRes53', 'actualizada el 10-11-2026'), fuente('res74', 'letras F y G'), fuente('faqVoucher', 'actualizada el 27-04-2023'), fuente('res176', 'letras A, B y E, y resolutivo 2°'), fuente('iva', 'art. 54')]
         },
         {
             id: 'sin-boleta', titulo: 'Si ya vendiste sin boleta',
@@ -123,9 +134,9 @@
             porque: 'El plazo general es el día 12 del mes siguiente. El día 20 es solo para quien declara y paga en sii.cl y además es de primera categoría «Facturador Electrónico», o de segunda categoría con boletas de honorarios electrónicas. Si no tienes movimiento o no te corresponde pagar, el plazo es el día 28. Si el último día cae en sábado, domingo o festivo, se corre al primer día hábil siguiente.',
             necesitas: ['Tus ventas del mes (boletas y facturas) y tus compras con factura.', 'Tu clave.'],
             como: ['En sii.cl, entra a la declaración mensual (F29).', 'Revisa la propuesta del SII con tus documentos del mes.', 'Declara y paga, o declara sin movimiento si no vendiste.'],
-            ojo: ['Si no estás seguro de tener factura electrónica autorizada, usa el plazo más temprano: el día 12.'],
+            ojo: ['Si no estás seguro de tener factura electrónica autorizada, usa el plazo más temprano: el día 12.', 'El plazo que calcula esta guía es para pagar en línea. Si pagas con mandato a tu banco (PEC), el Calendario Tributario del SII puede darte un día antes.'],
             demora: 'Con la propuesta del SII, unos minutos.',
-            fuentes: [fuente('faqF29', 'actualizada el 17-06-2025'), fuente('ct', 'art. 10')]
+            fuentes: [fuente('faqF29', 'actualizada el 17-06-2025'), fuente('ct', 'art. 10'), fuente('calendario', 'diciembre de 2026')]
         },
         {
             id: 'calendario', titulo: 'Tu calendario',
@@ -133,10 +144,10 @@
             que: 'Una sola lista con tus fechas: el F29 de cada mes, la declaración de renta en abril, la ventana para cambiar de régimen (1 de enero al 30 de abril), el término de tus contratos (como el del domicilio) y las fechas para insistir en tus consultas al SII.',
             porque: 'Las declaraciones anuales de renta se presentan en abril de cada año (art. 69 de la Ley de la Renta). El día exacto lo fija el calendario del SII de cada año.',
             necesitas: ['Las fechas de tus contratos y consultas.'],
-            como: ['Anota tu plazo del F29 (paso anterior) como recordatorio mensual.', 'Anota abril para la renta y las fechas de tus contratos.'],
+            como: ['Anota tu plazo del F29 (paso anterior) como recordatorio mensual.', 'Revisa el día exacto de cada mes y de la renta en el Calendario Tributario de sii.cl.', 'Anota abril para la renta y las fechas de tus contratos.'],
             ojo: [],
             demora: 'Diez minutos, una vez.',
-            fuentes: [fuente('lir', 'art. 69 y art. 14 letra D')]
+            fuentes: [fuente('lir', 'art. 69 y art. 14 letra D'), fuente('calendario')]
         },
         {
             id: 'respaldos', titulo: 'Tus respaldos',
