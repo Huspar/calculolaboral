@@ -749,4 +749,34 @@ caso('Ley 21.719: se guarda cifrada junto a la empresa, editar la empresa la con
     assert.ok(malo.json.errores.correoPrivacidad && malo.json.errores.solicitudesArcop);
 });
 
+caso('preferencias del menú: se guardan con la empresa, sobreviven a editarla y no se cuelan en empresa', async () => {
+    const m = montar();
+    const s = await m.entrar('menu@ejemplo.cl');
+    // Sin empresa no hay dónde guardarlas
+    let r = await escribir(m, { metodo: 'PUT', query: { ruta: 'preferencias' }, cookie: s.cookie, body: { preferencias: { herramientas: 'on' } } });
+    assert.strictEqual(r.statusCode, 409);
+    await m.datos.guardarEmpresa(s.cuenta, EMPRESA);
+    let e = await m.datos.estado(s.cuenta);
+    assert.deepStrictEqual(e.preferencias, {});
+    r = await escribir(m, { metodo: 'PUT', query: { ruta: 'preferencias' }, cookie: s.cookie, body: { preferencias: { herramientas: 'off' } } });
+    assert.strictEqual(r.statusCode, 200);
+    assert.deepStrictEqual(r.json.preferencias, { herramientas: 'off' });
+    // Un valor fuera de la lista se rechaza
+    r = await escribir(m, { metodo: 'PUT', query: { ruta: 'preferencias' }, cookie: s.cookie, body: { preferencias: { herramientas: 'todas' } } });
+    assert.strictEqual(r.statusCode, 400);
+    assert.ok(r.json.errores.herramientas);
+    // Sin el encabezado propio no se escribe
+    r = await pedir(m.rutas, { metodo: 'PUT', query: { ruta: 'preferencias' }, headers: { cookie: s.cookie, 'content-type': 'application/json' }, body: { preferencias: { herramientas: 'on' } } });
+    assert.strictEqual(r.statusCode, 403);
+    // Editar la empresa no las borra
+    await m.datos.guardarEmpresa(s.cuenta, Object.assign({}, EMPRESA, { comuna: 'Padre Las Casas' }));
+    e = await m.datos.estado(s.cuenta);
+    assert.deepStrictEqual(e.preferencias, { herramientas: 'off' });
+    assert.ok(!('preferencias' in e.empresa), 'no se mezclan con los datos de la empresa');
+    assert.strictEqual(e.empresa.comuna, 'Padre Las Casas');
+    // Van en el respaldo
+    const x = await m.datos.exportar(s.cuenta);
+    assert.deepStrictEqual(x.archivo.preferencias, { herramientas: 'off' });
+});
+
 pendientes.then(() => console.log('\n' + ok + ' pruebas correctas' + (process.exitCode ? ' (hay fallas)' : '')));
