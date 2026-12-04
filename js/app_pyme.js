@@ -217,7 +217,7 @@
             if (sinSesion(r)) return;
             if (!r.ok) {
                 chk.checked = !si;
-                mensaje(msg, 'error', r.estado === 403 ? 'Tu rol en este estudio no permite cambiar el menú de esta empresa.' : ((r.datos && r.datos.error) || 'No pudimos guardar el cambio. Intenta de nuevo.'));
+                mensaje(msg, 'error', (r.datos && r.datos.codigo === 'sin_permiso') ? 'Tu rol en este estudio no permite cambiar el menú de esta empresa.' : ((r.datos && r.datos.error) || 'No pudimos guardar el cambio. Intenta de nuevo.'));
                 return;
             }
             estado.preferencias = r.datos.preferencias;

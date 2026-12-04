@@ -11,7 +11,7 @@ Flujo de caja, Cobranzas, Cuentas por pagar, Conciliación bancaria y Mi Contado
 - **«Descargar mis datos»:** no los incluye.
 - **«Eliminar mi cuenta»:** no los borra; quedan en ese navegador.
 - **Sin cifrar:** el resto del asistente se cifra antes de guardarse; esto queda en claro en el disco del usuario.
-- **Política de Privacidad, sección 7:** dice que el sitio usa `localStorage` solo para preferencias de visualización. Datos de clientes y montos de facturas no calzan con ese texto.
+- **Política de Privacidad, sección 10 (Asistente Laboral Pyme):** dice que se guarda en la base de datos «la información que ingreses» y lista qué se cifra. Las finanzas no están en esa lista y no van a la base. La sección 7 (sitio general) dice además que `localStorage` se usa solo para preferencias de visualización.
 - **No se puede medir:** desde Neon no hay forma de saber cuántas cuentas usan estas secciones ni cuántas perderían datos.
 
 Lo que hoy se guarda por empresa:
@@ -44,15 +44,17 @@ CREATE TABLE IF NOT EXISTS finanzas (
 
 ### Servidor (sin funciones nuevas en Vercel)
 Dentro de `api/pyme/[ruta].js`, en `api/_pyme/datos.js`:
-- `GET /api/pyme/finanzas?periodo=AAAA-MM`: devuelve ese mes y la fila `base`.
-- `PUT /api/pyme/finanzas { periodo, datos }`: reemplaza ese mes, con validación de forma y tope de tamaño.
+- `GET /api/pyme/finanzas?desde=AAAA-MM&hasta=AAAA-MM`: devuelve la fila `base`, los meses del rango (máximo 12) y `usaFinanzas`.
+- `PUT /api/pyme/finanzas { periodo, datos, actualizado }`: reemplaza ese mes (o `base`), con validación de forma, tope de tamaño y el control de la fecha `actualizado` para no pisar cambios de otro dispositivo.
 - **Permisos:** `ver` para leer y `ficha_editar` para escribir, declarados en `permisos.js` (la prueba de permisos lo exige).
 - **Escrituras:** pasan por el límite por hora de la cuenta. El navegador junta los cambios y guarda unos segundos después de cada uno, como la Suite (2,5 s, máximo una vez cada 15 s).
 - **Respaldo y actividad:** «Descargar mis datos» incluye todas las filas. La actividad registra subir una cartola o cerrar un mes, nunca montos.
 
 ### Navegador (`js/pyme_finanzas.js`)
-- `leerAlmacenRaiz` y `guardarAlmacenRaiz` pasan a leer y escribir por la API. Hoy son las dos únicas puertas al almacenamiento, así que el resto del archivo casi no cambia.
-- Mientras carga un mes se muestra «Cargando…». Si falla el guardado, se avisa y se reintenta.
+- **Las lecturas hoy son instantáneas** y varias corren en cada cambio de pantalla (`actualizarInsigniasYBanner`, `tieneDatos` del menú). Por eso no basta con cambiar `leerAlmacenRaiz` y `guardarAlmacenRaiz`: se carga una copia en memoria antes de dibujar y todo lee de esa copia.
+- **Qué se carga:** al entrar a la empresa, la fila `base` y los meses que mira el flujo de caja (el actual y los 5 anteriores), con un `GET /api/pyme/finanzas?desde=AAAA-MM&hasta=AAAA-MM`. Un mes más antiguo se pide al abrirlo. Para el menú, el servidor responde además si la empresa tiene alguna fila (`usaFinanzas`), sin leer todo.
+- **Al guardar,** se cambia la copia en memoria al instante y se manda el mes al servidor. Si falla, se avisa y se reintenta.
+- **Dos dispositivos con el mismo mes abierto:** cada fila lleva su fecha `actualizado`. El PUT la manda de vuelta; si en Neon hay una más nueva, responde 409 y la pantalla dice «Este mes cambió en otro dispositivo», con la opción de recargar. Así no se pisa una cartola subida en otro lado.
 - El ejemplo sigue en memoria, como hoy.
 
 ### Traer lo que ya está en cada navegador (una sola vez)
@@ -74,7 +76,7 @@ Mi Contador lee el cierre y el resumen F29 desde el estudio guardado en Neon (`G
 4. Puente con la Suite.
 5. Textos: Política de Privacidad (qué se guarda y dónde) y la ayuda de cada sección.
 
-Es más grande que el modo Pyme: unos 3 a 4 días de trabajo con pruebas. Los pasos 1 a 3 van juntos en una entrega, porque publicar el servidor sin la subida dejaría a cada usuario con dos copias distintas.
+Es bastante más grande que el modo Pyme (estimación gruesa: varios días de trabajo con pruebas). Los pasos 1 a 3 van juntos en una entrega, porque publicar el servidor sin la subida dejaría a cada usuario con dos copias distintas.
 
 ## 4. Decisiones del dueño
 
