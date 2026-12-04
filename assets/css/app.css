@@ -993,6 +993,10 @@ a.cal-ev:hover { filter: brightness(0.97); }
 
 /* Primer uso: sin empresa o sin trabajadores el menú muestra solo lo necesario para el primer cierre */
 .app-arranque [data-mas] { display: none !important; }
+/* Modo Pyme: sin las herramientas de negocio y contador; en la barra del celular, Plazos en vez de Caja */
+.app-modo-pyme [data-mas] { display: none !important; }
+[data-solo-pyme] { display: none !important; }
+.app-modo-pyme [data-solo-pyme] { display: flex !important; }
 .app-barra .solo-arranque { display: none; }
 @media screen and (max-width: 900px) {
     .app-arranque .app-barra { grid-template-columns: repeat(4, minmax(0, 1fr)); }

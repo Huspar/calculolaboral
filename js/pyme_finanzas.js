@@ -1145,6 +1145,27 @@
             return resolverPuenteContable(est && est.empresa, periodo, leerSuiteLocalStorage(), local);
         }
 
+        // ¿La empresa ya usa las herramientas de negocio? Lee sin crear ni guardar nada (el menú en modo Pyme las oculta si no)
+        function tieneDatos() {
+            var est = app.getEstado();
+            if (!est || app.esEjemplo()) return false;
+            var emp = leerAlmacenRaiz()[claveEmpresa()];
+            if (emp) {
+                var lleno = function (o) { return !!o && Object.keys(o).some(function (k) { return typeof o[k] === 'string' && o[k].trim() !== ''; }); };
+                if (lleno(emp.estudio)) return true;
+                if (emp.cuentaCobro && lleno(Object.assign({}, emp.cuentaCobro, { tipoCuenta: '' }))) return true;
+                var pers = emp.periodos || {};
+                var usado = Object.keys(pers).some(function (k) {
+                    var per = pers[k] || {};
+                    var pl = per.puenteLocal || {};
+                    return (per.cobranzas || []).length > 0 || (per.pagos || []).length > 0 || (per.movimientos || []).length > 0 ||
+                        entero(per.saldoInicialManual) !== 0 || per.ultimoSaldoCartola != null || !!pl.cerradoTributario;
+                });
+                if (usado) return true;
+            }
+            try { return estaCerrado(app.getPeriodo()); } catch (e) { return false; }
+        }
+
         function estaCerrado(periodo) {
             if (!app.getEstado()) return false;
             return !!puenteDePeriodo(periodo || app.getPeriodo()).cerradoTributario;
@@ -3096,6 +3117,7 @@
             actualizarInsigniasYBanner: actualizarInsigniasYBanner,
             redibujarVistaActiva: redibujarVistaActiva,
             estaCerrado: estaCerrado,
+            tieneDatos: tieneDatos,
             limpiarEjemplo: limpiarEjemplo
         };
     }

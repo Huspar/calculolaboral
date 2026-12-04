@@ -30,7 +30,7 @@ gtag('js', new Date());
     gtag('config', 'G-9Y03F1WB8J', Object.assign({ send_page_view: false }, esInterno ? { traffic_type: 'internal' } : {}));
 })();
 </script>
-<link rel="stylesheet" href="/assets/css/app.css?v=1.42.0">
+<link rel="stylesheet" href="/assets/css/app.css?v=1.43.0">
 <link rel="stylesheet" href="/assets/css/polish.css?v=1.0.1">
 </head>
 <body class="app-body">
@@ -59,7 +59,7 @@ gtag('js', new Date());
 <ul class="entrada-puntos">
 <li><span class="material-icons" aria-hidden="true">check_circle</span><span>Calcula sueldos, Previred y el archivo para Mi DT en pocos pasos.</span></li>
 <li><span class="material-icons" aria-hidden="true">check_circle</span><span>Recibe alertas claras de contratos, licencias y plazos antes de que venzan.</span></li>
-<li><span class="material-icons" aria-hidden="true">check_circle</span><span>Ordena cobros, pagos a proveedores y la caja real del mes.</span></li>
+<li><span class="material-icons" aria-hidden="true">check_circle</span><span>Arma contratos, anexos y documentos laborales con los datos de tu equipo.</span></li>
 </ul>
 <div id="pm-entrada-nota" class="lq-aviso lq-aviso-info" role="status" hidden><span class="material-icons" aria-hidden="true">info</span><p></p></div>
 <form id="pm-entrar-form" novalidate>
@@ -81,14 +81,14 @@ gtag('js', new Date());
 <section class="entrada-caja-demo" aria-labelledby="pm-demo-titulo">
 <span class="entrada-demo-etiqueta"><span class="material-icons" aria-hidden="true" style="font-size:15px">play_circle</span>Demo en 1 clic · Sin registro</span>
 <h2 id="pm-demo-titulo" class="entrada-demo-titulo">Prueba la empresa ficticia ahora</h2>
-<p class="entrada-demo-sub">Recorre <strong>Panadería Los Aromos SpA</strong> con 6 meses de caja, facturas por cobrar y pagar, cartola bancaria y sueldos listos.</p>
+<p class="entrada-demo-sub">Recorre <strong>Panadería Los Aromos SpA</strong> con sueldos del mes, contratos, vacaciones y avisos listos, más su caja y facturas de ejemplo.</p>
 <div class="entrada-perfil-lista">
 <button type="button" class="entrada-perfil-card" id="pm-demo-dueno">
 <span class="entrada-perfil-ico"><span class="material-icons" aria-hidden="true">storefront</span></span>
 <span class="entrada-perfil-cuerpo">
 <strong>Entrar como Dueño Pyme</strong>
-<span>Caja del mes, cobros pendientes, pagos a proveedores y conciliación en palabras simples.</span>
-<span class="entrada-perfil-cta">Abrir flujo de caja <span class="material-icons" aria-hidden="true">arrow_forward</span></span>
+<span>Sueldos del mes, Previred, avisos de contratos y licencias, y la caja del negocio en palabras simples.</span>
+<span class="entrada-perfil-cta">Abrir el cierre del mes <span class="material-icons" aria-hidden="true">arrow_forward</span></span>
 </span>
 </button>
 <button type="button" class="entrada-perfil-card" id="pm-demo-contador">
@@ -160,6 +160,7 @@ gtag('js', new Date());
 <a href="/app/cuenta" data-ruta="cuenta" data-nav="cuenta"><span class="material-icons" aria-hidden="true">person</span>Mi cuenta</a>
 </nav>
 <div class="app-nav app-side-pie">
+<button type="button" id="app-mas-herramientas" data-solo-pyme><span class="material-icons" aria-hidden="true">add_circle_outline</span>Más herramientas</button>
 <button type="button" id="pm-opinion-abrir"><span class="material-icons" aria-hidden="true">chat</span>Tu opinión</button>
 <a href="/asistente-laboral-pyme" target="_blank" rel="noopener"><span class="material-icons" aria-hidden="true">help_outline</span>Qué incluye el asistente</a>
 <a href="/"><span class="material-icons" aria-hidden="true">arrow_back</span>Ir a calculolaboral.cl</a>
@@ -1339,6 +1340,15 @@ gtag('js', new Date());
 <p id="pm-pase-msg" class="lq-estado" role="status" style="margin-top:12px"></p>
 </div>
 </div>
+<div class="panel" id="pm-sec-menu">
+<div class="panel-head"><h2>Menú</h2></div>
+<div class="panel-cuerpo">
+<div class="lq-field pm-check"><label><input type="checkbox" id="pm-herramientas"> Mostrar las herramientas de negocio y contador</label></div>
+<p class="texto-ayuda">Agrega al menú Flujo de caja, Cobranzas, Cuentas por pagar, Conciliación bancaria, Mi Contador y Equipo del estudio. Si solo llevas los sueldos y documentos de tu equipo, puedes dejarlas ocultas: lo que ya guardaste en ellas no se borra.</p>
+<p class="texto-ayuda" id="pm-herramientas-ejemplo" hidden>En el ejemplo se muestran todas.</p>
+<p id="pm-herramientas-estado" class="lq-estado" role="status"></p>
+</div>
+</div>
 <div class="panel" id="pm-sec-avisos">
 <div class="panel-head"><h2>Avisos por correo</h2></div>
 <div class="panel-cuerpo">
@@ -1794,6 +1804,7 @@ gtag('js', new Date());
 <a href="/app/trabajadores" data-ruta="trabajadores" data-nav="trabajadores"><span class="material-icons" aria-hidden="true">group</span><span>Equipo</span></a>
 <a href="/app/liquidaciones" data-ruta="liquidaciones" data-nav="liquidaciones"><span class="material-icons" aria-hidden="true">receipt_long</span><span>Sueldos</span></a>
 <a href="/app/flujo-caja" data-ruta="flujo-caja" data-nav="flujo-caja" data-mas><span class="material-icons" aria-hidden="true">account_balance_wallet</span><span>Caja</span></a>
+<a href="/app/calendario" data-ruta="calendario" data-nav="calendario" data-solo-pyme><span class="material-icons" aria-hidden="true">calendar_month</span><span>Plazos</span></a>
 <button type="button" id="app-mas" aria-controls="app-side" aria-expanded="false"><span class="material-icons" aria-hidden="true">more_horiz</span><span>Más</span></button>
 </nav>
 </div>
@@ -1948,13 +1959,13 @@ gtag('js', new Date());
 <script src="/js/kit_zip_engine.js?v=1.0.0"></script>
 <script src="/js/finiquito_docx.js?v=1.3.0"></script>
 <script src="/js/print_brand.js?v=1.3.0"></script>
-<script src="/js/pyme_finanzas.js?v=1.4.4"></script>
+<script src="/js/pyme_finanzas.js?v=1.5.0"></script>
 <script src="/js/pyme_cumplimiento.js?v=1.0.0"></script>
 <script src="/js/pyme_datos_ley.js?v=1.5.0"></script>
 <script src="/js/ruta_sii_pasos.js?v=1.4.1"></script>
 <script src="/js/pyme_ruta_sii.js?v=1.3.0"></script>
 <script src="/js/pyme_equipo_ui.js?v=1.1.0"></script>
 <script src="/js/checkout_consent.js?v=1.6.0" defer></script>
-<script src="/js/app_pyme.js?v=1.53.0" defer></script>
+<script src="/js/app_pyme.js?v=1.54.0" defer></script>
 </body>
 </html>

@@ -182,6 +182,35 @@
         navegar(a.getAttribute('data-ruta'), { query: a.getAttribute('data-query') || '' });
     });
 
+    // Menú en modo Pyme: por defecto se ve lo laboral; «Negocio y contador» y «Equipo del estudio» se activan en Mi cuenta.
+    // Preferencia en este navegador: 'on', 'off' o sin elegir (entonces se activa sola si la cuenta ya las usa)
+    var KEY_HERRAMIENTAS = 'cl_pyme_herramientas';
+    var RUTAS_HERRAMIENTAS = ['flujo-caja', 'cobranzas', 'pagos', 'conciliacion', 'mi-contador', 'equipo'];
+    function preferenciaHerramientas() {
+        try { var v = window.localStorage.getItem(KEY_HERRAMIENTAS); return v === 'on' || v === 'off' ? v : ''; } catch (e) { return ''; }
+    }
+    function recordarHerramientas(si) { try { window.localStorage.setItem(KEY_HERRAMIENTAS, si ? 'on' : 'off'); } catch (e) { /* sin almacenamiento */ } }
+    function herramientasVisibles() {
+        if (!estado) return false;
+        if (estado.ejemplo) return true;
+        var pref = preferenciaHerramientas();
+        if (pref) return pref === 'on';
+        if ((estado.empresas || []).length > 1 || listaEstudios.length > 1) return true;
+        return !!(finanzasUI && finanzasUI.tieneDatos && finanzasUI.tieneDatos());
+    }
+    function dibujarHerramientas() {
+        var chk = $('pm-herramientas'), visibles = herramientasVisibles();
+        if (chk) { chk.checked = visibles; chk.disabled = !!estado.ejemplo; }
+        var nota = $('pm-herramientas-ejemplo');
+        if (nota) nota.hidden = !estado.ejemplo;
+    }
+    function cambiarHerramientas(si, mensaje) {
+        recordarHerramientas(si);
+        dibujarRuta();
+        var msg = $('pm-herramientas-estado');
+        if (msg && mensaje) msg.textContent = mensaje;
+    }
+
     function dibujarRuta() {
         if (!estado) return;
         var partes = rutaActual().split('/'), base = partes[0] || '';
@@ -196,10 +225,16 @@
         Array.prototype.forEach.call(document.querySelectorAll('[data-nav]'), function (a) {
             if (a.getAttribute('data-nav') === navActivo) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
         });
-        if (['', 'trabajadores', 'flujo-caja', 'liquidaciones'].indexOf(base) < 0) $('app-mas').setAttribute('aria-current', 'page'); else $('app-mas').removeAttribute('aria-current');
         document.title = TITULOS[vista] + ' · Asistente Laboral Pyme';
         // Sin empresa o sin trabajadores el menú se queda con lo del primer cierre; lo demás aparece al tener datos
-        $('pm-panel').classList.toggle('app-arranque', !estado.empresa || !(estado.trabajadores || []).length);
+        var arranque = !estado.empresa || !(estado.trabajadores || []).length;
+        $('pm-panel').classList.toggle('app-arranque', arranque);
+        // Modo Pyme: sin las herramientas de negocio y contador, salvo que se esté en una de ellas
+        var modoPyme = !arranque && !herramientasVisibles() && RUTAS_HERRAMIENTAS.indexOf(base) < 0;
+        $('pm-panel').classList.toggle('app-modo-pyme', modoPyme);
+        var enBarra = arranque ? ['', 'trabajadores', 'liquidaciones'] : modoPyme ? ['', 'trabajadores', 'liquidaciones', 'calendario'] : ['', 'trabajadores', 'flujo-caja', 'liquidaciones'];
+        if (enBarra.indexOf(base) < 0) $('app-mas').setAttribute('aria-current', 'page'); else $('app-mas').removeAttribute('aria-current');
+        dibujarHerramientas();
         if (finanzasUI) finanzasUI.actualizarInsigniasYBanner();
         if (datosLeyUI) datosLeyUI.actualizarInsignia();
         if (vista === 'inicio') dibujarInicio();
@@ -258,6 +293,14 @@
     }
     $('app-menu').addEventListener('click', function () { if ($('pm-panel').classList.contains('menu-abierto')) cerrarMenu(); else abrirMenu($('app-menu')); });
     $('app-mas').addEventListener('click', function () { abrirMenu($('app-mas')); });
+    $('pm-herramientas').addEventListener('change', function () {
+        cambiarHerramientas(this.checked, this.checked ? 'Listo: el menú muestra Negocio y contador y Equipo del estudio.' : 'Listo: el menú queda con lo laboral. Puedes volver a activarlas aquí cuando quieras.');
+    });
+    $('app-mas-herramientas').addEventListener('click', function () {
+        navegar('cuenta');
+        var sec = $('pm-sec-menu');
+        if (sec) { sec.scrollIntoView({ block: 'center' }); $('pm-herramientas').focus({ preventScroll: true }); }
+    });
     $('app-cerrar').addEventListener('click', function () { cerrarMenu(); });
     $('app-velo').addEventListener('click', function () { cerrarMenu(); });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && $('pm-panel').classList.contains('menu-abierto')) cerrarMenu(); });
@@ -495,7 +538,7 @@
             return;
         }
         if (vistaActual === 'mi-portal') {
-            navegar(perfilDemo === 'contador' ? 'mi-contador' : 'flujo-caja', { reemplazar: true });
+            navegar(perfilDemo === 'contador' ? 'mi-contador' : '', { reemplazar: true });
             return;
         }
         if (finanzasUI) finanzasUI.redibujarVistaActiva();
@@ -535,7 +578,7 @@
             return cargar();
         }).then(function () {
             actualizarBarraPerfilDemo();
-            if (rutaDestino) navegar(rutaDestino, { reemplazar: true });
+            if (typeof rutaDestino === 'string') navegar(rutaDestino, { reemplazar: true });
         }).catch(function () {
             ejemplo = null;
             recordarEjemplo(false);
@@ -573,8 +616,8 @@
         mostrar('cargando');
         arrancar();
     }
-    if ($('pm-ejemplo')) $('pm-ejemplo').addEventListener('click', function () { entrarEjemplo('dueno', 'flujo-caja'); });
-    if ($('pm-demo-dueno')) $('pm-demo-dueno').addEventListener('click', function () { entrarEjemplo('dueno', 'flujo-caja'); });
+    if ($('pm-ejemplo')) $('pm-ejemplo').addEventListener('click', function () { entrarEjemplo('dueno', ''); });
+    if ($('pm-demo-dueno')) $('pm-demo-dueno').addEventListener('click', function () { entrarEjemplo('dueno', ''); });
     if ($('pm-demo-contador')) $('pm-demo-contador').addEventListener('click', function () { entrarEjemplo('contador', 'mi-contador'); });
     if ($('pm-demo-trabajador')) $('pm-demo-trabajador').addEventListener('click', function () { entrarEjemplo('trabajador', 'mi-portal'); });
     if ($('pm-ver-dueno')) $('pm-ver-dueno').addEventListener('click', function () { cambiarPerfilDemo('dueno'); });
@@ -5105,7 +5148,7 @@ function dibujarEquipo() {
         if (demoParam) {
             var qPerf = qs.get('perfil');
             var pDemo = (demoParam === 'trabajador' || qPerf === 'trabajador') ? 'trabajador' : (demoParam === 'contador' || qPerf === 'contador') ? 'contador' : 'dueno';
-            var rDemo = pDemo === 'trabajador' ? 'mi-portal' : pDemo === 'contador' ? 'mi-contador' : 'flujo-caja';
+            var rDemo = pDemo === 'trabajador' ? 'mi-portal' : pDemo === 'contador' ? 'mi-contador' : '';
             entrarEjemplo(pDemo, rDemo);
             return;
         }

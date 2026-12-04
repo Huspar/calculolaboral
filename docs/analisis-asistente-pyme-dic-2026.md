@@ -177,12 +177,20 @@ Para los conteos de Neon: el dueño copia la cadena de `production` al portapape
 
 Es una propuesta para que el dueño elija.
 
-**Estado (4-dic-2026):** A2 y A6 quedaron hechos en la rama `claude/asistente-a2-a6`, sin publicar:
+**Estado (4-dic-2026):** A2 y A6 están publicados en main (commit `ece374e`):
 - Al agregar el primer trabajador, la pantalla baja a su liquidación con instrucciones.
 - «Marcar emitida» está junto a «Guardar el mes» y explica qué significa «emitida».
 - Al guardar y al emitir, la app dice cuál es el paso siguiente.
 - Si se marca desde la lista con el editor abierto, guardar ya no borra la marca.
 - El aviso de la Ley Karin pasa a advertencia y el del anexo de la Ley 21.719 queda como información hasta el 15-jul-2027.
+
+A1 quedó hecho en la rama `claude/asistente-modo-pyme`, sin publicar:
+- El menú abre en modo Pyme, con 11 secciones laborales. Quedan ocultos «Negocio y contador» (Flujo de caja, Cobranzas, Cuentas por pagar, Conciliación bancaria y Mi Contador) y «Equipo del estudio».
+- Se activan en Mi cuenta → Menú, o con «Más herramientas» al pie del menú. La preferencia queda guardada en el navegador.
+- Sin preferencia elegida, se muestran solas si la cuenta ya tiene más de una empresa, pertenece a varios estudios o guardó datos de finanzas en ese navegador. El ejemplo las muestra todas.
+- Entrar por un enlace a una de esas secciones las muestra mientras se está ahí.
+- En el celular, la barra inferior muestra «Plazos» (Calendario) en vez de «Caja».
+- El ejemplo del dueño abre el Cierre del mes, no el flujo de caja. La entrada y la tarjeta del dueño hablan de sueldos y documentos.
 
 ---
 
