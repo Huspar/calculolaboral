@@ -285,9 +285,10 @@ http.createServer(async (req, res) => {
             adaptar(res); return await studioProxy(req, res);
         }
         if (url.pathname === '/api/unlock') {
-            // La misma funcion de produccion, con el pequeño adaptador de Vercel (res.status / res.json)
+            // El mismo enrutador de produccion (vercel.json reescribe /api/unlock a /api/tienda?tienda=unlock), con el pequeño adaptador de Vercel
             req.body = await leerCuerpo(req);
-            adaptar(res); return require("../api/unlock")(req, res);
+            req.query = Object.assign(Object.fromEntries(url.searchParams), { tienda: 'unlock' });
+            adaptar(res); return require('../api/tienda')(req, res);
         }
         if (SANDBOX && url.pathname === '/api/flow-return') {
             // Flow vuelve al comprador aqui con el token. Antes se hace la llamada de confirmacion que en produccion hace Flow (servidor a servidor).
@@ -296,7 +297,8 @@ http.createServer(async (req, res) => {
             const falso = { statusCode: 200, headers: {}, setHeader() {}, status(c) { this.statusCode = c; return this; }, end() { return this; } };
             await require('../api/flow-confirm')({ method: 'POST', body: req.body, query: req.query, headers: {} }, falso);
             console.log('[flow sandbox] flow-confirm respondio ' + falso.statusCode + ' (200 = pase registrado en la cuenta de memoria)');
-            return require('../api/flow-return')(req, adaptar(res));
+            req.query.tienda = 'flow-return';
+            return require('../api/tienda')(req, adaptar(res));
         }
         if (url.pathname === '/__dev/flow') {
             const p = pagosDev[url.searchParams.get('token')];

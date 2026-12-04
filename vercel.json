@@ -20,6 +20,10 @@
     { "source": "/:page.html", "destination": "/:page", "permanent": true }
   ],
   "rewrites": [
+    { "source": "/api/checkout", "destination": "/api/tienda?tienda=checkout" },
+    { "source": "/api/download", "destination": "/api/tienda?tienda=download" },
+    { "source": "/api/flow-return", "destination": "/api/tienda?tienda=flow-return" },
+    { "source": "/api/unlock", "destination": "/api/tienda?tienda=unlock" },
     { "source": "/app/:ruta*", "destination": "/app" },
     { "source": "/itau", "destination": "/api/go?p=itau" },
     { "source": "/itau-informe", "destination": "/api/go?p=itau-informe" },

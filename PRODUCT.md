@@ -50,7 +50,7 @@ Primera versión del software en `/app` (confirmado 13-oct-2026): además de lo 
 
 Fuera de alcance: declarar o pagar cotizaciones (Previred), Libro de Remuneraciones, cartas del art. 160, asesoría legal, varias empresas por cuenta (preparado, no construido).
 
-Técnicas: sitio estático HTML + Tailwind en Vercel (plan Hobby, máximo 12 funciones; el asistente usa una sola, `api/pyme/[ruta].js`), Neon Postgres en São Paulo, Resend para correos, Flow para pagos, Cloudflare delante. Sin framework de frontend.
+Técnicas: sitio estático HTML + Tailwind en Vercel (plan Hobby, máximo 12 funciones y hoy se usan 9; el asistente usa una sola, `api/pyme/[ruta].js`), Neon Postgres en São Paulo, Resend para correos, Flow para pagos, Cloudflare delante. Sin framework de frontend.
 
 ## Brand Commitments
 

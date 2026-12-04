@@ -329,7 +329,9 @@ caso('api/flow-confirm ignora un pago de pase con monto distinto o sin pagar', a
     assert.strictEqual(m.almacen._estado.pases.length, 0);
 });
 caso('api/flow-return lleva de vuelta al asistente según el resultado del pago de un pase', async () => {
-    const volver = require('../api/flow-return');
+    // Por el enrutador de la tienda, como llega en producción tras la reescritura de vercel.json
+    const tienda = require('../api/tienda');
+    const volver = (req, res) => tienda(Object.assign(req, { query: Object.assign({}, req.query, { tienda: 'flow-return' }) }), res);
     const casos = [[{ status: 2, amount: 59990, commerceOrder: 'P12-1-a', flowOrder: 123 }, '/app/cuenta?pase=ok&o=123'], [{ status: 1, amount: 59990, commerceOrder: 'P12-1-a', flowOrder: 123 }, '/app/cuenta?pase=pendiente'], [{ status: 3, amount: 59990, commerceOrder: 'P12-1-a', flowOrder: 123 }, '/app/cuenta?pase=rechazado']];
     for (const [st, destino] of casos) {
         const env = entorno(st);
@@ -337,7 +339,8 @@ caso('api/flow-return lleva de vuelta al asistente según el resultado del pago 
     }
 });
 caso('api/checkout no vende el pase: exige comprar desde la cuenta', async () => {
-    const checkout = require('../api/checkout');
+    const tienda = require('../api/tienda');
+    const checkout = (req, res) => tienda(Object.assign(req, { query: { tienda: 'checkout' } }), res);
     const res = respuesta();
     await checkout({ method: 'POST', headers: { origin: 'https://calculolaboral.cl' }, body: { product: 'pyme3', email: 'a@b.cl' } }, res);
     assert.strictEqual(res.statusCode, 400);

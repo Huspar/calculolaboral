@@ -3,7 +3,7 @@
  * Entrega el zip del kit solo con un enlace firmado por el servidor tras un pago
  * confirmado por Flow (ver _flow.js). Caduca a los 30 dias.
  */
-const { PRODUCTS, verifyDownload } = require('./_flow');
+const { PRODUCTS, verifyDownload } = require('../_flow');
 
 module.exports = (req, res) => {
     const q = req.query || {};

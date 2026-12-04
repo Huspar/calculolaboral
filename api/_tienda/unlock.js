@@ -3,7 +3,7 @@
  * Confirma que un desbloqueo de generador (finiquito, contrato, informe) lo firmo
  * el servidor tras un pago verificado con Flow. Responde { ok, expiresAt }.
  */
-const { PRODUCTS, verifyDownload } = require('./_flow');
+const { PRODUCTS, verifyDownload } = require('../_flow');
 
 module.exports = (req, res) => {
     if (req.method !== 'POST') {

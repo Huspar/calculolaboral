@@ -3,7 +3,7 @@
  * Consulta el pago y redirige a /compra-exitosa con un enlace de descarga firmado,
  * o de vuelta a la pagina del producto si el pago no se completo.
  */
-const { PRODUCTS, SITE_URL, paymentStatus, downloadQuery, readToken } = require('./_flow');
+const { PRODUCTS, SITE_URL, paymentStatus, downloadQuery, readToken } = require('../_flow');
 
 function redirect(res, path) {
     res.setHeader('Location', SITE_URL + path);

@@ -2,7 +2,7 @@
  * POST /api/checkout  { product: 'blindaje' | 'datos' | 'despido' | generador, email, nombre, empresa, telefono, rubro }
  * Crea el pago en Flow y devuelve la URL a la que debe ir el comprador.
  */
-const { PRODUCTS, createPayment } = require('./_flow');
+const { PRODUCTS, createPayment } = require('../_flow');
 
 const ALLOWED_ORIGINS = new Set([
     'https://calculolaboral.cl',

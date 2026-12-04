@@ -8,7 +8,7 @@
  *   GET  /api/alertas?accion=confirmar&t=...   activa la suscripción
  *   GET  /api/alertas?accion=baja&t=...        da de baja
  *
- * Endurecido igual que api/checkout.js: CORS por lista, límite por IP,
+ * Endurecido igual que api/_tienda/checkout.js: CORS por lista, límite por IP,
  * honeypot, validación de correo, sin credenciales en el código.
  *
  * Variables de entorno: DATABASE_URL, RESEND_API_KEY, PYME_SESSION_SECRET.
