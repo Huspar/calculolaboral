@@ -73,8 +73,10 @@
         if (ejemplo) return ejemplo.api(ruta, o);
         var url = '/api/pyme/' + ruta + (o.query ? '?' + new URLSearchParams(o.query).toString() : '');
         var init = { method: o.metodo || 'GET', credentials: 'same-origin', headers: {} };
-        if (o.empresaId || empresaSel) init.headers['X-CL-Empresa'] = o.empresaId || empresaSel;   // cuentas con varias empresas: con cuál se trabaja
-        if (o.estudioId || estudioSel) init.headers['X-CL-Estudio'] = o.estudioId || estudioSel; // miembro de un estudio
+        // Con varias empresas o estudios: con cuál se trabaja. Quien pasa empresaId o estudioId (aunque sea null) fija la petición a ese contexto
+        var empH = o.empresaId !== undefined ? o.empresaId : empresaSel, estH = o.estudioId !== undefined ? o.estudioId : estudioSel;
+        if (empH) init.headers['X-CL-Empresa'] = empH;
+        if (estH) init.headers['X-CL-Estudio'] = estH;
         if (init.method !== 'GET') {
             init.headers['Content-Type'] = 'application/json';
             init.headers['X-CL-Pyme'] = '1';
@@ -678,6 +680,7 @@
 
     // Vacaciones e historial de documentos: se cargan aparte y redibujan solo lo que los muestra
     function cargarExtras() {
+        if (finanzasUI && finanzasUI.cargar) finanzasUI.cargar();   // redibuja por su cuenta al llegar
         return Promise.all([api('vacaciones'), api('documentos')]).then(function (rs) {
             if (rs.some(sinSesion)) return;
             if (rs[0].ok) vacCache = rs[0].datos.vacaciones || [];
@@ -5014,6 +5017,7 @@ function dibujarEquipo() {
         api('borrar-cuenta', { metodo: 'POST', cuerpo: { confirmar: correo } }).then(function (r) {
             if (sinSesion(r)) return;
             if (!r.ok) { err.textContent = r.datos.error || 'No pudimos eliminar la cuenta.'; err.hidden = false; return; }
+            if (finanzasUI && finanzasUI.olvidarCopiaLocal) finanzasUI.olvidarCopiaLocal();   // la copia de finanzas de este navegador también
             reiniciar();
             $('pm-borrar-email').value = '';
             mostrar('entrada', 'Tu cuenta y todos sus datos fueron eliminados.');
@@ -5037,6 +5041,11 @@ function dibujarEquipo() {
     }
     if (window.CLPymeFinanzas && window.CLPymeFinanzas.montarUI) {
         finanzasUI = window.CLPymeFinanzas.montarUI({
+            api: api,
+            sinSesion: sinSesion,
+            confirmar: confirmar,
+            getEstudioId: function () { return estudioSel; },
+            alCargarFinanzas: function () { if (estado) dibujarRuta(); },
             getEstado: function () { return estado; },
             getPeriodo: function () { return periodoSel || periodoPorDefecto(); },
             getVistaActual: function () { return vistaActual; },

@@ -13,6 +13,7 @@
 
     var K_FINANZAS = 'cl_pyme_finanzas_v1';
     var K_SUITE_CONTABLE = 'cl-suite-contable';
+    var K_FINANZAS_MIGRADAS = 'cl_pyme_finanzas_migradas_v1';   // copias del navegador ya subidas a la cuenta (se guardan sin usarse)
 
     var BANCOS_CHILE = [
         'BancoEstado',
@@ -644,6 +645,18 @@
         return y + '-' + dos(m);
     }
 
+    function mesSiguienteDe(periodo) {
+        var p = String(periodo).split('-').map(Number);
+        var y = p[0], m = p[1] + 1;
+        if (m > 12) { m = 1; y++; }
+        return y + '-' + dos(m);
+    }
+    function mesesAtrasDe(periodo, n) {
+        var p = periodo;
+        for (var i = 0; i < n; i++) p = mesAnterior(p);
+        return p;
+    }
+
     var MESES_CORTOS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
     function nombreCortoMes(periodo) {
         var p = String(periodo || '2026-10').split('-').map(Number);
@@ -995,6 +1008,167 @@
     }
 
     // =========================================================================
+    // GUARDADO EN LA CUENTA (Neon): helpers sin DOM, probados en Node
+    // =========================================================================
+    var CAMPOS_BASE = ['estudio', 'cuentaCobro', 'regimen', 'proveedoresBanco'];
+
+    // JSON con las claves ordenadas: compara lo que hay en memoria con lo que volvió del servidor
+    function jsonEstable(v) {
+        if (v === undefined) return 'null';
+        if (v === null || typeof v !== 'object') return JSON.stringify(v === undefined ? null : v);
+        if (Array.isArray(v)) return '[' + v.map(function (x) { return x === undefined ? 'null' : jsonEstable(x); }).join(',') + ']';
+        return '{' + Object.keys(v).filter(function (k) { return v[k] !== undefined && typeof v[k] !== 'function'; }).sort().map(function (k) {
+            return JSON.stringify(k) + ':' + jsonEstable(v[k]);
+        }).join(',') + '}';
+    }
+
+    function clonar(v) { return v === undefined ? undefined : JSON.parse(JSON.stringify(v)); }
+
+    function baseDeEmpresa(emp) {
+        var b = {};
+        CAMPOS_BASE.forEach(function (k) { if (emp && emp[k] !== undefined) b[k] = clonar(emp[k]); });
+        return b;
+    }
+
+    function hayTexto(o) {
+        return !!o && typeof o === 'object' && Object.keys(o).some(function (k) { return typeof o[k] === 'string' && o[k].trim() !== ''; });
+    }
+
+    // ¿Se escribió algo en los datos de la empresa? (el tipo de cuenta y el régimen traen valor por defecto)
+    function baseConDatos(emp) {
+        if (!emp) return false;
+        if (hayTexto(emp.estudio)) return true;
+        if (emp.cuentaCobro && hayTexto(Object.assign({}, emp.cuentaCobro, { tipoCuenta: '' }))) return true;
+        if (emp.regimen && emp.regimen !== '14D3') return true;
+        return !!emp.proveedoresBanco && Object.keys(emp.proveedoresBanco).length > 0;
+    }
+
+    // ¿El mes tiene algo además del esqueleto que se arma al mirarlo?
+    function periodoConDatos(per) {
+        if (!per) return false;
+        var pl = per.puenteLocal || {};
+        var oc = per.obligacionesConciliadas || {};
+        return (per.cobranzas || []).length > 0 || (per.pagos || []).length > 0 || (per.movimientos || []).length > 0 ||
+            entero(per.saldoInicialManual) !== 0 || per.ultimoSaldoCartola != null || !!pl.cerradoTributario ||
+            (pl.solicitudesReapertura || []).length > 0 || !!(oc.sueldos || oc.previred || oc.f29);
+    }
+
+    /**
+     * Qué subir de la copia del navegador a la cuenta, la primera vez.
+     * local: { estudio, cuentaCobro, regimen, proveedoresBanco, periodos: { 'AAAA-MM': {...} } }
+     * remotas: filas del servidor [{ periodo, revision, datos }]
+     * Devuelve { subir: [{ periodo, datos, revision }], conflictos: [{ periodo, datos, revision }], iguales: [periodo] }.
+     * Un mes que la cuenta no tiene se sube; uno igual se salta; uno distinto es conflicto (se pregunta).
+     */
+    function decidirSubida(local, remotas) {
+        var porPeriodo = {};
+        (remotas || []).forEach(function (f) { porPeriodo[f.periodo] = f; });
+        var out = { subir: [], conflictos: [], iguales: [] };
+        function revisar(periodo, datos) {
+            var r = porPeriodo[periodo];
+            if (!r) { out.subir.push({ periodo: periodo, datos: datos, revision: 0 }); return; }
+            if (jsonEstable(r.datos) === jsonEstable(datos)) { out.iguales.push(periodo); return; }
+            out.conflictos.push({ periodo: periodo, datos: datos, revision: r.revision });
+        }
+        if (!local) return out;
+        if (baseConDatos(local)) revisar('base', baseDeEmpresa(local));
+        var pers = local.periodos || {};
+        Object.keys(pers).sort().forEach(function (p) {
+            if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(p)) return;
+            if (periodoConDatos(pers[p])) revisar(p, clonar(pers[p]));
+        });
+        return out;
+    }
+
+    /**
+     * Cola de guardado por fila (un mes o 'base'): una petición en vuelo por fila, los cambios
+     * se juntan durante `espera` ms y cada envío parte de la última revisión confirmada.
+     * enviar({ periodo, revision, datos }) → Promise<{ ok, estado, datos }> (la forma de api() en app_pyme).
+     * Ante 409, 403, 400 o 401 la fila queda bloqueada con su motivo y no se reintenta sola;
+     * ante falla de red, 5xx o 429 se reintenta con espera creciente.
+     */
+    function crearColaGuardado(opciones) {
+        var o = opciones || {};
+        var enviar = o.enviar;
+        var espera = o.espera == null ? 1500 : o.espera;
+        var reintentos = o.reintentos || [5000, 15000, 60000];
+        var alCambiar = o.alCambiar || function () {};
+        var programar = o.programar || function (fn, ms) { return setTimeout(fn, ms); };
+        var cancelar = o.cancelar || function (t) { clearTimeout(t); };
+        var filas = {};
+
+        function fila(p) {
+            if (!filas[p]) filas[p] = { revision: 0, pendiente: null, enVuelo: false, temporizador: null, bloqueo: null, error: null, fallos: 0 };
+            return filas[p];
+        }
+        function agendar(p, ms) {
+            var f = fila(p);
+            if (f.temporizador) cancelar(f.temporizador);
+            f.temporizador = programar(function () { f.temporizador = null; despachar(p); }, ms);
+        }
+        function despachar(p) {
+            var f = fila(p);
+            if (f.enVuelo || f.bloqueo || f.pendiente === null) return;
+            var datos = f.pendiente;
+            f.pendiente = null;
+            f.enVuelo = true;
+            alCambiar(p, estadoDe(p));
+            Promise.resolve(enviar({ periodo: p, revision: f.revision, datos: datos })).then(function (r) {
+                r = r || { ok: false, estado: 0, datos: {} };
+                f.enVuelo = false;
+                if (r.ok) {
+                    f.revision = r.datos && Number.isInteger(r.datos.revision) ? r.datos.revision : f.revision + 1;
+                    f.error = null; f.fallos = 0;
+                    if (f.pendiente !== null) agendar(p, 0);
+                } else {
+                    if (f.pendiente === null) f.pendiente = datos;   // lo que no se guardó vuelve a la fila
+                    var codigo = (r.datos && r.datos.codigo) || '';
+                    if (r.estado === 401 || r.estado === 403 || r.estado === 400 || r.estado === 409 || r.estado === 413) {
+                        f.bloqueo = { estado: r.estado, codigo: codigo || String(r.estado), error: (r.datos && r.datos.error) || '' };
+                    } else {
+                        f.error = { estado: r.estado, error: (r.datos && r.datos.error) || '' };
+                        var ms = reintentos[Math.min(f.fallos, reintentos.length - 1)];
+                        f.fallos++;
+                        agendar(p, ms);
+                    }
+                }
+                alCambiar(p, estadoDe(p));
+            });
+        }
+        function estadoDe(p) {
+            var f = filas[p];
+            if (!f) return { sucio: false, enVuelo: false, bloqueo: null, error: null, revision: 0 };
+            return { sucio: f.pendiente !== null, enVuelo: f.enVuelo, bloqueo: f.bloqueo, error: f.error, revision: f.revision };
+        }
+        return {
+            fijarRevision: function (p, rev) { fila(p).revision = rev || 0; },
+            revision: function (p) { return filas[p] ? filas[p].revision : 0; },
+            encolar: function (p, datos) {
+                var f = fila(p);
+                f.pendiente = clonar(datos);
+                if (!f.bloqueo) agendar(p, espera);
+                alCambiar(p, estadoDe(p));
+            },
+            // Manda ya todo lo pendiente (al esconder la pestaña)
+            vaciar: function () { Object.keys(filas).forEach(function (p) { if (filas[p].pendiente !== null && !filas[p].enVuelo && !filas[p].bloqueo) agendar(p, 0); }); },
+            // Después de recargar la fila desde el servidor: se descarta lo pendiente y se sigue desde esa revisión
+            reiniciar: function (p, rev) {
+                var f = fila(p);
+                if (f.temporizador) cancelar(f.temporizador);
+                f.temporizador = null; f.pendiente = null; f.bloqueo = null; f.error = null; f.fallos = 0; f.revision = rev || 0;
+                alCambiar(p, estadoDe(p));
+            },
+            estado: estadoDe,
+            bloqueada: function (p) { return !!(filas[p] && filas[p].bloqueo); },
+            // Filas con cambios que todavía no llegan a la cuenta
+            pendientes: function () {
+                return Object.keys(filas).filter(function (p) { var f = filas[p]; return f.pendiente !== null || f.enVuelo; });
+            },
+            filas: function () { return Object.keys(filas); }
+        };
+    }
+
+    // =========================================================================
     // CONTROLADOR DE INTERFAZ (/app)
     // =========================================================================
     function montarUI(app) {
@@ -1021,11 +1195,25 @@
             return est.empresaId || ((est.empresa && est.empresa.rut) ? est.empresa.rut.replace(/\D/g, '') : 'unica');
         }
 
-        function leerAlmacenRaiz() {
-            if (app.esEjemplo()) {
-                asegurarSemillaEjemplo();
-                return { ejemplo: memoriaEjemplo };
-            }
+        function esqueletoEmpresa() {
+            return {
+                estudio: { nombreEstudio: '', contadorNombre: '', correo: '', telefono: '' },
+                cuentaCobro: { banco: '', tipoCuenta: 'corriente', numeroCuenta: '', correo: '', enlacePago: '' },
+                regimen: '14D3',
+                proveedoresBanco: {},
+                periodos: {}
+            };
+        }
+
+        // ---------------------------------------------------------------------
+        // Dónde viven los datos. Con sesión y empresa guardada, en la cuenta (tabla `finanzas`):
+        // se cargan una vez a memoria y cada cambio se manda por fila (un mes o 'base').
+        // Solo si el servidor dice `disponible: false` (tabla sin crear) se sigue con el navegador.
+        // ---------------------------------------------------------------------
+        var remoto = { modo: 'inactivo', empresaId: null, estudioId: null, emp: null, desde: null, cubiertos: {}, pidiendo: {}, cola: null, generacion: 0, avisoGuardado: false };
+        var colas = [];
+
+        function leerLocal() {
             try {
                 var raw = window.localStorage.getItem(K_FINANZAS);
                 var parsed = raw ? JSON.parse(raw) : {};
@@ -1035,12 +1223,328 @@
             }
         }
 
+        function enCuenta() {
+            var est = app.getEstado();
+            return !!(app.api && est && est.empresaId && !app.esEjemplo());
+        }
+        function usaServidor() {
+            var est = app.getEstado();
+            return enCuenta() && remoto.empresaId === est.empresaId && remoto.modo === 'listo';
+        }
+        function usaNavegador() {
+            if (app.esEjemplo()) return false;
+            if (!enCuenta()) return true;
+            return remoto.empresaId === app.getEstado().empresaId && remoto.modo === 'local';
+        }
+        function asegurarCarga() {
+            var est = app.getEstado();
+            if (enCuenta() && remoto.empresaId !== est.empresaId) cargar();
+        }
+
+        function leerAlmacenRaiz() {
+            if (app.esEjemplo()) {
+                asegurarSemillaEjemplo();
+                return { ejemplo: memoriaEjemplo };
+            }
+            if (usaServidor()) {
+                var r = {};
+                r[claveEmpresa()] = remoto.emp;
+                return r;
+            }
+            if (usaNavegador()) return leerLocal();
+            asegurarCarga();
+            return {};   // cargando: esqueletos en blanco que no se guardan
+        }
+
         function guardarAlmacenRaiz(raiz) {
             if (app.esEjemplo()) {
                 memoriaEjemplo = raiz.ejemplo;
                 return;
             }
+            if (!usaNavegador()) return;
             try { window.localStorage.setItem(K_FINANZAS, JSON.stringify(raiz)); } catch (e) { /* sin espacio */ }
+        }
+
+        function nombreFila(p) { return p === 'base' ? 'los datos del contador y la cuenta de cobro' : app.nombrePeriodo(p); }
+
+        // Las peticiones llevan la empresa y el estudio con que se cargaron: un guardado que sale
+        // después de cambiar de empresa no puede caer en la otra.
+        function pedir(o, empresaId, estudioId) {
+            return app.api('finanzas', Object.assign({ empresaId: empresaId, estudioId: estudioId == null ? null : estudioId }, o));
+        }
+
+        function cubierto(p) {
+            return remoto.desde === null || p >= remoto.desde || !!remoto.cubiertos[p];
+        }
+
+        function aplicarFila(f) {
+            if (f.periodo === 'base') {
+                CAMPOS_BASE.forEach(function (k) { if (f.datos && f.datos[k] !== undefined) remoto.emp[k] = f.datos[k]; });
+                if (!remoto.emp.proveedoresBanco || typeof remoto.emp.proveedoresBanco !== 'object') remoto.emp.proveedoresBanco = {};
+            } else {
+                remoto.emp.periodos[f.periodo] = f.datos || {};
+            }
+            remoto.cola.fijarRevision(f.periodo, f.revision);
+        }
+
+        function cargar(forzar) {
+            var est = app.getEstado();
+            if (!enCuenta()) return Promise.resolve();
+            if (!forzar && remoto.empresaId === est.empresaId && remoto.modo !== 'error') return Promise.resolve();
+            var gen = ++remoto.generacion;
+            var empresaId = est.empresaId;
+            var estudioId = app.getEstudioId ? app.getEstudioId() : null;
+            remoto.modo = 'cargando'; remoto.empresaId = empresaId; remoto.estudioId = estudioId;
+            remoto.emp = null; remoto.cola = null; remoto.desde = null; remoto.cubiertos = {}; remoto.pidiendo = {};
+            return pedir({}, empresaId, estudioId).then(function (r) {
+                if (gen !== remoto.generacion) return;
+                if (!r.ok) {
+                    if (app.sinSesion && app.sinSesion(r)) return;
+                    remoto.modo = 'error';
+                    app.avisoGlobal('error', 'No pudimos cargar las finanzas de tu cuenta, así que por ahora no se guardan cambios en ellas. Volvemos a intentar en unos segundos.');
+                    setTimeout(function () { if (gen === remoto.generacion && remoto.modo === 'error') cargar(true); }, 10000);
+                    return;
+                }
+                if (r.datos.disponible === false) {
+                    remoto.modo = 'local';
+                    if (app.alCargarFinanzas) app.alCargarFinanzas(); else redibujarVistaActiva();
+                    return;
+                }
+                remoto.emp = esqueletoEmpresa();
+                remoto.desde = r.datos.desde || null;
+                remoto.cola = crearColaGuardado({
+                    enviar: function (fila) { return pedir({ metodo: 'PUT', cuerpo: fila }, empresaId, estudioId); },
+                    alCambiar: function (p, e) { alCambiarFila(gen, empresaId, p, e); }
+                });
+                colas.push(remoto.cola);
+                (r.datos.filas || []).forEach(aplicarFila);
+                remoto.modo = 'listo';
+                if (app.alCargarFinanzas) app.alCargarFinanzas(); else redibujarVistaActiva();
+                return subirCopiaDelNavegador(gen);
+            });
+        }
+
+        // Un mes fuera de los 24 que se cargan al entrar: se trae con sus 5 anteriores (el gráfico usa 6)
+        function pedirMeses(p) {
+            if (!usaServidor() || cubierto(p) || remoto.pidiendo[p]) return;
+            var gen = remoto.generacion, desde = mesesAtrasDe(p, 5);
+            remoto.pidiendo[p] = true;
+            pedir({ query: { desde: desde, hasta: p } }, remoto.empresaId, remoto.estudioId).then(function (r) {
+                if (gen !== remoto.generacion) return;
+                delete remoto.pidiendo[p];
+                if (!r.ok) {
+                    if (app.sinSesion && app.sinSesion(r)) return;
+                    app.avisoGlobal('error', 'No pudimos cargar ' + app.nombrePeriodo(p) + ' desde tu cuenta. Intenta de nuevo en un momento.');
+                    return;
+                }
+                (r.datos.filas || []).forEach(function (f) {
+                    if (f.periodo === 'base') return;
+                    var e = remoto.cola.estado(f.periodo);
+                    if (e.sucio || e.enVuelo) return;
+                    aplicarFila(f);
+                });
+                for (var m = desde; m <= p; m = mesSiguienteDe(m)) remoto.cubiertos[m] = true;
+                redibujarVistaActiva();
+            });
+        }
+
+        // Vuelve a leer una fila de la cuenta y descarta lo que no se pudo guardar (conflicto o rol)
+        function recargarFila(p) {
+            var gen = remoto.generacion, q = p === 'base' ? app.getPeriodo() : p;
+            return pedir({ query: { desde: q, hasta: q } }, remoto.empresaId, remoto.estudioId).then(function (r) {
+                if (gen !== remoto.generacion || !r.ok) return;
+                var f = (r.datos.filas || []).filter(function (x) { return x.periodo === p; })[0];
+                remoto.cola.reiniciar(p, f ? f.revision : 0);
+                if (f) aplicarFila(f);
+                else if (p === 'base') { var b = esqueletoEmpresa(); CAMPOS_BASE.forEach(function (k) { remoto.emp[k] = b[k]; }); }
+                else delete remoto.emp.periodos[p];
+                redibujarVistaActiva();
+            });
+        }
+
+        function alCambiarFila(gen, empresaId, p, e) {
+            if (gen !== remoto.generacion) return;   // otra empresa: su cola sigue guardando sola
+            if (e.bloqueo) {
+                var b = e.bloqueo;
+                if (b.estado === 401) { if (app.sinSesion) app.sinSesion({ estado: 401 }); return; }
+                remoto.avisoGuardado = false;   // este aviso se queda hasta cambiar de pantalla
+                if (b.codigo === 'conflicto') {
+                    app.avisoGlobal('error', 'Alguien más (u otra pestaña) cambió ' + nombreFila(p) + ' al mismo tiempo. Cargamos la versión guardada en tu cuenta: revisa y vuelve a hacer tu último cambio.');
+                    recargarFila(p);
+                } else if (b.codigo === 'sin_permiso') {
+                    app.avisoGlobal('error', 'Tu rol en este estudio no permite cambiar las finanzas de esta empresa. Volvimos a la versión guardada.');
+                    recargarFila(p);
+                } else {
+                    app.avisoGlobal('error', (b.error || 'No pudimos guardar ' + nombreFila(p) + '.') + ' Este cambio no quedó guardado en tu cuenta.');
+                }
+                return;
+            }
+            if (e.error && !e.enVuelo) {
+                remoto.avisoGuardado = true;    // se borra solo cuando todo quede guardado
+                app.avisoGlobal('error', 'No pudimos guardar ' + nombreFila(p) + ' en tu cuenta. Reintentamos solos en unos segundos; no cierres esta pestaña.');
+                return;
+            }
+            if (!e.error && !e.sucio && !e.enVuelo && remoto.avisoGuardado && !remoto.cola.pendientes().length) {
+                remoto.avisoGuardado = false;
+                app.avisoGlobal('', '');
+            }
+        }
+
+        function soloLectura() {
+            var est = app.getEstado();
+            return !!(est && est.cuenta && est.cuenta.rol === 'lectura');
+        }
+
+        // ¿Se puede cambiar este mes ahora? Si no, avisa por qué
+        function puedeCambiar(periodo) {
+            if (app.esEjemplo() || usaNavegador()) return true;
+            if (soloLectura()) { app.avisoGlobal('info', 'Tu rol en este estudio es de solo lectura: puedes ver las finanzas, pero no cambiarlas.'); return false; }
+            if (!usaServidor()) {
+                asegurarCarga();
+                app.avisoGlobal('info', remoto.modo === 'error'
+                    ? 'No pudimos cargar las finanzas de tu cuenta, así que el cambio no se hizo. Volvemos a intentar en unos segundos.'
+                    : 'Estamos cargando las finanzas de tu cuenta. Intenta de nuevo en un momento.');
+                return false;
+            }
+            if (remoto.subiendo) {
+                app.avisoGlobal('info', 'Estamos subiendo a tu cuenta las finanzas que tenía este navegador. Intenta de nuevo en un momento.');
+                return false;
+            }
+            if (!cubierto(periodo)) {
+                pedirMeses(periodo);
+                app.avisoGlobal('info', 'Estamos cargando ' + app.nombrePeriodo(periodo) + ' desde tu cuenta. Intenta de nuevo en un momento.');
+                return false;
+            }
+            if (remoto.cola.bloqueada(periodo) || remoto.cola.bloqueada('base')) {
+                app.avisoGlobal('error', 'Hay un cambio de ' + nombreFila(remoto.cola.bloqueada('base') ? 'base' : periodo) + ' que no quedó guardado en tu cuenta. Recarga la página para seguir con la versión guardada.');
+                return false;
+            }
+            return true;
+        }
+
+        // Al cerrar o esconder la pestaña: se manda lo pendiente y se avisa si queda algo sin guardar
+        if (typeof window !== 'undefined' && window.addEventListener) {
+            window.addEventListener('beforeunload', function (ev) {
+                var hay = colas.some(function (c) { return c.pendientes().length > 0; });
+                if (hay) { ev.preventDefault(); ev.returnValue = ''; }
+            });
+            document.addEventListener('visibilitychange', function () {
+                if (document.visibilityState === 'hidden') colas.forEach(function (c) { c.vaciar(); });
+            });
+        }
+
+        // ---------------------------------------------------------------------
+        // Subida única: lo que este navegador guardó antes de que las finanzas vivieran en la cuenta.
+        // La copia local se borra solo cuando la cuenta devuelve lo mismo; si no, queda intacta.
+        // ---------------------------------------------------------------------
+        function empConDatos(emp) {
+            if (!emp) return false;
+            if (baseConDatos(emp)) return true;
+            var pers = emp.periodos || {};
+            return Object.keys(pers).some(function (k) { return periodoConDatos(pers[k]); });
+        }
+
+        function leerMigradas() {
+            try { var m = JSON.parse(window.localStorage.getItem(K_FINANZAS_MIGRADAS) || '{}'); return (m && typeof m === 'object') ? m : {}; } catch (e) { return {}; }
+        }
+
+        // La copia del navegador de esta empresa que todavía no se sube: { clave, emp } o null
+        function copiaLocalPendiente() {
+            var est = app.getEstado();
+            if (!est || !est.empresaId || app.esEjemplo()) return null;
+            var raiz = leerLocal(), migradas = leerMigradas();
+            var claves = [est.empresaId];
+            if (est.empresa && est.empresa.rut) claves.push(String(est.empresa.rut).replace(/\D/g, ''));
+            if ((est.empresas || []).length <= 1) claves.push('unica');   // anterior a registrar la empresa: se pregunta
+            for (var i = 0; i < claves.length; i++) {
+                var k = claves[i];
+                if (k && raiz[k] && !migradas[est.empresaId + ':' + k] && empConDatos(raiz[k])) return { clave: k, emp: raiz[k] };
+            }
+            return null;
+        }
+
+        function cerrarCopiaLocal(clave, borrar) {
+            var est = app.getEstado();
+            try {
+                if (borrar) {
+                    var raiz = leerLocal();
+                    delete raiz[clave];
+                    if (Object.keys(raiz).length) window.localStorage.setItem(K_FINANZAS, JSON.stringify(raiz));
+                    else window.localStorage.removeItem(K_FINANZAS);
+                } else {
+                    var m = leerMigradas();
+                    m[est.empresaId + ':' + clave] = app.hoyIso();
+                    window.localStorage.setItem(K_FINANZAS_MIGRADAS, JSON.stringify(m));
+                }
+            } catch (e) { /* sin almacenamiento */ }
+        }
+
+        function subirCopiaDelNavegador(gen) {
+            if (soloLectura()) return Promise.resolve();
+            var copia = copiaLocalPendiente();
+            if (!copia) return Promise.resolve();
+            var est = app.getEstado(), empresaId = remoto.empresaId, estudioId = remoto.estudioId;
+            var todo = { query: { desde: '', hasta: '' } };   // sin límites: también los meses de hace más de 24
+            var vigente = function () { return gen === remoto.generacion; };
+            remoto.subiendo = true;
+            var terminar = function () { remoto.subiendo = false; };
+            return pedir(todo, empresaId, estudioId).then(function (r) {
+                if (!vigente() || !r.ok) return;
+                var d = decidirSubida(copia.emp, r.datos.filas);
+                if (!d.subir.length && !d.conflictos.length) { cerrarCopiaLocal(copia.clave, true); return; }
+                var razon = (est.empresa && est.empresa.razonSocial) || 'tu empresa';
+                var paso = copia.clave === 'unica'
+                    ? app.confirmar('¿Subimos las finanzas de este navegador?', 'Este navegador tiene finanzas anotadas antes de registrar la empresa. ¿Las subimos a ' + razon + '? Las verá todo el equipo con acceso a la empresa.', 'Subirlas')
+                    : Promise.resolve(true);
+                return paso.then(function (si) {
+                    if (!vigente()) return;
+                    if (!si) { cerrarCopiaLocal(copia.clave, false); return; }
+                    var lista = d.conflictos.map(function (c) { return nombreFila(c.periodo); }).join(', ');
+                    var pregunta = d.conflictos.length
+                        ? app.confirmar('Tus finanzas están en dos lugares', 'Este navegador tiene datos distintos a los de tu cuenta en: ' + lista + '. ¿Reemplazamos los de la cuenta con los de este navegador? Si cancelas, se mantienen los de la cuenta y la copia de este navegador queda guardada aquí, sin usarse.', 'Usar los de este navegador')
+                        : Promise.resolve(false);
+                    return pregunta.then(function (reemplazar) {
+                        if (!vigente()) return;
+                        var envio = d.subir.concat(reemplazar ? d.conflictos : []);
+                        var fallos = [], detenido = null;
+                        var cadena = envio.reduce(function (pr, item) {
+                            return pr.then(function () {
+                                if (detenido || !vigente()) return;
+                                return pedir({ metodo: 'PUT', cuerpo: { periodo: item.periodo, revision: item.revision, datos: item.datos } }, empresaId, estudioId).then(function (rp) {
+                                    if (rp.ok) return;
+                                    if (rp.estado === 401 || rp.estado === 403 || rp.estado === 429 || rp.estado === 0 || rp.estado >= 500) detenido = rp;
+                                    else fallos.push({ periodo: item.periodo, error: (rp.datos && rp.datos.error) || '' });
+                                });
+                            });
+                        }, Promise.resolve());
+                        return cadena.then(function () {
+                            if (!vigente()) return;
+                            if (detenido && detenido.estado === 401) { if (app.sinSesion) app.sinSesion(detenido); return; }
+                            // Se lee de vuelta: lo que la cuenta tiene pasa a memoria y se compara con lo enviado
+                            return pedir(todo, empresaId, estudioId).then(function (r2) {
+                                if (!vigente() || !r2.ok) return;
+                                var porPeriodo = {};
+                                (r2.datos.filas || []).forEach(function (f) { porPeriodo[f.periodo] = f; });
+                                envio.forEach(function (item) {
+                                    var f = porPeriodo[item.periodo];
+                                    if (f && (item.periodo === 'base' || cubierto(item.periodo))) aplicarFila(f);
+                                });
+                                var coinciden = envio.every(function (item) { var f = porPeriodo[item.periodo]; return f && jsonEstable(f.datos) === jsonEstable(item.datos); });
+                                if (coinciden && !fallos.length && !detenido) {
+                                    // Todo quedó en la cuenta: la copia se borra; si el usuario se quedó con la de la cuenta, se guarda sin usarse
+                                    cerrarCopiaLocal(copia.clave, !d.conflictos.length || reemplazar);
+                                } else {
+                                    var malos = fallos.map(function (x) { return nombreFila(x.periodo) + (x.error ? ' (' + x.error + ')' : ''); });
+                                    app.avisoGlobal('error', detenido
+                                        ? (detenido.estado === 403 ? 'Tu rol no permite subir las finanzas de este navegador a la cuenta. Siguen guardadas aquí.' : 'No pudimos terminar de subir las finanzas de este navegador. Siguen guardadas aquí y lo intentamos de nuevo la próxima vez que entres.')
+                                        : 'No pudimos subir a tu cuenta: ' + (malos.join('; ') || 'algunos meses') + '. Siguen guardados en este navegador.');
+                                }
+                                if (app.alCargarFinanzas) app.alCargarFinanzas(); else redibujarVistaActiva();
+                            });
+                        });
+                    });
+                });
+            }).then(terminar, function (e) { terminar(); throw e; });
         }
 
         function asegurarSemillaEjemplo() {
@@ -1058,6 +1562,9 @@
         }
 
         function limpiarEjemplo() {
+            // También se olvida lo cargado de la cuenta (al salir, al eliminarla o al entrar y salir del ejemplo)
+            remoto.generacion++;
+            remoto.modo = 'inactivo'; remoto.empresaId = null; remoto.emp = null; remoto.cola = null; remoto.subiendo = false;
             memoriaEjemplo = null;
             ejemploSembradoPara = '';
             ui.seleccionPagos = {};
@@ -1067,21 +1574,15 @@
         function datosEmpresaFinanzas() {
             var raiz = leerAlmacenRaiz();
             var k = claveEmpresa();
-            if (!raiz[k]) {
-                raiz[k] = {
-                    estudio: { nombreEstudio: '', contadorNombre: '', correo: '', telefono: '' },
-                    cuentaCobro: { banco: '', tipoCuenta: 'corriente', numeroCuenta: '', correo: '', enlacePago: '' },
-                    regimen: '14D3',
-                    proveedoresBanco: {},
-                    periodos: {}
-                };
-            }
+            if (!raiz[k]) raiz[k] = esqueletoEmpresa();
             return { raiz: raiz, emp: raiz[k], k: k };
         }
 
         function datosPeriodoActual(periodo) {
             periodo = periodo || app.getPeriodo();
             var d = datosEmpresaFinanzas();
+            if (usaServidor() && !cubierto(periodo)) pedirMeses(periodo);
+            if (!d.emp.periodos) d.emp.periodos = {};
             if (!d.emp.periodos[periodo]) {
                 d.emp.periodos[periodo] = {
                     saldoInicialManual: 0,
@@ -1104,10 +1605,22 @@
             return { raiz: d.raiz, emp: d.emp, per: d.emp.periodos[periodo], periodo: periodo };
         }
 
+        // Todo cambio pasa por aquí. En la cuenta se manda solo la fila que cambió (el mes o 'base'):
+        // los esqueletos que se arman al mirar un mes no se suben.
         function mutarPeriodoActual(fn) {
-            var ctx = datosPeriodoActual();
-            fn(ctx.per, ctx.emp);
-            guardarAlmacenRaiz(ctx.raiz);
+            var periodo = app.getPeriodo();
+            if (!puedeCambiar(periodo)) return null;
+            var ctx = datosPeriodoActual(periodo);
+            if (usaServidor()) {
+                var antesPer = jsonEstable(ctx.per), antesBase = jsonEstable(baseDeEmpresa(ctx.emp));
+                fn(ctx.per, ctx.emp);
+                if (jsonEstable(ctx.per) !== antesPer) remoto.cola.encolar(periodo, ctx.per);
+                var base = baseDeEmpresa(ctx.emp);
+                if (jsonEstable(base) !== antesBase) remoto.cola.encolar('base', base);
+            } else {
+                fn(ctx.per, ctx.emp);
+                guardarAlmacenRaiz(ctx.raiz);
+            }
             actualizarInsigniasYBanner();
             return ctx;
         }
@@ -1145,24 +1658,14 @@
             return resolverPuenteContable(est && est.empresa, periodo, leerSuiteLocalStorage(), local);
         }
 
-        // ¿La empresa ya usa las herramientas de negocio? Lee sin crear ni guardar nada (el menú en modo Pyme las oculta si no)
+        // ¿La empresa ya usa las herramientas de negocio? Lee sin crear ni guardar nada (el menú en modo Pyme las oculta si no).
+        // Cuenta lo guardado en la cuenta y también la copia de este navegador que todavía no se sube.
         function tieneDatos() {
             var est = app.getEstado();
             if (!est || app.esEjemplo()) return false;
-            var emp = leerAlmacenRaiz()[claveEmpresa()];
-            if (emp) {
-                var lleno = function (o) { return !!o && Object.keys(o).some(function (k) { return typeof o[k] === 'string' && o[k].trim() !== ''; }); };
-                if (lleno(emp.estudio)) return true;
-                if (emp.cuentaCobro && lleno(Object.assign({}, emp.cuentaCobro, { tipoCuenta: '' }))) return true;
-                var pers = emp.periodos || {};
-                var usado = Object.keys(pers).some(function (k) {
-                    var per = pers[k] || {};
-                    var pl = per.puenteLocal || {};
-                    return (per.cobranzas || []).length > 0 || (per.pagos || []).length > 0 || (per.movimientos || []).length > 0 ||
-                        entero(per.saldoInicialManual) !== 0 || per.ultimoSaldoCartola != null || !!pl.cerradoTributario;
-                });
-                if (usado) return true;
-            }
+            if (est.usaFinanzas) return true;
+            if (usaServidor() && empConDatos(remoto.emp)) return true;
+            if (usaNavegador() ? empConDatos(leerLocal()[claveEmpresa()]) : !!copiaLocalPendiente()) return true;
             try { return estaCerrado(app.getPeriodo()); } catch (e) { return false; }
         }
 
@@ -3118,6 +3621,10 @@
             redibujarVistaActiva: redibujarVistaActiva,
             estaCerrado: estaCerrado,
             tieneDatos: tieneDatos,
+            cargar: cargar,
+            olvidarCopiaLocal: function () {
+                try { window.localStorage.removeItem(K_FINANZAS); window.localStorage.removeItem(K_FINANZAS_MIGRADAS); } catch (e) { /* sin almacenamiento */ }
+            },
             limpiarEjemplo: limpiarEjemplo
         };
     }
@@ -3140,6 +3647,11 @@
         calcularFlujoCaja: calcularFlujoCaja,
         resolverPuenteContable: resolverPuenteContable,
         semillaEjemploFinanzas: semillaEjemploFinanzas,
+        jsonEstable: jsonEstable,
+        baseConDatos: baseConDatos,
+        periodoConDatos: periodoConDatos,
+        decidirSubida: decidirSubida,
+        crearColaGuardado: crearColaGuardado,
         montarUI: montarUI,
         version: '1.0.0'
     };
