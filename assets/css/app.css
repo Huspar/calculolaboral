@@ -2549,3 +2549,27 @@ a.cal-ev:hover { filter: brightness(0.97); }
     .rs-marcar-form .campo-mini input[type="date"] { width: 100%; }
     .rs-marcar-form .campo-mini, .rs-marcar-form .btn { flex: 1 1 100%; }
 }
+
+/* Primeros pasos SII · Revisar con el SII (fase 4) */
+#rs-sii .panel-head { flex-wrap: wrap; row-gap: 4px; }
+.rs-sii .lq-grid { max-width: 26rem; }
+.rs-sii-acepto { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0 8px; font-size: 14px; max-width: 72ch; }
+.rs-sii-acepto input { margin-top: 3px; flex-shrink: 0; }
+.rs-sii-cuidado { margin: 0 0 8px; padding-left: 1.2em; max-width: 72ch; }
+.rs-sii-cuidado li { margin: 2px 0; }
+.rs-sii-revisando { display: flex; align-items: center; gap: 8px; margin: 0; }
+.rs-sii-revisando .material-icons { color: var(--amber-icon); font-size: 20px; }
+.rs-sii-props { border: 0; padding: 0; margin: 8px 0; display: grid; gap: 10px; }
+.rs-sii-props legend { font-size: 12px; font-weight: 600; margin-bottom: 6px; padding: 0; }
+.rs-sii-prop { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; max-width: 72ch; }
+.rs-sii-prop input { margin-top: 3px; flex-shrink: 0; }
+.rs-sii-dia20 { display: flex; align-items: flex-start; gap: 6px; margin: 12px 0 0; max-width: 72ch; }
+.rs-sii-dia20 .material-icons { font-size: 18px; color: var(--amber-icon); }
+.rs-sii-acciones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+@media (max-width: 640px) {
+    .rs-sii .lq-grid { max-width: none; }
+    .rs-sii-acciones .btn, .rs-sii .form-acciones .btn { width: 100%; justify-content: center; }
+}
+.rs-sii .lq-grid { margin-top: 12px; }
+#rs-sii-error:empty { display: none; }
+#rs-sii-error .lq-aviso { margin: 0 0 12px; }

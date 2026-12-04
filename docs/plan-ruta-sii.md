@@ -101,7 +101,7 @@ En el caso real, el dueño creía que tenía hasta el 20, pero solo tiene autori
 
 - **Encabezado de la sección:** «Guía basada en las instrucciones públicas del SII. No reemplaza la asesoría de un profesional ni garantiza el resultado de un trámite.»
 - **Ley 19.496 y `AGENTS.md` 2.1:** nada de «evita multas», «cumplimiento total» ni «oficial» para lo nuestro. Sí: «te guía paso a paso», «según el SII».
-- **Lo que hace el usuario:** la ruta nunca pide la clave tributaria ni la escribe. Los trámites se hacen en sii.cl, en el navegador del usuario.
+- **Lo que hace el usuario:** los trámites se hacen en sii.cl, en el navegador del usuario. Desde la fase 4 la ruta puede pedir la clave tributaria, solo si la persona elige «Revisar con el SII» (decisión del dueño, 3-dic-2026); Claude nunca la escribe.
 - **Fuentes:** cada fuente se revisa antes de publicar y lleva su fecha de revisión. Las que no se puedan confirmar no se citan.
 - **Revisión cada 6 meses:** plazos, enlaces del SII y cambios de normas. El SII cambia direcciones a menudo; hoy varias daban 404.
 
@@ -120,7 +120,7 @@ En el caso real, el dueño creía que tenía hasta el 20, pero solo tiene autori
 | 1. Ruta | Preguntas, lista, detalle, marcar hecho, guardar en la cuenta, franja en Inicio, modo de ejemplo, pruebas | 2-3 días |
 | 2. Calendario y consultas | Plazo del F29 según el caso en el Calendario; registro de consultas al SII con fecha para insistir; aviso por correo (ya existe `avisosCorreo`) | Construida el 3-dic-2026 (ver abajo) |
 | 3. Borrador de consulta | Arma el texto de la consulta al SII según el caso, dentro de los 1.500 caracteres, para copiar y pegar | Construida el 3-dic-2026 (ver abajo) |
-| 4. Diagnóstico y Suite | Marcar pasos solos leyendo el SII con el Gateway (giro, documentos autorizados), solo con permiso del usuario. La misma lista por cliente en la Suite | Después del Gateway |
+| 4. Diagnóstico y Suite | Proponer qué pasos marcar leyendo el SII con el Gateway (giro, documentos autorizados), solo con permiso del usuario. La misma lista por cliente en la Suite | /app construido el 3-dic-2026 (ver abajo); la Suite, pendiente |
 
 ### Fase 2, cómo quedó (3-dic-2026)
 - **Calendario:** con la pregunta de factura respondida, muestra el F29 del mes anterior (pago en línea) y el día 28 sin movimiento. Con la ruta completa de respuestas, el 1 de enero y el 30 de abril (ventana para cambiar de régimen). Además, el día para insistir en cada consulta sin respuesta. Sale de `CLRutaSii.eventosMes`.
@@ -133,6 +133,15 @@ En el caso real, el dueño creía que tenía hasta el 20, pero solo tiene autori
 - **Pantalla:** bloque en «Tus consultas al SII» y botón en los pasos 4 y 7. Texto editable, contador (`largoConsulta`, salto de línea = 2), «Copiar texto» bloqueado sobre 1.500, «Volver a armarlo con los datos» y «Ya la envié: anotar el código», que lleva al registro con el tema puesto.
 - **Privacidad:** el borrador vive solo en memoria (`bor` en `js/pyme_ruta_sii.js`); no va al servidor, al almacenamiento del navegador ni a la analítica. Lo escrito en el registro de consultas también sobrevive a los redibujos.
 - **Pruebas:** `node tools/test_ruta_sii.js` (26): límite con entradas mínimas y máximas, sin `undefined` ni datos vacíos, solo lo afirmado, palabras prohibidas en los borradores y en la pantalla.
+
+### Fase 4, cómo quedó en /app (3-dic-2026)
+- **Decisión del dueño:** pedir la clave en /app («También pedir la clave en /app»). Cambia la promesa anterior «nunca te pide tu clave tributaria»: ahora la clave es opcional y solo se pide en «Revisar con el SII».
+- **Gateway (repo sii-gateway, rama `situacion-tributaria`):** job `SITUACION_TRIBUTARIA` que lee Mi SII (`CViewCarta.cgi` opc=112 y opc=22) y guarda solo lo útil en `sii_situacion_tributaria`; `GET /api/v1/accounting/:id/situacion`. No entra en `FULL_SYNC` ni en el barrido nocturno. Detalle en `docs/situacion-tributaria-mi-sii.md` de ese repo.
+- **CalculoLaboral:** `GET /api/pyme/sii-datos?tipo=situacion`; `CLRutaSii.diagnostico(situacion, ruta)` propone pasos (acceso, inicio, domicilio, régimen, documento) y respuestas (tipo, inicio, factura) solo con lo que el dato demuestra.
+- **Pantalla:** bloque «Revisar con el SII» (`#rs-sii`, fuera de `#rs-cuerpo` para que los guardados no borren la clave a medio escribir). Registra el RUT de la empresa en el Gateway con `syncEnabled: false` (sin barrido nocturno) o reutiliza el que ya tenga la cuenta, guarda la clave con autorización expresa, pide una lectura por clic (espera mínima de 2 minutos, nunca reintenta sola si el SII rechaza la clave) y muestra las propuestas con casillas; nada se marca sin «Marcar lo elegido». «Borrar mi clave del SII» borra la clave y la sesión en caché. En la cuenta de ejemplo no se conecta.
+- **Plazo del F29:** si Mi SII dice que puede declarar hasta el día 20 (`autorizadoDeclararDia20`), la pantalla lo muestra, pero la fecha de la ruta no cambia sola (sigue la pregunta de factura). Pendiente que el dueño decida si usar el dato del SII.
+- **Textos legales:** Privacidad §10 (fila nueva, MegaCloud como proveedor, borrado y respaldos de hasta 60 días) y Términos §12 (punto «Revisar con el SII»).
+- **Pruebas:** `node tools/test_ruta_sii.js` (31).
 
 ## 8. Decisiones del dueño (3-dic-2026)
 Aprobó las 4 propuestas:

@@ -30,7 +30,7 @@ gtag('js', new Date());
     gtag('config', 'G-9Y03F1WB8J', Object.assign({ send_page_view: false }, esInterno ? { traffic_type: 'internal' } : {}));
 })();
 </script>
-<link rel="stylesheet" href="/assets/css/app.css?v=1.41.0">
+<link rel="stylesheet" href="/assets/css/app.css?v=1.42.0">
 <link rel="stylesheet" href="/assets/css/polish.css?v=1.0.1">
 </head>
 <body class="app-body">
@@ -999,8 +999,9 @@ gtag('js', new Date());
 </div>
 <p class="rs-cuenta" id="rs-cuenta"></p>
 </div>
-<p class="texto-ayuda rs-legal">Guía basada en las leyes y las instrucciones públicas del SII, revisadas el 3 de diciembre de 2026. No reemplaza la asesoría de un profesional ni garantiza el resultado de un trámite. Esta guía nunca te pide tu clave tributaria.</p>
+<p class="texto-ayuda rs-legal">Guía basada en las leyes y las instrucciones públicas del SII, revisadas el 3 de diciembre de 2026. No reemplaza la asesoría de un profesional ni garantiza el resultado de un trámite. Revisar con el SII es opcional: solo si lo pides guardamos tu clave tributaria, cifrada, y la usamos para leer tu situación en Mi SII. Los trámites los haces tú en sii.cl.</p>
 <p id="rs-estado" class="lq-estado" role="status"></p>
+<div id="rs-sii" hidden></div>
 <div id="rs-cuerpo"></div>
 </section>
 
@@ -1904,7 +1905,7 @@ gtag('js', new Date());
 </ol>
 <div class="rcv-ayuda-seguro">
 <span class="material-icons" aria-hidden="true">lock</span>
-<p><strong>Tus claves son solo tuyas.</strong> El asistente nunca te pide la clave del SII ni acceso a tu banco; procesamos solo el archivo que decides cargar.</p>
+<p><strong>Para este paso no necesitas claves.</strong> No te pedimos la clave del SII ni acceso a tu banco: procesamos solo el archivo que decides cargar.</p>
 </div>
 <div class="form-acciones"><button type="button" class="btn btn-primario" id="pm-rcv-ayuda-listo">Entendido</button></div>
 </div>
@@ -1948,10 +1949,10 @@ gtag('js', new Date());
 <script src="/js/pyme_finanzas.js?v=1.4.4"></script>
 <script src="/js/pyme_cumplimiento.js?v=1.0.0"></script>
 <script src="/js/pyme_datos_ley.js?v=1.5.0"></script>
-<script src="/js/ruta_sii_pasos.js?v=1.3.0"></script>
-<script src="/js/pyme_ruta_sii.js?v=1.2.0"></script>
+<script src="/js/ruta_sii_pasos.js?v=1.4.1"></script>
+<script src="/js/pyme_ruta_sii.js?v=1.3.0"></script>
 <script src="/js/pyme_equipo_ui.js?v=1.1.0"></script>
 <script src="/js/checkout_consent.js?v=1.6.0" defer></script>
-<script src="/js/app_pyme.js?v=1.52.0" defer></script>
+<script src="/js/app_pyme.js?v=1.52.1" defer></script>
 </body>
 </html>
