@@ -1030,27 +1030,32 @@
         return b;
     }
 
-    function hayTexto(o) {
-        return !!o && typeof o === 'object' && Object.keys(o).some(function (k) { return typeof o[k] === 'string' && o[k].trim() !== ''; });
+    // Vacío: null, '', 0, false, listas vacías y objetos con todo vacío
+    function vacioProfundo(v) {
+        if (v == null || v === '' || v === 0 || v === false) return true;
+        if (Array.isArray(v)) return v.length === 0;
+        if (typeof v === 'object') return Object.keys(v).every(function (k) { return vacioProfundo(v[k]); });
+        return false;
     }
 
     // ¿Se escribió algo en los datos de la empresa? (el tipo de cuenta y el régimen traen valor por defecto)
     function baseConDatos(emp) {
         if (!emp) return false;
-        if (hayTexto(emp.estudio)) return true;
-        if (emp.cuentaCobro && hayTexto(Object.assign({}, emp.cuentaCobro, { tipoCuenta: '' }))) return true;
-        if (emp.regimen && emp.regimen !== '14D3') return true;
-        return !!emp.proveedoresBanco && Object.keys(emp.proveedoresBanco).length > 0;
+        var b = baseDeEmpresa(emp);
+        if (b.cuentaCobro && typeof b.cuentaCobro === 'object') delete b.cuentaCobro.tipoCuenta;
+        if (b.regimen === '14D3') delete b.regimen;
+        return !vacioProfundo(b);
     }
 
-    // ¿El mes tiene algo además del esqueleto que se arma al mirarlo?
+    // ¿El mes tiene algo además del esqueleto que se arma al mirarlo? Cualquier campo con valor cuenta
+    // (también el resumen del F29, la fecha de cierre o los correos de cobranza), salvo la copia del
+    // estudio y el régimen que el esqueleto trae de la empresa.
     function periodoConDatos(per) {
-        if (!per) return false;
-        var pl = per.puenteLocal || {};
-        var oc = per.obligacionesConciliadas || {};
-        return (per.cobranzas || []).length > 0 || (per.pagos || []).length > 0 || (per.movimientos || []).length > 0 ||
-            entero(per.saldoInicialManual) !== 0 || per.ultimoSaldoCartola != null || !!pl.cerradoTributario ||
-            (pl.solicitudesReapertura || []).length > 0 || !!(oc.sueldos || oc.previred || oc.f29);
+        if (!per || typeof per !== 'object') return false;
+        if (per.ultimoSaldoCartola === 0) return true;   // un saldo de cartola en cero también es un dato
+        var c = clonar(per);
+        if (c.puenteLocal && typeof c.puenteLocal === 'object') { delete c.puenteLocal.estudio; delete c.puenteLocal.regimen; }
+        return !vacioProfundo(c);
     }
 
     /**
@@ -1210,7 +1215,7 @@
         // se cargan una vez a memoria y cada cambio se manda por fila (un mes o 'base').
         // Solo si el servidor dice `disponible: false` (tabla sin crear) se sigue con el navegador.
         // ---------------------------------------------------------------------
-        var remoto = { modo: 'inactivo', empresaId: null, estudioId: null, emp: null, desde: null, cubiertos: {}, pidiendo: {}, cola: null, generacion: 0, avisoGuardado: false };
+        var remoto = { modo: 'inactivo', empresaId: null, estudioId: null, emp: null, desde: null, cubiertos: {}, pidiendo: {}, cola: null, generacion: 0, avisoGuardado: false, fallosCarga: 0, avisoCarga: false, reintentaCarga: false, subiendo: false };
         var colas = [];
 
         function leerLocal() {
@@ -1293,6 +1298,7 @@
             if (!forzar && remoto.empresaId === est.empresaId && remoto.modo !== 'error') return Promise.resolve();
             var gen = ++remoto.generacion;
             var empresaId = est.empresaId;
+            if (remoto.empresaId !== empresaId) { remoto.fallosCarga = 0; remoto.avisoCarga = false; }
             var estudioId = app.getEstudioId ? app.getEstudioId() : null;
             remoto.modo = 'cargando'; remoto.empresaId = empresaId; remoto.estudioId = estudioId;
             remoto.emp = null; remoto.cola = null; remoto.desde = null; remoto.cubiertos = {}; remoto.pidiendo = {};
@@ -1301,10 +1307,17 @@
                 if (!r.ok) {
                     if (app.sinSesion && app.sinSesion(r)) return;
                     remoto.modo = 'error';
-                    app.avisoGlobal('error', 'No pudimos cargar las finanzas de tu cuenta, así que por ahora no se guardan cambios en ellas. Volvemos a intentar en unos segundos.');
-                    setTimeout(function () { if (gen === remoto.generacion && remoto.modo === 'error') cargar(true); }, 10000);
+                    remoto.reintentaCarga = r.estado === 0 || r.estado >= 500 || r.estado === 429;
+                    remoto.fallosCarga++;
+                    avisarErrorCarga();
+                    if (remoto.reintentaCarga) {
+                        var ms = [10000, 30000, 60000, 120000][Math.min(remoto.fallosCarga - 1, 3)];
+                        setTimeout(function () { if (gen === remoto.generacion && remoto.modo === 'error') cargar(true); }, ms);
+                    }
                     return;
                 }
+                remoto.fallosCarga = 0;
+                if (remoto.avisoCarga) { remoto.avisoCarga = false; app.avisoGlobal('', ''); }
                 if (r.datos.disponible === false) {
                     remoto.modo = 'local';
                     if (app.alCargarFinanzas) app.alCargarFinanzas(); else redibujarVistaActiva();
@@ -1390,6 +1403,24 @@
             }
         }
 
+        var VISTAS_FINANZAS = ['flujo-caja', 'cobranzas', 'pagos', 'conciliacion', 'mi-contador'];
+        // El error de carga se muestra solo donde se ven las finanzas (o al intentar un cambio), no en todo el Asistente
+        function avisarErrorCarga() {
+            if (remoto.modo !== 'error' || VISTAS_FINANZAS.indexOf(app.getVistaActual()) < 0) return;
+            remoto.avisoCarga = true;
+            app.avisoGlobal('error', remoto.reintentaCarga
+                ? 'No pudimos cargar las finanzas de tu cuenta. Volvemos a intentar solos; mientras tanto no se guardan cambios en ellas.'
+                : 'No pudimos cargar las finanzas de tu cuenta. Recarga la página para intentar de nuevo.');
+        }
+
+        // Mientras se cargan no se sabe si el mes está cerrado: lo laboral espera unos instantes.
+        // Si la carga falla no se traba: las liquidaciones no pueden depender de que carguen las finanzas.
+        function cierrePendiente() {
+            if (!enCuenta()) return false;
+            if (remoto.empresaId !== app.getEstado().empresaId) { asegurarCarga(); return true; }
+            return remoto.modo === 'cargando';
+        }
+
         function soloLectura() {
             var est = app.getEstado();
             return !!(est && est.cuenta && est.cuenta.rol === 'lectura');
@@ -1401,8 +1432,8 @@
             if (soloLectura()) { app.avisoGlobal('info', 'Tu rol en este estudio es de solo lectura: puedes ver las finanzas, pero no cambiarlas.'); return false; }
             if (!usaServidor()) {
                 asegurarCarga();
-                app.avisoGlobal('info', remoto.modo === 'error'
-                    ? 'No pudimos cargar las finanzas de tu cuenta, así que el cambio no se hizo. Volvemos a intentar en unos segundos.'
+                app.avisoGlobal(remoto.modo === 'error' ? 'error' : 'info', remoto.modo === 'error'
+                    ? 'No pudimos cargar las finanzas de tu cuenta, así que el cambio no se hizo. ' + (remoto.reintentaCarga ? 'Volvemos a intentar solos en unos segundos.' : 'Recarga la página para intentar de nuevo.')
                     : 'Estamos cargando las finanzas de tu cuenta. Intenta de nuevo en un momento.');
                 return false;
             }
@@ -1693,6 +1724,7 @@
 
         function actualizarInsigniasYBanner() {
             if (!app.getEstado()) return;
+            avisarErrorCarga();
             var p = app.getPeriodo();
             var ctx = datosPeriodoActual(p);
             var cxcPend = (ctx.per.cobranzas || []).filter(function (c) { return !c.pagada && !esCotizacion(c); }).length;
@@ -3622,8 +3654,24 @@
             estaCerrado: estaCerrado,
             tieneDatos: tieneDatos,
             cargar: cargar,
+            cierrePendiente: cierrePendiente,
+            // Al eliminar la cuenta: se borra la copia de sus empresas en este navegador (no la de otras cuentas)
             olvidarCopiaLocal: function () {
-                try { window.localStorage.removeItem(K_FINANZAS); window.localStorage.removeItem(K_FINANZAS_MIGRADAS); } catch (e) { /* sin almacenamiento */ }
+                var est = app.getEstado();
+                if (!est) return;
+                var ids = (est.empresas || []).map(function (e) { return e.id; }).concat(est.empresaId ? [est.empresaId] : []).filter(Boolean);
+                var claves = ids.slice();
+                (est.empresas || []).concat(est.empresa ? [est.empresa] : []).forEach(function (e) { if (e && e.rut) claves.push(String(e.rut).replace(/\D/g, '')); });
+                try {
+                    var raiz = leerLocal();
+                    claves.forEach(function (k) { if (k) delete raiz[k]; });
+                    if (Object.keys(raiz).length) window.localStorage.setItem(K_FINANZAS, JSON.stringify(raiz));
+                    else window.localStorage.removeItem(K_FINANZAS);
+                    var m = leerMigradas();
+                    Object.keys(m).forEach(function (k) { if (ids.indexOf(k.split(':')[0]) >= 0) delete m[k]; });
+                    if (Object.keys(m).length) window.localStorage.setItem(K_FINANZAS_MIGRADAS, JSON.stringify(m));
+                    else window.localStorage.removeItem(K_FINANZAS_MIGRADAS);
+                } catch (e) { /* sin almacenamiento */ }
             },
             limpiarEjemplo: limpiarEjemplo
         };

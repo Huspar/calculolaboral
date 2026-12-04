@@ -4511,6 +4511,7 @@ function dibujarEquipo() {
     $('pm-liq-guardar').addEventListener('click', function () {
         if (!editando) return;
         var id = editando.id, est = $('pm-liq-editor-estado');
+        if (finanzasUI && finanzasUI.cierrePendiente()) { mensaje(est, 'error', 'Estamos cargando el cierre del mes desde tu cuenta. Intenta de nuevo en un momento.'); return; }
         if (finanzasUI && finanzasUI.estaCerrado(periodoSel)) {
             mensaje(est, 'error', 'Este período está cerrado tributariamente por tu contador. Solicita su reapertura en «Mi Contador» antes de modificar liquidaciones.');
             return;
@@ -4535,6 +4536,7 @@ function dibujarEquipo() {
     $('pm-liq-emitir').addEventListener('click', function () {
         if (!editando || !editando.guardado) return;
         var id = editando.id, nombre = editando.t.nombre, est = $('pm-liq-editor-estado'), fecha = editando.mes.emitida ? '' : hoyIso();
+        if (finanzasUI && finanzasUI.cierrePendiente()) { mensaje(est, 'error', 'Estamos cargando el cierre del mes desde tu cuenta. Intenta de nuevo en un momento.'); return; }
         if (finanzasUI && finanzasUI.estaCerrado(periodoSel)) {
             mensaje(est, 'error', 'Este período está cerrado tributariamente por tu contador. Solicita su reapertura en «Mi Contador» antes de modificar liquidaciones.');
             return;
@@ -4562,6 +4564,7 @@ function dibujarEquipo() {
     });
     $('pm-liq-quitar').addEventListener('click', function () {
         if (!editando) return;
+        if (finanzasUI && finanzasUI.cierrePendiente()) { mensaje($('pm-liq-editor-estado'), 'error', 'Estamos cargando el cierre del mes desde tu cuenta. Intenta de nuevo en un momento.'); return; }
         if (finanzasUI && finanzasUI.estaCerrado(periodoSel)) {
             mensaje($('pm-liq-editor-estado'), 'error', 'Este período está cerrado tributariamente por tu contador. No se pueden eliminar liquidaciones cerradas.');
             return;
@@ -5098,6 +5101,7 @@ function dibujarEquipo() {
                 var p = periodoSel || periodoPorDefecto();
                 var t = trabajadorPorId(trabId);
                 if (!t) return false;
+                if (finanzasUI && finanzasUI.cierrePendiente()) { avisoGlobal('error', 'Estamos cargando el cierre del mes desde tu cuenta. Intenta de nuevo en un momento.'); return false; }
                 if (finanzasUI && finanzasUI.estaCerrado(p)) {
                     avisoGlobal('error', 'El período está cerrado por tu contador. Reábrelo en Mi Contador antes de imputar horas extra.');
                     return false;

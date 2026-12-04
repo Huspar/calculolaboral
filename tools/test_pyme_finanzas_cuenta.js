@@ -209,6 +209,19 @@ caso('sin nada en la cuenta: sube la base y los meses con datos, no los esquelet
     assert.ok(!F.periodoConDatos(LOCAL.periodos['2026-11']));
 });
 
+caso('un mes con solo el resumen del F29, la fecha de cartola o un correo de cobranza también se sube', () => {
+    const solo = (x) => ({ periodos: { '2026-09': x } });
+    const f29 = mesCon({ puenteLocal: { cerradoTributario: false, solicitudesReapertura: [], estudio: { nombreEstudio: 'X' }, regimen: '14A', f29Resumen: { ivaDebito: 19000, ivaCredito: 0 } } });
+    assert.deepStrictEqual(F.decidirSubida(solo(f29), []).subir.map(x => x.periodo), ['2026-09']);
+    assert.deepStrictEqual(F.decidirSubida(solo(mesCon({ fechaCartola: '2026-09-30' })), []).subir.map(x => x.periodo), ['2026-09']);
+    assert.deepStrictEqual(F.decidirSubida(solo(mesCon({ correosSimulados: [{ id: 'm1' }] })), []).subir.map(x => x.periodo), ['2026-09']);
+    assert.deepStrictEqual(F.decidirSubida(solo(mesCon({ ultimoSaldoCartola: 0 })), []).subir.map(x => x.periodo), ['2026-09']);
+    // El esqueleto con la copia del estudio y el régimen de la empresa no cuenta
+    const esqueleto = mesCon({ puenteLocal: { regimen: '14D8', cerradoTributario: false, fechaCierre: '', estudio: { nombreEstudio: 'Estudio Sur' }, f29Resumen: { ivaDebito: 0, ppm: 0 }, solicitudesReapertura: [] } });
+    assert.deepStrictEqual(F.decidirSubida(solo(esqueleto), []).subir, []);
+    assert.ok(F.baseConDatos({ regimen: '14A' }) && F.baseConDatos({ proveedoresBanco: { '1-9': { banco: 'B' } } }));
+});
+
 caso('igual en los dos lados se salta; distinto es conflicto con la revisión de la cuenta', () => {
     const remotas = [
         { periodo: '2026-10', revision: 3, datos: JSON.parse(JSON.stringify(LOCAL.periodos['2026-10'])) },
