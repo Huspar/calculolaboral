@@ -243,6 +243,20 @@ async function main() {
         await assert.rejects(() => sql.query("INSERT INTO honorarios (empresa_id, periodo, datos_cifrados, version_clave) VALUES ($1, '2026-13', 'x', 1)", [empresaId]), 'la base rechaza un período inválido');
         paso('honorarios: boletas cifradas por mes, se reemplazan, con máximo de meses, se borran con lista vacía y se exportan');
 
+        // ---- Finanzas contra la base real (migración 016): revisión en la sentencia, máximo de filas y cifrado ----
+        const fin1 = await srv.guardarFinanzas(cuentaObj, { periodo: '2026-11', revision: 0, datos: { cobranzas: [{ id: 'c1', cliente: 'Cliente secreto', monto: 1000 }] } });
+        assert.deepStrictEqual([fin1.ok, fin1.revision], [true, 1], JSON.stringify(fin1));
+        assert.strictEqual((await srv.guardarFinanzas(cuentaObj, { periodo: '2026-11', revision: 0, datos: {} })).codigo, 'conflicto', 'crear sobre una fila existente no la pisa');
+        assert.strictEqual((await srv.guardarFinanzas(cuentaObj, { periodo: '2026-11', revision: 1, datos: { cobranzas: [] } })).revision, 2);
+        assert.strictEqual((await srv.guardarFinanzas(cuentaObj, { periodo: '2026-11', revision: 1, datos: {} })).codigo, 'conflicto', 'una revisión vieja se rechaza');
+        const crudoFin = await sql.query("SELECT encode(datos_cifrados, 'escape') AS t, revision FROM finanzas WHERE empresa_id = $1", [empresaId]);
+        assert.ok(crudoFin.length === 1 && Number(crudoFin[0].revision) === 2 && crudoFin[0].t.indexOf('Cliente secreto') < 0, 'una fila cifrada en revisión 2');
+        assert.strictEqual((await almacen.guardarFinanzas({ empresaId, periodo: '2026-12', datos: Buffer.from('x'), version: 1, revision: 0, ahoraIso: new Date().toISOString(), maxFilas: 1 })).motivo, 'limite', 'el máximo de filas lo aplica la sentencia');
+        assert.strictEqual((await srv.estado(cuentaObj)).usaFinanzas, true);
+        assert.deepStrictEqual((await srv.exportar(cuentaObj)).archivo.finanzas.map(f => f.periodo), ['2026-11']);
+        await assert.rejects(() => sql.query("INSERT INTO finanzas (empresa_id, periodo, datos_cifrados, version_clave) VALUES ($1, '2026-13', 'x', 1)", [empresaId]), 'la base rechaza un período inválido');
+        paso('finanzas: filas cifradas por mes con revisión, sin pisar cambios, con máximo de filas y en el respaldo');
+
         // ---- Varias empresas por cuenta contra la base real (migración 008) ----
         const PilotoMulti = require('../api/_pyme/piloto');
         const srvP = require('../api/_pyme/datos').crear({ almacen, cifrado: cif, piloto: PilotoMulti.crear({}) });

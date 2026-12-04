@@ -516,7 +516,7 @@
     });
 
     // ---------- modo de ejemplo ----------
-    var SCRIPTS_EJEMPLO = ['/js/pyme_demo_servidor.js?v=1.0.10', '/js/pyme_demo.js?v=1.0.9'];
+    var SCRIPTS_EJEMPLO = ['/js/pyme_demo_servidor.js?v=1.0.11', '/js/pyme_demo.js?v=1.0.9'];
     var KEY_PERFIL_DEMO = 'cl_pyme_demo_perfil';
     var perfilDemo = 'dueno';
     function recordarEjemplo(si) { try { if (si) window.sessionStorage.setItem(KEY_EJEMPLO, '1'); else window.sessionStorage.removeItem(KEY_EJEMPLO); } catch (e) { /* sin almacenamiento */ } }

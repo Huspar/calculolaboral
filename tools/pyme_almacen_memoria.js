@@ -2,8 +2,8 @@
 'use strict';
 const crypto = require('crypto');
 
-function crearAlmacenMemoria() {
-    const E = { enlaces: [], cuentas: [], sesiones: [], intentos: {}, auditoria: [], actividad: [], miembros: [], portalClientes: [], empresas: [], trabajadores: [], pases: [], meses: [], documentos: [], vacaciones: [], honorarios: [], avisos: [], enlaces: [], comentarios: [] };
+function crearAlmacenMemoria(opciones) {
+    const E = { enlaces: [], cuentas: [], sesiones: [], intentos: {}, auditoria: [], actividad: [], miembros: [], portalClientes: [], empresas: [], trabajadores: [], pases: [], meses: [], documentos: [], vacaciones: [], honorarios: [], finanzas: [], avisos: [], enlaces: [], comentarios: [] };
     const t = iso => Date.parse(iso);
 
     return {
@@ -139,6 +139,7 @@ function crearAlmacenMemoria() {
             E.enlaces = E.enlaces.filter(m => tids.indexOf(m.trabajadorId) < 0);
             E.trabajadores = E.trabajadores.filter(x => x.empresaId !== empresaId);
             E.honorarios = E.honorarios.filter(x => x.empresaId !== empresaId);
+            E.finanzas = E.finanzas.filter(x => x.empresaId !== empresaId);
             E.empresas = E.empresas.filter(x => x.id !== empresaId);
             return true;
         },
@@ -241,6 +242,32 @@ function crearAlmacenMemoria() {
             const a = E.avisos.find(x => x.cuentaId === cuentaId);
             if (a) { a.enviados = JSON.parse(JSON.stringify(enviados)); a.ultimoEnvio = ahoraIso; }
         },
+        // ---- finanzas (misma regla de revisión que la base) ----
+        async listarFinanzas(empresaId, desde, hasta) {
+            if (opciones && opciones.sinFinanzas) return null;
+            return E.finanzas.filter(f => f.empresaId === empresaId && (f.periodo === 'base' || ((!desde || f.periodo >= desde) && (!hasta || f.periodo <= hasta))))
+                .sort((a, b) => a.periodo < b.periodo ? -1 : 1)
+                .map(f => ({ periodo: f.periodo, datos: Buffer.from(f.datos), version: f.version, revision: f.revision }));
+        },
+        async contarFinanzas(empresaId) {
+            if (opciones && opciones.sinFinanzas) return 0;
+            return E.finanzas.filter(f => f.empresaId === empresaId).length;
+        },
+        async guardarFinanzas({ empresaId, periodo, datos, version, revision, maxFilas }) {
+            if (opciones && opciones.sinFinanzas) return { ok: false, motivo: 'sin_tabla' };
+            if (!E.empresas.some(x => x.id === empresaId)) return { ok: false, motivo: 'conflicto' };
+            const f = E.finanzas.find(x => x.empresaId === empresaId && x.periodo === periodo);
+            if (revision === 0) {
+                if (f) return { ok: false, motivo: 'conflicto' };
+                if (E.finanzas.filter(x => x.empresaId === empresaId).length >= maxFilas) return { ok: false, motivo: 'limite' };
+                E.finanzas.push({ empresaId, periodo, datos: Buffer.from(datos), version, revision: 1 });
+                return { ok: true, revision: 1 };
+            }
+            if (!f || f.revision !== revision) return { ok: false, motivo: 'conflicto' };
+            f.datos = Buffer.from(datos); f.version = version; f.revision += 1;
+            return { ok: true, revision: f.revision };
+        },
+
         // ---- boletas de honorarios ----
         async listarHonorarios(empresaId, periodo) {
             return E.honorarios.filter(h => h.empresaId === empresaId && (!periodo || h.periodo === periodo)).sort((a, b) => a.periodo < b.periodo ? -1 : 1)
@@ -322,6 +349,7 @@ function crearAlmacenMemoria() {
             E.vacaciones = E.vacaciones.filter(m => tids.indexOf(m.trabajadorId) < 0);
             E.trabajadores = E.trabajadores.filter(x => emp.indexOf(x.empresaId) < 0);
             E.honorarios = E.honorarios.filter(x => emp.indexOf(x.empresaId) < 0);
+            E.finanzas = E.finanzas.filter(x => emp.indexOf(x.empresaId) < 0);
             E.empresas = E.empresas.filter(x => x.cuentaId !== cuentaId);
             E.sesiones = E.sesiones.filter(x => x.cuentaId !== cuentaId);
             E.pases = E.pases.filter(x => x.cuentaId !== cuentaId);

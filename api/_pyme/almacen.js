@@ -13,6 +13,11 @@ function crearAlmacenSql(sql) {
         return sql.query(texto, parametros || []);
     }
 
+    // La tabla todavía no existe (migración pendiente): Postgres responde 42P01 «undefined_table»
+    function sinTabla(e) {
+        return !!e && (e.code === '42P01' || /relation "finanzas" does not exist/.test(String(e.message || '')));
+    }
+
     /**
      * Una sentencia que cuenta filas y luego inserta (para respetar un maximo) NO es atomica por si sola: con READ COMMITTED,
      * dos pedidos simultaneos ven el mismo conteo y ambos insertan. Se corre en una transaccion que primero toma un candado
@@ -401,6 +406,65 @@ function crearAlmacenSql(sql) {
                 [cuentaId, tipo, pantalla, texto, contacto, ahoraIso, maxPorDia]
             );
             return r[0] ? r[0].id : null;
+        },
+
+        // ---------- finanzas (una fila cifrada por empresa y mes, más 'base'; migración 016) ----------
+        // Si la migración todavía no se aplicó, leer devuelve null y escribir { ok: false, motivo: 'sin_tabla' }:
+        // nada de lo que usa todo el mundo (estado, respaldo) falla por eso.
+
+        async listarFinanzas(empresaId, desde, hasta) {
+            try {
+                const r = await filas(
+                    'SELECT periodo, datos_cifrados, version_clave, revision FROM finanzas WHERE empresa_id = $1::uuid ' +
+                    "AND (periodo = 'base' OR (($2::text IS NULL OR periodo >= $2::text) AND ($3::text IS NULL OR periodo <= $3::text))) ORDER BY periodo",
+                    [empresaId, desde || null, hasta || null]
+                );
+                return r.map(x => ({ periodo: x.periodo, datos: Buffer.from(x.datos_cifrados), version: Number(x.version_clave), revision: Number(x.revision) }));
+            } catch (e) {
+                if (sinTabla(e)) return null;
+                throw e;
+            }
+        },
+
+        async contarFinanzas(empresaId) {
+            try {
+                const r = await filas('SELECT count(*)::int AS n FROM finanzas WHERE empresa_id = $1::uuid', [empresaId]);
+                return Number(r[0] && r[0].n) || 0;
+            } catch (e) {
+                if (sinTabla(e)) return 0;
+                throw e;
+            }
+        },
+
+        /**
+         * Guarda una fila solo si quien guarda partió de la última revisión: con `revision` 0 la crea si no existe
+         * (y si la empresa no pasó de `maxFilas`); con N > 0 la reemplaza si sigue en N. Devuelve { ok, revision } o
+         * { ok: false, motivo: 'conflicto' | 'limite' | 'sin_tabla' }.
+         */
+        async guardarFinanzas({ empresaId, periodo, datos, version, revision, ahoraIso, maxFilas }) {
+            try {
+                if (revision === 0) {
+                    const r = await conCandado('finanzas:' + empresaId,
+                        'INSERT INTO finanzas (empresa_id, periodo, datos_cifrados, version_clave, revision, actualizado) ' +
+                        'SELECT $1::uuid, $2::text, $3::bytea, $4::smallint, 1, $5::timestamptz ' +
+                        'WHERE (SELECT count(*) FROM finanzas f WHERE f.empresa_id = $1::uuid) < $6::int ' +
+                        'ON CONFLICT (empresa_id, periodo) DO NOTHING RETURNING revision',
+                        [empresaId, periodo, datos, version, ahoraIso, maxFilas]
+                    );
+                    if (r.length === 1) return { ok: true, revision: Number(r[0].revision) };
+                    const ya = await filas('SELECT 1 FROM finanzas WHERE empresa_id = $1::uuid AND periodo = $2::text', [empresaId, periodo]);
+                    return { ok: false, motivo: ya.length ? 'conflicto' : 'limite' };
+                }
+                const r = await filas(
+                    'UPDATE finanzas SET datos_cifrados = $3::bytea, version_clave = $4::smallint, revision = revision + 1, actualizado = $5::timestamptz ' +
+                    'WHERE empresa_id = $1::uuid AND periodo = $2::text AND revision = $6::int RETURNING revision',
+                    [empresaId, periodo, datos, version, ahoraIso, revision]
+                );
+                return r.length === 1 ? { ok: true, revision: Number(r[0].revision) } : { ok: false, motivo: 'conflicto' };
+            } catch (e) {
+                if (sinTabla(e)) return { ok: false, motivo: 'sin_tabla' };
+                throw e;
+            }
         },
 
         // ---------- boletas de honorarios (una fila cifrada por empresa y mes; migración 002) ----------

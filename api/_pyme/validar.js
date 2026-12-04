@@ -506,6 +506,32 @@ const PREGUNTAS_RUTA_SII = {
     ventasSinBoleta: ['no', 'si']
 };
 
+// Finanzas de la empresa (flujo de caja, cobranzas, pagos, conciliación y Mi Contador): una fila por mes y una 'base'.
+// Se valida la forma de lo conocido y el tamaño; el contenido es de la propia empresa y se guarda cifrado.
+const MAX_BYTES_FINANZAS = 512 * 1024;
+const LISTAS_FINANZAS_MES = ['cobranzas', 'pagos', 'movimientos', 'correosSimulados', 'remuneracionesHistoricas'];
+const OBJETOS_FINANZAS_MES = ['obligacionesConciliadas', 'puenteLocal'];
+const OBJETOS_FINANZAS_BASE = ['estudio', 'cuentaCobro', 'proveedoresBanco'];
+function validarFinanzas(entrada) {
+    const esObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+    if (!esObj(entrada)) return { ok: false, errores: { _: 'Las finanzas no tienen el formato esperado.' } };
+    const periodo = entrada.periodo;
+    if (periodo !== 'base' && !(typeof periodo === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(periodo))) return { ok: false, errores: { periodo: 'El periodo debe ser «base» o AAAA-MM.' } };
+    const revision = entrada.revision;
+    if (!Number.isInteger(revision) || revision < 0 || revision > 1e9) return { ok: false, errores: { revision: 'Falta la revisión.' } };
+    const d = entrada.datos;
+    if (!esObj(d)) return { ok: false, errores: { datos: 'Los datos no tienen el formato esperado.' } };
+    const malos = periodo === 'base'
+        ? OBJETOS_FINANZAS_BASE.filter(k => d[k] !== undefined && !esObj(d[k])).concat(d.regimen !== undefined && typeof d.regimen !== 'string' ? ['regimen'] : [])
+        : LISTAS_FINANZAS_MES.filter(k => d[k] !== undefined && !Array.isArray(d[k]))
+            .concat(OBJETOS_FINANZAS_MES.filter(k => d[k] !== undefined && d[k] !== null && !esObj(d[k])))
+            .concat(['saldoInicialManual', 'ultimoSaldoCartola'].filter(k => d[k] !== undefined && d[k] !== null && !Number.isFinite(d[k])));
+    if (malos.length) return { ok: false, errores: { datos: 'Formato no válido en: ' + malos.join(', ') + '.' } };
+    const bytes = Buffer.byteLength(JSON.stringify(d), 'utf8');
+    if (bytes > MAX_BYTES_FINANZAS) return { ok: false, errores: { datos: 'El mes supera el máximo de ' + Math.round(MAX_BYTES_FINANZAS / 1024) + ' KB. Revisa si subiste la misma cartola varias veces.' } };
+    return { ok: true, valor: { periodo, revision, datos: d } };
+}
+
 /** Preferencias del panel guardadas con la empresa: por ahora, si el menú muestra las herramientas de negocio y contador. */
 function validarPreferencias(entrada) {
     if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada)) return { ok: false, errores: { _: 'Las preferencias no tienen el formato esperado.' } };
@@ -712,4 +738,4 @@ function validarDatosLey21719(entrada) {
     return { ok: true, valor: { correoPrivacidad, responsableDatos, checklist, encargados, solicitudesArcop, brechas, rat, cumplimientoDt, denunciasKarin, documentosFirma } };
 }
 
-module.exports = { validarMes, validarHonorarios, validarAusencias, validarPeriodo, validarEmpresa, validarTrabajador, validarPrestamos, validarVacacion, validarDatosLey21719, validarRutaSii, validarPreferencias, IDS_PASOS_RUTA_SII, PREGUNTAS_RUTA_SII, MAX_CONSULTAS_SII, esFechaIso, CAMPOS_EMPRESA, CAMPOS_TRABAJADOR, CAMPOS_MES, AFPS, MAX_LOGO, MAX_PRESTAMOS, MAX_CUOTAS, TIPOS_FIRMA_EXCLUIDOS, TIPOS_FIRMA_PERMITIDOS };
+module.exports = { validarMes, validarHonorarios, validarAusencias, validarPeriodo, validarEmpresa, validarTrabajador, validarPrestamos, validarVacacion, validarDatosLey21719, validarRutaSii, validarPreferencias, validarFinanzas, MAX_BYTES_FINANZAS, IDS_PASOS_RUTA_SII, PREGUNTAS_RUTA_SII, MAX_CONSULTAS_SII, esFechaIso, CAMPOS_EMPRESA, CAMPOS_TRABAJADOR, CAMPOS_MES, AFPS, MAX_LOGO, MAX_PRESTAMOS, MAX_CUOTAS, TIPOS_FIRMA_EXCLUIDOS, TIPOS_FIRMA_PERMITIDOS };

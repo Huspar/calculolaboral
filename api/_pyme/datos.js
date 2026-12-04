@@ -31,6 +31,8 @@ const MAX_DOCUMENTOS_POR_TRABAJADOR = 500;
 const TIPOS_DOCUMENTO = ['anexo_contrato', 'pacto_horas_extra', 'cert_antiguedad', 'cert_remuneraciones', 'comprobante_feriado', 'carta_159_4', 'carta_161', 'amonestacion', 'anexo_datos', 'constancia_rihs_irl', 'consentimiento_firma', 'contrato', 'anexo_42h', 'finiquito', 'liquidacion'];
 const MAX_VACACIONES_POR_TRABAJADOR = 200;
 const MAX_MESES_HONORARIOS = 120;
+const MAX_FILAS_FINANZAS = 121;       // 10 años de meses más la fila 'base'
+const MESES_FINANZAS_INICIAL = 24;    // lo que el panel trae al entrar; un mes anterior se pide al abrirlo
 const VERSION_EXPORTACION = 5;
 
 function fallo(estado, codigo, error, errores) {
@@ -47,6 +49,7 @@ function crear({ almacen, cifrado, ahora, piloto }) {
     const ctxMes = (cuentaId, id, periodo) => `meses:${cuentaId}:${id}:${periodo}`;
     const ctxVacacion = (cuentaId, trabajadorId, id) => `vacaciones:${cuentaId}:${trabajadorId}:${id}`;
     const ctxHonorarios = (cuentaId, periodo) => `honorarios:${cuentaId}:${periodo}`;
+    const ctxFinanzas = (cuentaId, empresaId, periodo) => `finanzas:${cuentaId}:${empresaId}:${periodo}`;
 
     async function limites(cuentaId) {
         const vence = await almacen.paseVigente(cuentaId, iso());
@@ -130,7 +133,8 @@ function crear({ almacen, cifrado, ahora, piloto }) {
         const desc = cifrado.descifrar(fila.datos, fila.version, ctxEmpresa(cuenta.cuentaId));
         const { datosLey21719, rutaSii, preferencias, ...empresa } = desc;
         const trabajadores = await leerTrabajadores(cuenta.cuentaId, fila.id);
-        return { ok: true, cuenta: { email: cuenta.email }, empresa, empresaId: fila.id, empresas, trabajadores, datosLey21719: datosLey21719 || datosLeyDefecto(), rutaSii: rutaSii || null, preferencias: preferencias || {}, limites: lim, maxTotal: MAX_TOTAL };
+        const usaFinanzas = (await almacen.contarFinanzas(fila.id)) > 0;
+        return { ok: true, cuenta: { email: cuenta.email }, empresa, empresaId: fila.id, empresas, trabajadores, datosLey21719: datosLey21719 || datosLeyDefecto(), rutaSii: rutaSii || null, preferencias: preferencias || {}, usaFinanzas, limites: lim, maxTotal: MAX_TOTAL };
     }
 
     async function guardarEmpresa(cuenta, entrada) {
@@ -437,6 +441,51 @@ function crear({ almacen, cifrado, ahora, piloto }) {
         return { ok: true, periodo, boletas: v.valor };
     }
 
+    // ---------- finanzas (flujo de caja, cobranzas, pagos, conciliación, Mi Contador) ----------
+    function mesesAtras(periodo, n) {
+        const [a, m] = periodo.split('-').map(Number);
+        const t = a * 12 + (m - 1) - n;
+        return Math.floor(t / 12) + '-' + String(t % 12 + 1).padStart(2, '0');
+    }
+
+    async function leerFinanzas(cuentaId, empresaId, desde, hasta) {
+        const filas = await almacen.listarFinanzas(empresaId, desde, hasta);
+        if (filas === null) return null;
+        return filas.map(f => ({ periodo: f.periodo, revision: f.revision, datos: cifrado.descifrar(f.datos, f.version, ctxFinanzas(cuentaId, empresaId, f.periodo)) }));
+    }
+
+    /**
+     * La fila 'base' y los meses entre `desde` y `hasta` (por defecto, los últimos 24 hasta el mes de hoy).
+     * `disponible: false` si la tabla todavía no existe: el panel sigue con lo del navegador.
+     */
+    async function finanzas(cuenta, consulta) {
+        const q = consulta || {};
+        const hoy = iso().slice(0, 7);
+        const hasta = q.hasta === undefined ? null : q.hasta;
+        const desde = q.desde === undefined ? mesesAtras(hoy, MESES_FINANZAS_INICIAL - 1) : q.desde;
+        if ((desde !== null && !V.validarPeriodo(desde)) || (hasta !== null && !V.validarPeriodo(hasta))) return fallo(400, 'periodo', 'El periodo debe tener el formato AAAA-MM.');
+        const fila = await empresaDe(cuenta);
+        if (!fila) return { ok: true, disponible: true, desde, hasta, filas: [] };
+        const filas = await leerFinanzas(cuenta.cuentaId, fila.id, desde, hasta);
+        if (filas === null) return { ok: true, disponible: false, desde, hasta, filas: [] };
+        return { ok: true, disponible: true, desde, hasta, filas };
+    }
+
+    /** Guarda una fila (un mes o 'base') solo si se partió de su última revisión; si no, 409 «conflicto». */
+    async function guardarFinanzas(cuenta, entrada) {
+        const fila = await empresaDe(cuenta);
+        if (!fila) return fallo(409, 'sin_empresa', 'Primero guarda los datos de la empresa.');
+        const v = V.validarFinanzas(entrada);
+        if (!v.ok) return fallo(400, 'validacion', Object.values(v.errores)[0], v.errores);
+        const { periodo, revision, datos: d } = v.valor;
+        const c = cifrado.cifrar(d, ctxFinanzas(cuenta.cuentaId, fila.id, periodo));
+        const r = await almacen.guardarFinanzas({ empresaId: fila.id, periodo, datos: c.datos, version: c.version, revision, ahoraIso: iso(), maxFilas: MAX_FILAS_FINANZAS });
+        if (r.ok) return { ok: true, periodo, revision: r.revision };
+        if (r.motivo === 'sin_tabla') return fallo(503, 'finanzas_no_disponible', 'Las finanzas todavía se guardan solo en este navegador.');
+        if (r.motivo === 'limite') return fallo(409, 'limite_finanzas', 'Llegaste al máximo de meses de finanzas guardados para esta empresa.');
+        return fallo(409, 'conflicto', 'Este mes cambió en otro dispositivo o pestaña. Recarga para ver la versión guardada.');
+    }
+
     // ---------- avisos por correo (preferencia de la cuenta) ----------
     async function avisosCorreo(cuenta) {
         return Object.assign({ ok: true }, await almacen.obtenerAvisosCorreo(cuenta.cuentaId));
@@ -455,6 +504,12 @@ function crear({ almacen, cifrado, ahora, piloto }) {
     async function leerMesesExport(cuenta) {
         const fila = await empresaDe(cuenta);
         return fila ? leerMeses(cuenta.cuentaId, fila.id, null) : [];
+    }
+
+    async function leerFinanzasExport(cuenta) {
+        const fila = await empresaDe(cuenta);
+        const r = fila ? await leerFinanzas(cuenta.cuentaId, fila.id, null, null) : [];
+        return (r || []).map(f => ({ periodo: f.periodo, datos: f.datos }));
     }
 
     async function leerHonorariosExport(cuenta) {
@@ -480,7 +535,8 @@ function crear({ almacen, cifrado, ahora, piloto }) {
                 meses: await leerMesesExport(cuenta),
                 documentos: await leerDocumentosExport(cuenta),
                 vacaciones: (await vacaciones(cuenta)).vacaciones,
-                honorarios: await leerHonorariosExport(cuenta)
+                honorarios: await leerHonorariosExport(cuenta),
+                finanzas: await leerFinanzasExport(cuenta)
             }
         };
     }
@@ -493,7 +549,7 @@ function crear({ almacen, cifrado, ahora, piloto }) {
         return { ok: true };
     }
 
-    return { estado, guardarEmpresa, crearEmpresa, borrarEmpresa, guardarDatosLey21719, guardarRutaSii, guardarPreferencias, crearTrabajador, actualizarTrabajador, guardarPrestamos, guardarAusencias, borrarTrabajador, meses, guardarMes, borrarMes, registrarDocumento, documentos, vacaciones, guardarVacacion, borrarVacacion, honorarios, guardarHonorarios, avisosCorreo, guardarAvisosCorreo, importar, exportar, borrarCuenta };
+    return { estado, guardarEmpresa, crearEmpresa, borrarEmpresa, guardarDatosLey21719, guardarRutaSii, guardarPreferencias, crearTrabajador, actualizarTrabajador, guardarPrestamos, guardarAusencias, borrarTrabajador, meses, guardarMes, borrarMes, registrarDocumento, documentos, vacaciones, guardarVacacion, borrarVacacion, honorarios, guardarHonorarios, finanzas, guardarFinanzas, avisosCorreo, guardarAvisosCorreo, importar, exportar, borrarCuenta };
 }
 
 function limiteTexto(lim) {

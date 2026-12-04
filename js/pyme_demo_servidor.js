@@ -540,6 +540,32 @@ const PREGUNTAS_RUTA_SII = {
     ventasSinBoleta: ['no', 'si']
 };
 
+// Finanzas de la empresa (flujo de caja, cobranzas, pagos, conciliación y Mi Contador): una fila por mes y una 'base'.
+// Se valida la forma de lo conocido y el tamaño; el contenido es de la propia empresa y se guarda cifrado.
+const MAX_BYTES_FINANZAS = 512 * 1024;
+const LISTAS_FINANZAS_MES = ['cobranzas', 'pagos', 'movimientos', 'correosSimulados', 'remuneracionesHistoricas'];
+const OBJETOS_FINANZAS_MES = ['obligacionesConciliadas', 'puenteLocal'];
+const OBJETOS_FINANZAS_BASE = ['estudio', 'cuentaCobro', 'proveedoresBanco'];
+function validarFinanzas(entrada) {
+    const esObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+    if (!esObj(entrada)) return { ok: false, errores: { _: 'Las finanzas no tienen el formato esperado.' } };
+    const periodo = entrada.periodo;
+    if (periodo !== 'base' && !(typeof periodo === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(periodo))) return { ok: false, errores: { periodo: 'El periodo debe ser «base» o AAAA-MM.' } };
+    const revision = entrada.revision;
+    if (!Number.isInteger(revision) || revision < 0 || revision > 1e9) return { ok: false, errores: { revision: 'Falta la revisión.' } };
+    const d = entrada.datos;
+    if (!esObj(d)) return { ok: false, errores: { datos: 'Los datos no tienen el formato esperado.' } };
+    const malos = periodo === 'base'
+        ? OBJETOS_FINANZAS_BASE.filter(k => d[k] !== undefined && !esObj(d[k])).concat(d.regimen !== undefined && typeof d.regimen !== 'string' ? ['regimen'] : [])
+        : LISTAS_FINANZAS_MES.filter(k => d[k] !== undefined && !Array.isArray(d[k]))
+            .concat(OBJETOS_FINANZAS_MES.filter(k => d[k] !== undefined && d[k] !== null && !esObj(d[k])))
+            .concat(['saldoInicialManual', 'ultimoSaldoCartola'].filter(k => d[k] !== undefined && d[k] !== null && !Number.isFinite(d[k])));
+    if (malos.length) return { ok: false, errores: { datos: 'Formato no válido en: ' + malos.join(', ') + '.' } };
+    const bytes = Buffer.byteLength(JSON.stringify(d), 'utf8');
+    if (bytes > MAX_BYTES_FINANZAS) return { ok: false, errores: { datos: 'El mes supera el máximo de ' + Math.round(MAX_BYTES_FINANZAS / 1024) + ' KB. Revisa si subiste la misma cartola varias veces.' } };
+    return { ok: true, valor: { periodo, revision, datos: d } };
+}
+
 /** Preferencias del panel guardadas con la empresa: por ahora, si el menú muestra las herramientas de negocio y contador. */
 function validarPreferencias(entrada) {
     if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada)) return { ok: false, errores: { _: 'Las preferencias no tienen el formato esperado.' } };
@@ -746,7 +772,7 @@ function validarDatosLey21719(entrada) {
     return { ok: true, valor: { correoPrivacidad, responsableDatos, checklist, encargados, solicitudesArcop, brechas, rat, cumplimientoDt, denunciasKarin, documentosFirma } };
 }
 
-module.exports = { validarMes, validarHonorarios, validarAusencias, validarPeriodo, validarEmpresa, validarTrabajador, validarPrestamos, validarVacacion, validarDatosLey21719, validarRutaSii, validarPreferencias, IDS_PASOS_RUTA_SII, PREGUNTAS_RUTA_SII, MAX_CONSULTAS_SII, esFechaIso, CAMPOS_EMPRESA, CAMPOS_TRABAJADOR, CAMPOS_MES, AFPS, MAX_LOGO, MAX_PRESTAMOS, MAX_CUOTAS, TIPOS_FIRMA_EXCLUIDOS, TIPOS_FIRMA_PERMITIDOS };
+module.exports = { validarMes, validarHonorarios, validarAusencias, validarPeriodo, validarEmpresa, validarTrabajador, validarPrestamos, validarVacacion, validarDatosLey21719, validarRutaSii, validarPreferencias, validarFinanzas, MAX_BYTES_FINANZAS, IDS_PASOS_RUTA_SII, PREGUNTAS_RUTA_SII, MAX_CONSULTAS_SII, esFechaIso, CAMPOS_EMPRESA, CAMPOS_TRABAJADOR, CAMPOS_MES, AFPS, MAX_LOGO, MAX_PRESTAMOS, MAX_CUOTAS, TIPOS_FIRMA_EXCLUIDOS, TIPOS_FIRMA_PERMITIDOS };
 
     });
 
@@ -785,6 +811,8 @@ const MAX_DOCUMENTOS_POR_TRABAJADOR = 500;
 const TIPOS_DOCUMENTO = ['anexo_contrato', 'pacto_horas_extra', 'cert_antiguedad', 'cert_remuneraciones', 'comprobante_feriado', 'carta_159_4', 'carta_161', 'amonestacion', 'anexo_datos', 'constancia_rihs_irl', 'consentimiento_firma', 'contrato', 'anexo_42h', 'finiquito', 'liquidacion'];
 const MAX_VACACIONES_POR_TRABAJADOR = 200;
 const MAX_MESES_HONORARIOS = 120;
+const MAX_FILAS_FINANZAS = 121;       // 10 años de meses más la fila 'base'
+const MESES_FINANZAS_INICIAL = 24;    // lo que el panel trae al entrar; un mes anterior se pide al abrirlo
 const VERSION_EXPORTACION = 5;
 
 function fallo(estado, codigo, error, errores) {
@@ -801,6 +829,7 @@ function crear({ almacen, cifrado, ahora, piloto }) {
     const ctxMes = (cuentaId, id, periodo) => `meses:${cuentaId}:${id}:${periodo}`;
     const ctxVacacion = (cuentaId, trabajadorId, id) => `vacaciones:${cuentaId}:${trabajadorId}:${id}`;
     const ctxHonorarios = (cuentaId, periodo) => `honorarios:${cuentaId}:${periodo}`;
+    const ctxFinanzas = (cuentaId, empresaId, periodo) => `finanzas:${cuentaId}:${empresaId}:${periodo}`;
 
     async function limites(cuentaId) {
         const vence = await almacen.paseVigente(cuentaId, iso());
@@ -884,7 +913,8 @@ function crear({ almacen, cifrado, ahora, piloto }) {
         const desc = cifrado.descifrar(fila.datos, fila.version, ctxEmpresa(cuenta.cuentaId));
         const { datosLey21719, rutaSii, preferencias, ...empresa } = desc;
         const trabajadores = await leerTrabajadores(cuenta.cuentaId, fila.id);
-        return { ok: true, cuenta: { email: cuenta.email }, empresa, empresaId: fila.id, empresas, trabajadores, datosLey21719: datosLey21719 || datosLeyDefecto(), rutaSii: rutaSii || null, preferencias: preferencias || {}, limites: lim, maxTotal: MAX_TOTAL };
+        const usaFinanzas = (await almacen.contarFinanzas(fila.id)) > 0;
+        return { ok: true, cuenta: { email: cuenta.email }, empresa, empresaId: fila.id, empresas, trabajadores, datosLey21719: datosLey21719 || datosLeyDefecto(), rutaSii: rutaSii || null, preferencias: preferencias || {}, usaFinanzas, limites: lim, maxTotal: MAX_TOTAL };
     }
 
     async function guardarEmpresa(cuenta, entrada) {
@@ -1191,6 +1221,51 @@ function crear({ almacen, cifrado, ahora, piloto }) {
         return { ok: true, periodo, boletas: v.valor };
     }
 
+    // ---------- finanzas (flujo de caja, cobranzas, pagos, conciliación, Mi Contador) ----------
+    function mesesAtras(periodo, n) {
+        const [a, m] = periodo.split('-').map(Number);
+        const t = a * 12 + (m - 1) - n;
+        return Math.floor(t / 12) + '-' + String(t % 12 + 1).padStart(2, '0');
+    }
+
+    async function leerFinanzas(cuentaId, empresaId, desde, hasta) {
+        const filas = await almacen.listarFinanzas(empresaId, desde, hasta);
+        if (filas === null) return null;
+        return filas.map(f => ({ periodo: f.periodo, revision: f.revision, datos: cifrado.descifrar(f.datos, f.version, ctxFinanzas(cuentaId, empresaId, f.periodo)) }));
+    }
+
+    /**
+     * La fila 'base' y los meses entre `desde` y `hasta` (por defecto, los últimos 24 hasta el mes de hoy).
+     * `disponible: false` si la tabla todavía no existe: el panel sigue con lo del navegador.
+     */
+    async function finanzas(cuenta, consulta) {
+        const q = consulta || {};
+        const hoy = iso().slice(0, 7);
+        const hasta = q.hasta === undefined ? null : q.hasta;
+        const desde = q.desde === undefined ? mesesAtras(hoy, MESES_FINANZAS_INICIAL - 1) : q.desde;
+        if ((desde !== null && !V.validarPeriodo(desde)) || (hasta !== null && !V.validarPeriodo(hasta))) return fallo(400, 'periodo', 'El periodo debe tener el formato AAAA-MM.');
+        const fila = await empresaDe(cuenta);
+        if (!fila) return { ok: true, disponible: true, desde, hasta, filas: [] };
+        const filas = await leerFinanzas(cuenta.cuentaId, fila.id, desde, hasta);
+        if (filas === null) return { ok: true, disponible: false, desde, hasta, filas: [] };
+        return { ok: true, disponible: true, desde, hasta, filas };
+    }
+
+    /** Guarda una fila (un mes o 'base') solo si se partió de su última revisión; si no, 409 «conflicto». */
+    async function guardarFinanzas(cuenta, entrada) {
+        const fila = await empresaDe(cuenta);
+        if (!fila) return fallo(409, 'sin_empresa', 'Primero guarda los datos de la empresa.');
+        const v = V.validarFinanzas(entrada);
+        if (!v.ok) return fallo(400, 'validacion', Object.values(v.errores)[0], v.errores);
+        const { periodo, revision, datos: d } = v.valor;
+        const c = cifrado.cifrar(d, ctxFinanzas(cuenta.cuentaId, fila.id, periodo));
+        const r = await almacen.guardarFinanzas({ empresaId: fila.id, periodo, datos: c.datos, version: c.version, revision, ahoraIso: iso(), maxFilas: MAX_FILAS_FINANZAS });
+        if (r.ok) return { ok: true, periodo, revision: r.revision };
+        if (r.motivo === 'sin_tabla') return fallo(503, 'finanzas_no_disponible', 'Las finanzas todavía se guardan solo en este navegador.');
+        if (r.motivo === 'limite') return fallo(409, 'limite_finanzas', 'Llegaste al máximo de meses de finanzas guardados para esta empresa.');
+        return fallo(409, 'conflicto', 'Este mes cambió en otro dispositivo o pestaña. Recarga para ver la versión guardada.');
+    }
+
     // ---------- avisos por correo (preferencia de la cuenta) ----------
     async function avisosCorreo(cuenta) {
         return Object.assign({ ok: true }, await almacen.obtenerAvisosCorreo(cuenta.cuentaId));
@@ -1209,6 +1284,12 @@ function crear({ almacen, cifrado, ahora, piloto }) {
     async function leerMesesExport(cuenta) {
         const fila = await empresaDe(cuenta);
         return fila ? leerMeses(cuenta.cuentaId, fila.id, null) : [];
+    }
+
+    async function leerFinanzasExport(cuenta) {
+        const fila = await empresaDe(cuenta);
+        const r = fila ? await leerFinanzas(cuenta.cuentaId, fila.id, null, null) : [];
+        return (r || []).map(f => ({ periodo: f.periodo, datos: f.datos }));
     }
 
     async function leerHonorariosExport(cuenta) {
@@ -1234,7 +1315,8 @@ function crear({ almacen, cifrado, ahora, piloto }) {
                 meses: await leerMesesExport(cuenta),
                 documentos: await leerDocumentosExport(cuenta),
                 vacaciones: (await vacaciones(cuenta)).vacaciones,
-                honorarios: await leerHonorariosExport(cuenta)
+                honorarios: await leerHonorariosExport(cuenta),
+                finanzas: await leerFinanzasExport(cuenta)
             }
         };
     }
@@ -1247,7 +1329,7 @@ function crear({ almacen, cifrado, ahora, piloto }) {
         return { ok: true };
     }
 
-    return { estado, guardarEmpresa, crearEmpresa, borrarEmpresa, guardarDatosLey21719, guardarRutaSii, guardarPreferencias, crearTrabajador, actualizarTrabajador, guardarPrestamos, guardarAusencias, borrarTrabajador, meses, guardarMes, borrarMes, registrarDocumento, documentos, vacaciones, guardarVacacion, borrarVacacion, honorarios, guardarHonorarios, avisosCorreo, guardarAvisosCorreo, importar, exportar, borrarCuenta };
+    return { estado, guardarEmpresa, crearEmpresa, borrarEmpresa, guardarDatosLey21719, guardarRutaSii, guardarPreferencias, crearTrabajador, actualizarTrabajador, guardarPrestamos, guardarAusencias, borrarTrabajador, meses, guardarMes, borrarMes, registrarDocumento, documentos, vacaciones, guardarVacacion, borrarVacacion, honorarios, guardarHonorarios, finanzas, guardarFinanzas, avisosCorreo, guardarAvisosCorreo, importar, exportar, borrarCuenta };
 }
 
 function limiteTexto(lim) {
@@ -1273,8 +1355,8 @@ module.exports = { crear, MAX_SIN_PASE, MAX_CON_PASE, MAX_PILOTO, MAX_EMPRESAS, 
 'use strict';
 const crypto = require('crypto');
 
-function crearAlmacenMemoria() {
-    const E = { enlaces: [], cuentas: [], sesiones: [], intentos: {}, auditoria: [], actividad: [], miembros: [], portalClientes: [], empresas: [], trabajadores: [], pases: [], meses: [], documentos: [], vacaciones: [], honorarios: [], avisos: [], enlaces: [], comentarios: [] };
+function crearAlmacenMemoria(opciones) {
+    const E = { enlaces: [], cuentas: [], sesiones: [], intentos: {}, auditoria: [], actividad: [], miembros: [], portalClientes: [], empresas: [], trabajadores: [], pases: [], meses: [], documentos: [], vacaciones: [], honorarios: [], finanzas: [], avisos: [], enlaces: [], comentarios: [] };
     const t = iso => Date.parse(iso);
 
     return {
@@ -1410,6 +1492,7 @@ function crearAlmacenMemoria() {
             E.enlaces = E.enlaces.filter(m => tids.indexOf(m.trabajadorId) < 0);
             E.trabajadores = E.trabajadores.filter(x => x.empresaId !== empresaId);
             E.honorarios = E.honorarios.filter(x => x.empresaId !== empresaId);
+            E.finanzas = E.finanzas.filter(x => x.empresaId !== empresaId);
             E.empresas = E.empresas.filter(x => x.id !== empresaId);
             return true;
         },
@@ -1512,6 +1595,32 @@ function crearAlmacenMemoria() {
             const a = E.avisos.find(x => x.cuentaId === cuentaId);
             if (a) { a.enviados = JSON.parse(JSON.stringify(enviados)); a.ultimoEnvio = ahoraIso; }
         },
+        // ---- finanzas (misma regla de revisión que la base) ----
+        async listarFinanzas(empresaId, desde, hasta) {
+            if (opciones && opciones.sinFinanzas) return null;
+            return E.finanzas.filter(f => f.empresaId === empresaId && (f.periodo === 'base' || ((!desde || f.periodo >= desde) && (!hasta || f.periodo <= hasta))))
+                .sort((a, b) => a.periodo < b.periodo ? -1 : 1)
+                .map(f => ({ periodo: f.periodo, datos: Buffer.from(f.datos), version: f.version, revision: f.revision }));
+        },
+        async contarFinanzas(empresaId) {
+            if (opciones && opciones.sinFinanzas) return 0;
+            return E.finanzas.filter(f => f.empresaId === empresaId).length;
+        },
+        async guardarFinanzas({ empresaId, periodo, datos, version, revision, maxFilas }) {
+            if (opciones && opciones.sinFinanzas) return { ok: false, motivo: 'sin_tabla' };
+            if (!E.empresas.some(x => x.id === empresaId)) return { ok: false, motivo: 'conflicto' };
+            const f = E.finanzas.find(x => x.empresaId === empresaId && x.periodo === periodo);
+            if (revision === 0) {
+                if (f) return { ok: false, motivo: 'conflicto' };
+                if (E.finanzas.filter(x => x.empresaId === empresaId).length >= maxFilas) return { ok: false, motivo: 'limite' };
+                E.finanzas.push({ empresaId, periodo, datos: Buffer.from(datos), version, revision: 1 });
+                return { ok: true, revision: 1 };
+            }
+            if (!f || f.revision !== revision) return { ok: false, motivo: 'conflicto' };
+            f.datos = Buffer.from(datos); f.version = version; f.revision += 1;
+            return { ok: true, revision: f.revision };
+        },
+
         // ---- boletas de honorarios ----
         async listarHonorarios(empresaId, periodo) {
             return E.honorarios.filter(h => h.empresaId === empresaId && (!periodo || h.periodo === periodo)).sort((a, b) => a.periodo < b.periodo ? -1 : 1)
@@ -1593,6 +1702,7 @@ function crearAlmacenMemoria() {
             E.vacaciones = E.vacaciones.filter(m => tids.indexOf(m.trabajadorId) < 0);
             E.trabajadores = E.trabajadores.filter(x => emp.indexOf(x.empresaId) < 0);
             E.honorarios = E.honorarios.filter(x => emp.indexOf(x.empresaId) < 0);
+            E.finanzas = E.finanzas.filter(x => emp.indexOf(x.empresaId) < 0);
             E.empresas = E.empresas.filter(x => x.cuentaId !== cuentaId);
             E.sesiones = E.sesiones.filter(x => x.cuentaId !== cuentaId);
             E.pases = E.pases.filter(x => x.cuentaId !== cuentaId);

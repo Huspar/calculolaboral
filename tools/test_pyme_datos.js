@@ -779,4 +779,71 @@ caso('preferencias del menú: se guardan con la empresa, sobreviven a editarla y
     assert.deepStrictEqual(x.archivo.preferencias, { herramientas: 'off' });
 });
 
+caso('finanzas: se guardan cifradas por mes con revisión, no se pisan entre dispositivos y van en el respaldo', async () => {
+    const m = montar();
+    const s = await m.entrar('caja@ejemplo.cl');
+    const put = (body, extra) => escribir(m, Object.assign({ metodo: 'PUT', query: { ruta: 'finanzas' }, cookie: s.cookie, body }, extra || {}));
+    const get = (query) => leer(m, { query: Object.assign({ ruta: 'finanzas' }, query || {}), cookie: s.cookie });
+    let r = await put({ periodo: '2026-11', revision: 0, datos: { cobranzas: [] } });
+    assert.strictEqual(r.statusCode, 409);
+    assert.strictEqual(r.json.codigo, 'sin_empresa');
+    await m.datos.guardarEmpresa(s.cuenta, EMPRESA);
+    r = await get();
+    assert.strictEqual(r.statusCode, 200);
+    assert.deepStrictEqual([r.json.disponible, r.json.filas], [true, []]);
+    assert.strictEqual((await m.datos.estado(s.cuenta)).usaFinanzas, false);
+    const mes = { cobranzas: [{ id: 'c1', cliente: 'Cliente <b>', monto: 119000, pagada: false }], pagos: [], movimientos: [], saldoInicialManual: 500000, ultimoSaldoCartola: null };
+    r = await put({ periodo: '2026-11', revision: 0, datos: mes });
+    assert.deepStrictEqual([r.statusCode, r.json.revision], [200, 1]);
+    // Crear de nuevo (otro dispositivo que no lo había cargado) no pisa lo guardado
+    r = await put({ periodo: '2026-11', revision: 0, datos: { cobranzas: [] } });
+    assert.deepStrictEqual([r.statusCode, r.json.codigo], [409, 'conflicto']);
+    r = await put({ periodo: '2026-11', revision: 1, datos: Object.assign({}, mes, { saldoInicialManual: 600000 }) });
+    assert.deepStrictEqual([r.statusCode, r.json.revision], [200, 2]);
+    // Una revisión vieja se rechaza
+    r = await put({ periodo: '2026-11', revision: 1, datos: mes });
+    assert.deepStrictEqual([r.statusCode, r.json.codigo], [409, 'conflicto']);
+    r = await put({ periodo: 'base', revision: 0, datos: { estudio: { contadorNombre: 'Ana' }, regimen: '14D3', cuentaCobro: {}, proveedoresBanco: {} } });
+    assert.strictEqual(r.statusCode, 200);
+    // Validación: periodo, revisión, tipos y tamaño
+    for (const malo of [{ periodo: '2026-13', revision: 0, datos: {} }, { periodo: '2026-10', datos: {} }, { periodo: '2026-10', revision: 0, datos: { cobranzas: 'x' } }, { periodo: 'base', revision: 0, datos: { regimen: 5 } }, { periodo: '2026-10', revision: 0, datos: { movimientos: [{ glosa: 'x'.repeat(600 * 1024) }] } }]) {
+        r = await put(malo);
+        assert.strictEqual(r.statusCode, 400, JSON.stringify(malo).slice(0, 80));
+    }
+    // Se leen descifradas, con su revisión; en la base no quedan en claro
+    r = await get();
+    assert.deepStrictEqual(r.json.filas.map(f => [f.periodo, f.revision]), [['2026-11', 2], ['base', 1]].sort((a, b) => a[0] < b[0] ? -1 : 1));
+    assert.strictEqual(r.json.filas.find(f => f.periodo === '2026-11').datos.saldoInicialManual, 600000);
+    assert.ok(m.almacen._estado.finanzas.every(f => f.datos.toString('utf8').indexOf('Cliente') < 0), 'cifradas');
+    // Un rango que no incluye el mes trae solo la base
+    r = await get({ desde: '2025-01', hasta: '2025-02' });
+    assert.deepStrictEqual(r.json.filas.map(f => f.periodo), ['base']);
+    assert.strictEqual((await m.datos.estado(s.cuenta)).usaFinanzas, true);
+    const x = await m.datos.exportar(s.cuenta);
+    assert.deepStrictEqual(x.archivo.finanzas.map(f => f.periodo).sort(), ['2026-11', 'base']);
+    // Sin el encabezado propio no se escribe
+    r = await pedir(m.rutas, { metodo: 'PUT', query: { ruta: 'finanzas' }, headers: { cookie: s.cookie, 'content-type': 'application/json' }, body: { periodo: '2026-12', revision: 0, datos: {} } });
+    assert.strictEqual(r.statusCode, 403);
+    // Borrar la cuenta borra las finanzas
+    await m.datos.borrarCuenta(s.cuenta, 'caja@ejemplo.cl');
+    assert.strictEqual(m.almacen._estado.finanzas.length, 0);
+});
+
+caso('finanzas: sin la migración 016 todo sigue funcionando y el panel se queda con el navegador', async () => {
+    const almacen = crearAlmacenMemoria({ sinFinanzas: true });
+    const m = montar();
+    const s = await m.entrar('sintabla@ejemplo.cl');
+    await m.datos.guardarEmpresa(s.cuenta, EMPRESA);
+    // Mismo servicio, pero con un almacén sin la tabla
+    m.almacen.listarFinanzas = almacen.listarFinanzas; m.almacen.contarFinanzas = almacen.contarFinanzas; m.almacen.guardarFinanzas = almacen.guardarFinanzas;
+    const e = await m.datos.estado(s.cuenta);
+    assert.strictEqual(e.ok, true);
+    assert.strictEqual(e.usaFinanzas, false);
+    let r = await leer(m, { query: { ruta: 'finanzas' }, cookie: s.cookie });
+    assert.deepStrictEqual([r.statusCode, r.json.disponible], [200, false]);
+    r = await escribir(m, { metodo: 'PUT', query: { ruta: 'finanzas' }, cookie: s.cookie, body: { periodo: '2026-11', revision: 0, datos: {} } });
+    assert.deepStrictEqual([r.statusCode, r.json.codigo], [503, 'finanzas_no_disponible']);
+    assert.ok((await m.datos.exportar(s.cuenta)).ok);
+});
+
 pendientes.then(() => console.log('\n' + ok + ' pruebas correctas' + (process.exitCode ? ' (hay fallas)' : '')));
