@@ -506,6 +506,14 @@ const PREGUNTAS_RUTA_SII = {
     ventasSinBoleta: ['no', 'si']
 };
 
+/** Preferencias del panel guardadas con la empresa: por ahora, si el menú muestra las herramientas de negocio y contador. */
+function validarPreferencias(entrada) {
+    if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada)) return { ok: false, errores: { _: 'Las preferencias no tienen el formato esperado.' } };
+    const h = entrada.herramientas;
+    if (h !== 'on' && h !== 'off') return { ok: false, errores: { herramientas: 'Opción no válida.' } };
+    return { ok: true, valor: { herramientas: h } };
+}
+
 function validarRutaSii(entrada) {
     if (!entrada || typeof entrada !== 'object' || Array.isArray(entrada)) return { ok: false, errores: { _: 'Los primeros pasos SII no tienen el formato esperado.' } };
     const errores = {};
@@ -704,4 +712,4 @@ function validarDatosLey21719(entrada) {
     return { ok: true, valor: { correoPrivacidad, responsableDatos, checklist, encargados, solicitudesArcop, brechas, rat, cumplimientoDt, denunciasKarin, documentosFirma } };
 }
 
-module.exports = { validarMes, validarHonorarios, validarAusencias, validarPeriodo, validarEmpresa, validarTrabajador, validarPrestamos, validarVacacion, validarDatosLey21719, validarRutaSii, IDS_PASOS_RUTA_SII, PREGUNTAS_RUTA_SII, MAX_CONSULTAS_SII, esFechaIso, CAMPOS_EMPRESA, CAMPOS_TRABAJADOR, CAMPOS_MES, AFPS, MAX_LOGO, MAX_PRESTAMOS, MAX_CUOTAS, TIPOS_FIRMA_EXCLUIDOS, TIPOS_FIRMA_PERMITIDOS };
+module.exports = { validarMes, validarHonorarios, validarAusencias, validarPeriodo, validarEmpresa, validarTrabajador, validarPrestamos, validarVacacion, validarDatosLey21719, validarRutaSii, validarPreferencias, IDS_PASOS_RUTA_SII, PREGUNTAS_RUTA_SII, MAX_CONSULTAS_SII, esFechaIso, CAMPOS_EMPRESA, CAMPOS_TRABAJADOR, CAMPOS_MES, AFPS, MAX_LOGO, MAX_PRESTAMOS, MAX_CUOTAS, TIPOS_FIRMA_EXCLUIDOS, TIPOS_FIRMA_PERMITIDOS };

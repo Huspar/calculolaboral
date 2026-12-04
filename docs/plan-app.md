@@ -43,7 +43,7 @@ Lo que este diseño rechaza: el tablero genérico de tarjetas con números y gr�
 | 8 | **Empresa** | Datos de la empresa y logo. | Ya existe |
 | 9 | **Mi cuenta** | Pase Pyme (vigencia, comprar, reembolso de 14 días), descargar respaldo, eliminar cuenta, términos y privacidad. | Ya existe, se reubica |
 
-**Modo Pyme del menú (4-dic-2026):** el menú abre con lo laboral: Cierre del mes, Liquidaciones, Calendario, Primeros pasos SII, Trabajadores, Vacaciones, Contratos, Documentos, Cumplimiento y DT, Empresa y Mi cuenta. «Negocio y contador» (Flujo de caja, Cobranzas, Cuentas por pagar, Conciliación bancaria, Mi Contador) y «Equipo del estudio» se activan en Mi cuenta → Menú o con «Más herramientas» al pie del menú, y aparecen solos si la cuenta tiene varias empresas, varios estudios o datos de finanzas en ese navegador. Clase `app-modo-pyme` en `#pm-panel`; oculta los elementos con `data-mas`. En el celular, la barra muestra Plazos en vez de Caja.
+**Modo Pyme del menú (4-dic-2026):** el menú abre con lo laboral: Cierre del mes, Liquidaciones, Calendario, Primeros pasos SII, Trabajadores, Vacaciones, Contratos, Documentos, Cumplimiento y DT, Empresa y Mi cuenta. «Negocio y contador» (Flujo de caja, Cobranzas, Cuentas por pagar, Conciliación bancaria, Mi Contador) y «Equipo del estudio» se activan en Mi cuenta → Menú o con «Más herramientas» al pie del menú, y aparecen solos si la cuenta tiene varias empresas, varios estudios o datos de finanzas en ese navegador. La elección se guarda cifrada con la empresa (`preferencias.herramientas`, `PUT /api/pyme/preferencias`). Clase `app-modo-pyme` en `#pm-panel`; oculta los elementos con `data-mas`. En el celular, la barra muestra Plazos en vez de Caja.
 
 ### Detalle de las funciones nuevas
 

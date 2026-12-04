@@ -184,9 +184,9 @@ Es una propuesta para que el dueño elija.
 - Si se marca desde la lista con el editor abierto, guardar ya no borra la marca.
 - El aviso de la Ley Karin pasa a advertencia y el del anexo de la Ley 21.719 queda como información hasta el 15-jul-2027.
 
-A1 quedó hecho en la rama `claude/asistente-modo-pyme`, sin publicar:
+A1 está publicado en main (commit `b9e05b0`):
 - El menú abre en modo Pyme, con 11 secciones laborales. Quedan ocultos «Negocio y contador» (Flujo de caja, Cobranzas, Cuentas por pagar, Conciliación bancaria y Mi Contador) y «Equipo del estudio».
-- Se activan en Mi cuenta → Menú, o con «Más herramientas» al pie del menú. La preferencia queda guardada en el navegador.
+- Se activan en Mi cuenta → Menú, o con «Más herramientas» al pie del menú. La elección se guarda cifrada con la empresa en Neon (`PUT /api/pyme/preferencias`), así que vale en cualquier computador. La primera versión la guardaba en el navegador; esa copia solo se lee si la empresa no tiene una guardada.
 - Sin preferencia elegida, se muestran solas si la cuenta ya tiene más de una empresa, pertenece a varios estudios o guardó datos de finanzas en ese navegador. El ejemplo las muestra todas.
 - Entrar por un enlace a una de esas secciones las muestra mientras se está ahí.
 - En el celular, la barra inferior muestra «Plazos» (Calendario) en vez de «Caja».

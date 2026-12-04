@@ -183,13 +183,15 @@
     });
 
     // Menú en modo Pyme: por defecto se ve lo laboral; «Negocio y contador» y «Equipo del estudio» se activan en Mi cuenta.
-    // Preferencia en este navegador: 'on', 'off' o sin elegir (entonces se activa sola si la cuenta ya las usa)
+    // La elección ('on' u 'off') se guarda cifrada con la empresa (PUT /api/pyme/preferencias). Sin elección, se activan solas si la cuenta ya las usa.
+    // KEY_HERRAMIENTAS es donde la versión 1.54 la guardaba en el navegador: solo se lee si la empresa todavía no tiene una guardada.
     var KEY_HERRAMIENTAS = 'cl_pyme_herramientas';
     var RUTAS_HERRAMIENTAS = ['flujo-caja', 'cobranzas', 'pagos', 'conciliacion', 'mi-contador', 'equipo'];
     function preferenciaHerramientas() {
+        var srv = estado && estado.preferencias && estado.preferencias.herramientas;
+        if (srv === 'on' || srv === 'off') return srv;
         try { var v = window.localStorage.getItem(KEY_HERRAMIENTAS); return v === 'on' || v === 'off' ? v : ''; } catch (e) { return ''; }
     }
-    function recordarHerramientas(si) { try { window.localStorage.setItem(KEY_HERRAMIENTAS, si ? 'on' : 'off'); } catch (e) { /* sin almacenamiento */ } }
     function herramientasVisibles() {
         if (!estado) return false;
         if (estado.ejemplo) return true;
@@ -200,15 +202,29 @@
     }
     function dibujarHerramientas() {
         var chk = $('pm-herramientas'), visibles = herramientasVisibles();
-        if (chk) { chk.checked = visibles; chk.disabled = !!estado.ejemplo; }
+        if (chk && !chk.dataset.guardando) { chk.checked = visibles; chk.disabled = !!estado.ejemplo || !estado.empresa; }
         var nota = $('pm-herramientas-ejemplo');
         if (nota) nota.hidden = !estado.ejemplo;
     }
-    function cambiarHerramientas(si, mensaje) {
-        recordarHerramientas(si);
-        dibujarRuta();
-        var msg = $('pm-herramientas-estado');
-        if (msg && mensaje) msg.textContent = mensaje;
+    function cambiarHerramientas(chk) {
+        var si = chk.checked, msg = $('pm-herramientas-estado');
+        chk.dataset.guardando = '1';
+        chk.disabled = true;
+        mensaje(msg, '', 'Guardando…');
+        api('preferencias', { metodo: 'PUT', cuerpo: { preferencias: { herramientas: si ? 'on' : 'off' } } }).then(function (r) {
+            delete chk.dataset.guardando;
+            chk.disabled = false;
+            if (sinSesion(r)) return;
+            if (!r.ok) {
+                chk.checked = !si;
+                mensaje(msg, 'error', r.estado === 403 ? 'Tu rol en este estudio no permite cambiar el menú de esta empresa.' : ((r.datos && r.datos.error) || 'No pudimos guardar el cambio. Intenta de nuevo.'));
+                return;
+            }
+            estado.preferencias = r.datos.preferencias;
+            try { window.localStorage.removeItem(KEY_HERRAMIENTAS); } catch (e) { /* sin almacenamiento */ }
+            dibujarRuta();
+            mensaje(msg, 'ok', si ? 'Listo: el menú muestra Negocio y contador y Equipo del estudio.' : 'Listo: el menú queda con lo laboral. Puedes volver a activarlas aquí cuando quieras.');
+        });
     }
 
     function dibujarRuta() {
@@ -293,9 +309,7 @@
     }
     $('app-menu').addEventListener('click', function () { if ($('pm-panel').classList.contains('menu-abierto')) cerrarMenu(); else abrirMenu($('app-menu')); });
     $('app-mas').addEventListener('click', function () { abrirMenu($('app-mas')); });
-    $('pm-herramientas').addEventListener('change', function () {
-        cambiarHerramientas(this.checked, this.checked ? 'Listo: el menú muestra Negocio y contador y Equipo del estudio.' : 'Listo: el menú queda con lo laboral. Puedes volver a activarlas aquí cuando quieras.');
-    });
+    $('pm-herramientas').addEventListener('change', function () { cambiarHerramientas(this); });
     $('app-mas-herramientas').addEventListener('click', function () {
         navegar('cuenta');
         var sec = $('pm-sec-menu');
@@ -502,7 +516,7 @@
     });
 
     // ---------- modo de ejemplo ----------
-    var SCRIPTS_EJEMPLO = ['/js/pyme_demo_servidor.js?v=1.0.9', '/js/pyme_demo.js?v=1.0.9'];
+    var SCRIPTS_EJEMPLO = ['/js/pyme_demo_servidor.js?v=1.0.10', '/js/pyme_demo.js?v=1.0.9'];
     var KEY_PERFIL_DEMO = 'cl_pyme_demo_perfil';
     var perfilDemo = 'dueno';
     function recordarEjemplo(si) { try { if (si) window.sessionStorage.setItem(KEY_EJEMPLO, '1'); else window.sessionStorage.removeItem(KEY_EJEMPLO); } catch (e) { /* sin almacenamiento */ } }
