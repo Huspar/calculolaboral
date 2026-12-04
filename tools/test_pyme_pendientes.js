@@ -98,6 +98,7 @@ caso('Ley Karin: un solo aviso con quienes no tienen anotada la entrega del prot
     assert.ok(p && /Ana, Carla/.test(p.texto) && !/Bruno/.test(p.texto) && /211-A/.test(p.texto), JSON.stringify(p));
     assert.deepStrictEqual(p.accion, { tipo: 'trabajador', id: 'a' });
     assert.ok(!pend(correr(est([b]), '2026-10-20'), 'karin'));
+    assert.strictEqual(p.nivel, 'aviso', 'rige hoy y se multa (art. 506)');
 });
 caso('licencia médica: aviso del plazo de 3 días hábiles mientras corre', () => {
     const t = T({ ausencias: [{ id: 'l1', tipo: 'licencia', desde: '2026-10-08', hasta: '2026-10-20' }, { id: 'p1', tipo: 'permiso', desde: '2026-10-08', hasta: '2026-10-08' }] });
@@ -250,7 +251,8 @@ caso('Ley 21.719: alerta ARCOP <= 7 días, brecha abierta (72h) y trabajadores s
     assert.ok(!pend(l, 'arcop-s3'), 'respondida no alerta');
     assert.strictEqual(pend(l, 'brecha-b1').nivel, 'urgente');
     assert.ok(!pend(l, 'brecha-b2'));
-    assert.strictEqual(pend(l, 'anexo-datos').nivel, 'aviso');
+    assert.strictEqual(pend(l, 'anexo-datos').nivel, 'info', 'la ley rige desde el 15-oct-2027: antes es información');
+    assert.strictEqual(pend(correr(est([T({ anexoDatosEntrega: '' })]), '2027-07-15'), 'anexo-datos').nivel, 'aviso', 'desde 3 meses antes pasa a aviso');
     assert.ok(!pend(correr(est([T({ anexoDatosEntrega: '2026-11-10' })]), '2026-11-15'), 'anexo-datos'));
 });
 

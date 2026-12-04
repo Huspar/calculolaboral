@@ -181,10 +181,10 @@
             }
         });
 
-        // Ley Karin: protocolo de prevención dado a conocer a cada trabajador (art. 211-A)
+        // Ley Karin: protocolo de prevención dado a conocer a cada trabajador (art. 211-A). Rige hoy y su falta se multa (art. 506): va como aviso, no como información
         var sinKarin = activos.filter(function (t) { return !t.karinEntrega; });
         if (sinKarin.length) {
-            agregar('karin', 'info', 'Ley Karin: registra la entrega del protocolo',
+            agregar('karin', 'aviso', 'Ley Karin: registra la entrega del protocolo',
                 'Anota en la ficha de ' + sinKarin.map(function (t) { return t.nombre; }).join(', ') +
                 ' cuándo entregaste el protocolo contra el acoso y la violencia en el trabajo (art. 211-A del Código del Trabajo). No acreditar su entrega expone a multa de la Dirección del Trabajo (1 a 10 UTM en micro y pequeña empresa, art. 506).', { tipo: 'trabajador', id: sinKarin[0].id });
         }
@@ -214,7 +214,8 @@
         if (hoy >= '2026-11-01' && activos.length) {
             var sinAnexoDatos = activos.filter(function (t) { return !t.anexoDatosEntrega; });
             if (sinAnexoDatos.length) {
-                agregar('anexo-datos', 'aviso', plural(sinAnexoDatos.length, 'trabajador', 'trabajadores') + ' sin anexo de datos personales (Ley 21.719)',
+                // La Ley 21.719 rige desde el 15-oct-2027 (Ley 21.855): hasta 3 meses antes es información, después pasa a aviso
+                agregar('anexo-datos', hoy >= '2027-07-15' ? 'aviso' : 'info', plural(sinAnexoDatos.length, 'trabajador', 'trabajadores') + ' sin anexo de datos personales (Ley 21.719)',
                     'Emite y firma el anexo de uso de datos laborales con ' + sinAnexoDatos.map(function (t) { return t.nombre; }).join(', ') + ' para anticipar la vigencia de la Ley 21.719 (vigente desde el 15 de octubre de 2027, Ley N° 21.855).',
                     { tipo: 'datos-personales', tab: 'trabajadores' });
             }

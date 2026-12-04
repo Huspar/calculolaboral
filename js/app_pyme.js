@@ -2031,8 +2031,10 @@ function dibujarEquipo() {
             if (r.ok) {
                 var tr = r.datos.trabajador || {};
                 cargar().then(function () {
-                    if (!id && tr.id) navegar((primero ? 'liquidaciones/' : 'trabajadores/') + tr.id, { reemplazar: true });
-                    avisoGlobal('ok', (id ? 'Guardamos los cambios de ' : 'Agregamos a ') + (tr.nombre || 'la persona') + '.' + (primero ? ' Esta es su liquidación del mes: revísala y guárdala.' : ''));
+                    // Con el primer trabajador se abre su liquidación y la pantalla baja al editor (sin volver arriba)
+                    if (!id && tr.id && primero) bienvenidaMes = { id: tr.id, nombre: tr.nombre || 'la persona' };
+                    if (!id && tr.id) navegar((primero ? 'liquidaciones/' : 'trabajadores/') + tr.id, { reemplazar: true, sinScroll: !!primero });
+                    avisoGlobal('ok', (id ? 'Guardamos los cambios de ' : 'Agregamos a ') + (tr.nombre || 'la persona') + '.' + (primero ? ' Más abajo está su liquidación del mes.' : ''));
                 });
                 return;
             }
@@ -3677,6 +3679,7 @@ function dibujarEquipo() {
     var mesesCache = {};     // periodo → { trabajadorId: mes guardado }
     var periodoSel = null;   // mes que se está viendo (el de la barra superior)
     var editando = null;     // { id, t, mes, nota, guardado } mientras el editor está abierto
+    var bienvenidaMes = null; // { id, nombre } del primer trabajador recién agregado: el editor de su liquidación dice qué hacer
     var ultimasImpresas = [];
     var MONTO_MAX = 50000000;
 
@@ -4162,13 +4165,29 @@ function dibujarEquipo() {
         visibilidadMes();
         $('pm-liq-editor-titulo').textContent = t.nombre + ' · ' + mayuscula(nombrePeriodo(periodoSel));
         $('pm-liq-quitar').hidden = !reg;
+        dibujarEmitirMes();
         mensaje($('pm-liq-editor-estado'), '', '');
+        if (bienvenidaMes && bienvenidaMes.id === id) mensaje($('pm-liq-editor-estado'), '', 'Agregamos a ' + bienvenidaMes.nombre + '. Revisa los días y montos de su primera liquidación, mira la vista previa y pulsa «Guardar el mes».');
+        bienvenidaMes = null;
         $('pm-liq-editor').hidden = false;
         dibujarLiquidaciones();
         vistaPrevia();
         $('pm-liq-editor').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
     function cerrarMes() { editando = null; $('pm-liq-editor').hidden = true; }
+
+    // «Marcar emitida» junto a «Guardar el mes»: aparece cuando el mes ya está guardado y explica qué significa
+    function dibujarEmitirMes() {
+        var b = $('pm-liq-emitir'), ay = $('pm-liq-emitir-ayuda'), ver = !!(editando && editando.guardado);
+        b.hidden = !ver;
+        ay.hidden = !ver;
+        if (!ver) return;
+        var em = editando.mes.emitida;
+        b.innerHTML = '<span class="material-icons" aria-hidden="true">' + (em ? 'undo' : 'task_alt') + '</span>' + (em ? 'Quitar marca de emitida' : 'Marcar emitida');
+        ay.textContent = em
+            ? 'Emitida el ' + fechaCortaAnio(em) + ': ya se la entregaste o enviaste a ' + editando.t.nombre + '.'
+            : 'Emitida quiere decir que ya se la entregaste o enviaste a ' + editando.t.nombre + '. Puedes quitar la marca después.';
+    }
 
     // Cuotas del mes: las de la ficha mientras la liquidación no esté emitida; una vez emitida, las que se guardaron con ella
     function cuotasVigentes(t, reg, periodo) { return reg && reg.emitida ? (reg.cuotasPrestamo || []) : L.cuotasDelMes(t, periodo); }
@@ -4445,11 +4464,40 @@ function dibujarEquipo() {
             dibujarCuotasMes();
             dibujarEnlaceMes();
             $('pm-liq-quitar').hidden = false;
-            mensaje(est, 'ok', 'Guardado.');
+            dibujarEmitirMes();
+            mensaje(est, 'ok', editando.mes.emitida ? 'Guardado.' : 'Guardado. Lo que sigue: imprímela o crea un enlace, entrégasela a ' + editando.t.nombre + ' y márcala como emitida.');
             registrarPrimeraLiquidacion('editor');
             dibujarLiquidaciones();
             dibujarPendientes();
             if (finanzasUI) finanzasUI.redibujarVistaActiva();
+        });
+    });
+    $('pm-liq-emitir').addEventListener('click', function () {
+        if (!editando || !editando.guardado) return;
+        var id = editando.id, nombre = editando.t.nombre, est = $('pm-liq-editor-estado'), fecha = editando.mes.emitida ? '' : hoyIso();
+        if (finanzasUI && finanzasUI.estaCerrado(periodoSel)) {
+            mensaje(est, 'error', 'Este período está cerrado tributariamente por tu contador. Solicita su reapertura en «Mi Contador» antes de modificar liquidaciones.');
+            return;
+        }
+        mensaje(est, '', 'Guardando…');
+        // Guarda lo que está en el editor junto con la marca, igual que «Guardar el mes»
+        guardarRegistro(id, Object.assign({}, editando.mes, { emitida: fecha })).then(function (r) {
+            if (sinSesion(r)) return;
+            if (!r.ok) { mensaje(est, 'error', (r.datos.errores ? Object.keys(r.datos.errores).map(function (k) { return r.datos.errores[k]; }).join(' ') : r.datos.error) || 'No pudimos guardar.'); return; }
+            if (!editando || editando.id !== id) return;
+            editando.mes = JSON.parse(JSON.stringify(r.datos.mes));
+            if (fecha) ultimasImpresas = ultimasImpresas.filter(function (x) { return x !== id; });
+            dibujarEmitirMes();
+            dibujarCuotasMes();
+            dibujarEnlaceMes();
+            vistaPrevia();
+            registrarPrimeraLiquidacion('editor');
+            dibujarLiquidaciones();
+            dibujarPendientes();
+            if (finanzasUI) finanzasUI.redibujarVistaActiva();
+            mensaje(est, 'ok', fecha
+                ? 'Guardamos la liquidación de ' + nombre + ' y la marcamos como emitida. Lo que sigue: pagar las cotizaciones del mes en Previred; el monto estimado está en «Para pagar en Previred», en esta misma página.'
+                : 'Quitamos la marca de emitida.');
         });
     });
     $('pm-liq-quitar').addEventListener('click', function () {
@@ -4574,9 +4622,12 @@ function dibujarEquipo() {
         }, Promise.resolve()).then(function () {
             if (fallo && sinSesion(fallo)) return;
             if (!fecha) ultimasImpresas = []; else ultimasImpresas = ultimasImpresas.filter(function (x) { return ids.indexOf(x) < 0; });
+            // Si el editor tiene abierta una de estas liquidaciones, toma la marca nueva (si no, «Guardar el mes» la borraría)
+            var regAbierto = editando && ids.indexOf(editando.id) >= 0 && mesesDe(periodoSel)[editando.id];
+            if (regAbierto) { editando.mes.emitida = regAbierto.emitida || ''; dibujarEmitirMes(); }
             dibujarLiquidaciones();
             dibujarPendientes();
-            mensaje(est, fallo ? 'error' : 'ok', fallo ? (fallo.datos.error || 'No pudimos guardar.') : (fecha ? 'Marcamos ' + plural(hechas, 'liquidación', 'liquidaciones') + ' como emitida' + (hechas === 1 ? '.' : 's.') : 'Quitamos la marca de emitida.'));
+            mensaje(est, fallo ? 'error' : 'ok', fallo ? (fallo.datos.error || 'No pudimos guardar.') : (fecha ? 'Marcamos ' + plural(hechas, 'liquidación', 'liquidaciones') + ' como emitida' + (hechas === 1 ? '.' : 's.') + ' Lo que sigue: pagar las cotizaciones del mes en Previred.' : 'Quitamos la marca de emitida.'));
         });
     }
     $('pm-liq-marcar').addEventListener('click', function () { marcarEmitidas(ultimasImpresas.slice(), hoyIso(), $('pm-liq-estado')); });
