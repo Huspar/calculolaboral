@@ -190,9 +190,19 @@
     }
     function isoDeUtc(ms) { return new Date(ms).toISOString().slice(0, 10); }
 
+    var TIPOS_CON_ACUSE = { 33: true, 34: true, 43: true, 46: true };   // facturas (Ley 19.983); las notas no se aceptan ni reclaman
+
+    // Documentos del espejo del RCV que de verdad están por aceptar: compra, estado PENDIENTE y factura, todo explícito
+    function documentosPorAceptar(docs) {
+        return (docs || []).filter(function (d) {
+            return d && String(d.operacion || '').toUpperCase() === 'COMPRA' &&
+                String(d.estadoContab || '').toUpperCase() === 'PENDIENTE' && !!TIPOS_CON_ACUSE[Number(d.tipoDoc)];
+        });
+    }
+
     // Lo mínimo para avisar (de CLSii.normalizarPendientesDesdeGateway): sin IVA ni neto, máximo 100
     function compactarPorAceptar(items) {
-        return (items || []).slice(0, MAX_POR_ACEPTAR).map(function (d) {
+        return (items || []).filter(function (d) { return !!TIPOS_CON_ACUSE[Number(d && d.tipoDoc)]; }).slice(0, MAX_POR_ACEPTAR).map(function (d) {
             return {
                 tipoDoc: Number(d.tipoDoc) || 0,
                 folio: String(d.folio == null ? '' : d.folio).slice(0, 20),
@@ -316,6 +326,7 @@
         resumirLado: resumirLado,
         variacion: variacion,
         tocaLecturaAuto: tocaLecturaAuto,
+        documentosPorAceptar: documentosPorAceptar,
         compactarPorAceptar: compactarPorAceptar,
         estadoPorAceptar: estadoPorAceptar,
         MAX_POR_ACEPTAR: MAX_POR_ACEPTAR,

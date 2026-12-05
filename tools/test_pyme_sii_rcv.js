@@ -179,6 +179,21 @@ caso('facturas por aceptar: plazo de 8 días, sin repetidos entre meses y las ve
     assert.strictEqual(R.compactarPorAceptar(new Array(150).fill(comp[0])).length, R.MAX_POR_ACEPTAR);
 });
 
+caso('facturas por aceptar: solo compras PENDIENTE y facturas, con los campos explícitos', () => {
+    const docs = [
+        { tipoDoc: 33, operacion: 'COMPRA', estadoContab: 'PENDIENTE' },
+        { tipoDoc: 33, operacion: 'COMPRA', estadoContab: 'REGISTRO' },
+        { tipoDoc: 33, operacion: 'COMPRA', estadoContab: 'RECLAMADO' },
+        { tipoDoc: 33, operacion: 'VENTA', estadoContab: 'PENDIENTE' },
+        { tipoDoc: 33, operacion: '', estadoContab: '' },
+        { tipoDoc: 33 },
+        { tipoDoc: 61, operacion: 'COMPRA', estadoContab: 'PENDIENTE' },
+        { tipoDoc: 34, operacion: 'compra', estadoContab: 'pendiente' }
+    ];
+    assert.deepStrictEqual(R.documentosPorAceptar(docs).map(d => d.tipoDoc), [33, 34]);
+    assert.deepStrictEqual(R.documentosPorAceptar(null), []);
+});
+
 // Rutas del Asistente simuladas, con la forma de respuesta de api/_pyme/rutas.js + api/_estudio/sii_gateway.js
 function apiSimulada(opciones) {
     const o = Object.assign({ conClave: true, docs: null, rol: 'titular' }, opciones);

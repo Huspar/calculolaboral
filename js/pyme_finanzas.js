@@ -1823,7 +1823,7 @@
 
             var resp = { rcv: res.rcv || {} };
             var normV = Sii.normalizarRcvDesdeGateway(resp, 'ventas'), normC = Sii.normalizarRcvDesdeGateway(resp, 'compras');
-            var listaPendientes = Sii.normalizarPendientesDesdeGateway(resp, new Date());
+            var listaPendientes = Sii.normalizarPendientesDesdeGateway({ rcv: { documents: R.documentosPorAceptar((resp.rcv || {}).documents) } }, new Date());
             var pendientes = listaPendientes.length;
             var ctxAntes = datosPeriodoActual(c.periodo);
             var ventas = importarRcvACobranzas(normV.rows, { periodo: c.periodo, permitirVacio: true });
@@ -2213,14 +2213,19 @@
         // Facturas por aceptar del mes que se mira y del anterior (cada uno con su última lectura)
         function porAceptarDe(p) {
             var emp = datosEmpresaFinanzas().emp || {}, pers = emp.periodos || {};
-            var meses = [p, app.mesAnteriorDe(p)];
-            var listas = [], leidos = [];
-            meses.forEach(function (k) {
+            var R = SiiRcv();
+            if (!R || !R.estadoPorAceptar) return { enPlazo: [], fueraPlazo: 0, total: 0, proximoLimite: '', leido: '', meses: [] };
+            var listas = [], leidos = [], meses = [];
+            [p, app.mesAnteriorDe(p)].forEach(function (k) {
                 var sii = (pers[k] || {}).siiRcv;
-                if (sii && Array.isArray(sii.porAceptar)) { listas.push(sii.porAceptar); if (sii.porAceptarLeido) leidos.push(sii.porAceptarLeido); }
+                if (!sii || !Array.isArray(sii.porAceptar)) return;
+                if (!R.estadoPorAceptar([sii.porAceptar], app.hoyIso()).enPlazo.length) return;
+                listas.push(sii.porAceptar); meses.push(k);
+                if (sii.porAceptarLeido) leidos.push(sii.porAceptarLeido);
             });
-            var est = SiiRcv().estadoPorAceptar(listas, app.hoyIso());
+            var est = R.estadoPorAceptar(listas, app.hoyIso());
             est.leido = leidos.sort()[0] || '';   // la lectura más antigua de las que se juntaron
+            est.meses = meses;                    // de qué meses salen (para decir dónde actualizar)
             return est;
         }
 
@@ -2232,29 +2237,27 @@
             var box = $('pag-acuses');
             if (!box) return;
             var est = porAceptarDe(p);
-            if (!est.enPlazo.length && !est.fueraPlazo) { box.hidden = true; box.innerHTML = ''; return; }
+            // Solo las que siguen en plazo según la última lectura; de las vencidas no sabemos si se reclamaron en sii.cl
+            if (!est.enPlazo.length) { box.hidden = true; box.innerHTML = ''; return; }
             box.hidden = false;
             var n = est.enPlazo.length;
-            var urgente = n && est.enPlazo[0].diasRestantes <= 3;
-            var titulo = n
-                ? (n === 1 ? '1 factura de proveedor por aceptar o reclamar en el SII' : n + ' facturas de proveedores por aceptar o reclamar en el SII')
-                : 'Facturas de proveedores que pasaron el plazo en el SII';
-            var sub = n
-                ? 'La primera ' + textoPlazo(est.enPlazo[0]) + '. Si no la reclamas dentro de 8 días desde que el SII la recibió, se entiende aceptada.'
-                : '';
+            var urgente = est.enPlazo[0].diasRestantes <= 3;
+            var titulo = n === 1 ? '1 factura de proveedor por aceptar o reclamar en el SII' : n + ' facturas de proveedores por aceptar o reclamar en el SII';
+            var sub = (n === 1 ? 'Vence' : 'La primera vence') + textoPlazo(est.enPlazo[0]).replace(/^vence/, '') + '. Una factura que no se reclama dentro de 8 días desde que el SII la recibió se entiende aceptada.';
+            var dondeActualizar = est.meses.length && !(est.meses.length === 1 && est.meses[0] === p)
+                ? 'usa «Traer del SII» en ' + est.meses.map(function (k) { return app.nombrePeriodo(k); }).join(' y ') + ' para actualizar'
+                : 'usa «Traer del SII» para actualizar';
             var filas = est.enPlazo.map(function (d) {
                 return '<li><span class="pag-acuse-nombre">' + esc(d.razonSocial || d.rut) + ' · Fact. ' + esc(d.folio || 'S/N') + '</span>' +
                     '<span class="pag-acuse-plazo' + (d.diasRestantes <= 3 ? ' riesgo' : '') + '">' + esc(textoPlazo(d)) + '</span>' +
                     '<strong class="mono">' + pesos(d.total) + '</strong></li>';
             }).join('');
-            var fuera = est.fueraPlazo ? '<p class="texto-ayuda">' + est.fueraPlazo + (est.fueraPlazo === 1 ? ' factura pasó' : ' facturas pasaron') + ' los 8 días sin aceptar ni reclamar: se entienden aceptadas y aparecerán como compras en la próxima lectura.</p>' : '';
             box.className = 'panel pag-acuses' + (urgente ? ' riesgo' : '');
             box.innerHTML = '<div class="pag-acuses-head"><span class="material-icons" aria-hidden="true">' + (urgente ? 'priority_high' : 'fact_check') + '</span><div>' +
-                '<h2>' + titulo + '</h2>' + (sub ? '<p>' + sub + '</p>' : '') + '</div></div>' +
-                (n ? '<details class="pag-acuses-lista"><summary>Ver ' + (n === 1 ? 'la factura' : 'las ' + n + ' facturas') + ' (' + pesos(est.total) + ')</summary><ul>' + filas + '</ul></details>' : '') +
-                fuera +
+                '<h2>' + titulo + '</h2><p>' + sub + '</p></div></div>' +
+                ('<details class="pag-acuses-lista"><summary>Ver ' + (n === 1 ? 'la factura' : 'las ' + n + ' facturas') + ' (' + pesos(est.total) + ')</summary><ul>' + filas + '</ul></details>') +
                 '<p class="texto-ayuda pag-acuses-pie">Se aceptan o reclaman en sii.cl, en el <a href="https://www4.sii.cl/consdcvinternetui/" target="_blank" rel="noopener">Registro de Compras y Ventas</a>; aquí solo te avisamos. ' +
-                (est.leido ? 'Según la lectura del SII del ' + esc(fechaHoraCorta(est.leido)) + ': si ya ' + (n === 1 ? 'la aceptaste o reclamaste' : 'las aceptaste o reclamaste') + ', usa «Traer del SII» para actualizar.' : '') + '</p>';
+                (est.leido ? 'Según la lectura del SII del ' + esc(fechaHoraCorta(est.leido)) + ': si ya ' + (n === 1 ? 'la aceptaste o reclamaste' : 'las aceptaste o reclamaste') + ', ' + dondeActualizar + '.' : '') + '</p>';
         }
 
         function renderResumenSii(p) {
