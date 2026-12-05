@@ -180,6 +180,61 @@
         return ((o.ahoraMs || Date.now()) - t) >= (esActual ? AUTO_MES_ACTUAL_MS : AUTO_MES_ANTERIOR_MS);
     }
 
+    // ---- Facturas de proveedores por aceptar en el SII (Ley 19.983: 8 días corridos desde la recepción) ----
+    var MAX_POR_ACEPTAR = 100;
+    var PLAZO_ACUSE_DIAS = 8;
+
+    function diaUtc(iso) {
+        var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+        return m ? Date.UTC(+m[1], +m[2] - 1, +m[3]) : null;
+    }
+    function isoDeUtc(ms) { return new Date(ms).toISOString().slice(0, 10); }
+
+    // Lo mínimo para avisar (de CLSii.normalizarPendientesDesdeGateway): sin IVA ni neto, máximo 100
+    function compactarPorAceptar(items) {
+        return (items || []).slice(0, MAX_POR_ACEPTAR).map(function (d) {
+            return {
+                tipoDoc: Number(d.tipoDoc) || 0,
+                folio: String(d.folio == null ? '' : d.folio).slice(0, 20),
+                rut: String(d.rut || '').slice(0, 14),
+                razonSocial: String(d.razonSocial || '').slice(0, 80),
+                total: Math.round(Number(d.total) || 0),
+                fechaBase: String(d.fechaRecepcion || d.fechaEmision || '').slice(0, 10)
+            };
+        });
+    }
+
+    /**
+     * Junta las listas guardadas (de uno o más meses), quita repetidos y calcula el plazo a la fecha `hoyIso`.
+     * Devuelve { enPlazo: [{ ...doc, limite, diasRestantes }], fueraPlazo, total, proximoLimite }.
+     * Una factura sin fecha se trata como recibida hoy. Pasado el día límite, la factura se entiende aceptada.
+     */
+    function estadoPorAceptar(listas, hoyIso) {
+        var hoy = diaUtc(hoyIso);
+        if (hoy === null) return { enPlazo: [], fueraPlazo: 0, total: 0, proximoLimite: '' };
+        var vistos = {}, enPlazo = [], fuera = 0;
+        (listas || []).forEach(function (lista) {
+            (lista || []).forEach(function (d) {
+                var k = llaveDoc({ tipoDte: d.tipoDoc, rut: d.rut, folio: d.folio });
+                if (vistos[k]) return;
+                vistos[k] = true;
+                var base = diaUtc(d.fechaBase);
+                if (base === null) base = hoy;
+                var limite = base + PLAZO_ACUSE_DIAS * 86400000;
+                var restantes = Math.round((limite - hoy) / 86400000);
+                if (restantes < 0) { fuera++; return; }
+                enPlazo.push(Object.assign({}, d, { limite: isoDeUtc(limite), diasRestantes: restantes }));
+            });
+        });
+        enPlazo.sort(function (a, b) { return a.diasRestantes - b.diasRestantes || b.total - a.total; });
+        return {
+            enPlazo: enPlazo,
+            fueraPlazo: fuera,
+            total: enPlazo.reduce(function (t, d) { return t + d.total; }, 0),
+            proximoLimite: enPlazo.length ? enPlazo[0].limite : ''
+        };
+    }
+
     // Respuesta de una ruta del Asistente ({ ok, estado, datos }) a la forma de traerRcv ({ ok, status, data })
     function aGateway(r, sacar) {
         if (!r) return null;
@@ -261,6 +316,9 @@
         resumirLado: resumirLado,
         variacion: variacion,
         tocaLecturaAuto: tocaLecturaAuto,
+        compactarPorAceptar: compactarPorAceptar,
+        estadoPorAceptar: estadoPorAceptar,
+        MAX_POR_ACEPTAR: MAX_POR_ACEPTAR,
         crearCall: crearCall,
         ladoConfirmado: ladoConfirmado,
         MAX_BYTES_MES: MAX_BYTES_MES,

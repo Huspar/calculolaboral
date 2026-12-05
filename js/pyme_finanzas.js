@@ -1823,7 +1823,8 @@
 
             var resp = { rcv: res.rcv || {} };
             var normV = Sii.normalizarRcvDesdeGateway(resp, 'ventas'), normC = Sii.normalizarRcvDesdeGateway(resp, 'compras');
-            var pendientes = Sii.normalizarPendientesDesdeGateway(resp, new Date()).length;
+            var listaPendientes = Sii.normalizarPendientesDesdeGateway(resp, new Date());
+            var pendientes = listaPendientes.length;
             var ctxAntes = datosPeriodoActual(c.periodo);
             var ventas = importarRcvACobranzas(normV.rows, { periodo: c.periodo, permitirVacio: true });
             var compras = importarRcvAPagos(normC.rows, { periodo: c.periodo, permitirVacio: true, cuentasProveedores: ctxAntes.emp.proveedoresBanco });
@@ -1864,6 +1865,9 @@
                 if (confC && compras.ok) {
                     resu.compras = Object.assign(R.resumirLado(compras.resumen.raw.documentos), { iva: compras.resumen.ivaCredito, leido: ahoraIso });
                     resu.pendientesAcuse = pendientes;
+                    // Facturas de proveedores por aceptar o reclamar en el SII: solo se avisan (nunca se acusan desde aquí)
+                    sii.porAceptar = R.compactarPorAceptar(listaPendientes);
+                    sii.porAceptarLeido = ahoraIso;
                 }
                 if (Object.keys(resu).length) sii.resumen = resu;
                 if (Object.keys(sii).length) per.siiRcv = sii;
@@ -2043,6 +2047,19 @@
                 });
             }
 
+            var acuses = porAceptarDe(p);
+            if (acuses.enPlazo.length) {
+                var a0 = acuses.enPlazo[0];
+                items.push({
+                    tono: a0.diasRestantes <= 3 ? 'riesgo' : 'aviso',
+                    titulo: acuses.enPlazo.length === 1 ? '1 factura de proveedor por aceptar en el SII' : acuses.enPlazo.length + ' facturas de proveedores por aceptar en el SII',
+                    detalle: (a0.razonSocial || a0.rut) + ' · ' + textoPlazo(a0) + '; si no la reclamas, se entiende aceptada',
+                    monto: pesos(acuses.total),
+                    ruta: 'pagos',
+                    cta: 'Revisar'
+                });
+            }
+
             var sinConc = (ctx.per.movimientos || []).filter(function (m) { return !m.conciliadoCon; });
             if (sinConc.length) {
                 var totSin = sinConc.reduce(function (s, m) { return s + entero(m.monto); }, 0);
@@ -2184,6 +2201,60 @@
                 var h = d.toLocaleTimeString('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hour12: false });
                 return f + ' a las ' + h;
             } catch (e) { return iso.slice(8, 10) + '-' + iso.slice(5, 7); }
+        }
+
+        function fechaDiaMes(iso) {
+            var m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+            if (!m) return '';
+            var meses = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+            return Number(m[3]) + ' de ' + meses[Number(m[2]) - 1];
+        }
+
+        // Facturas por aceptar del mes que se mira y del anterior (cada uno con su última lectura)
+        function porAceptarDe(p) {
+            var emp = datosEmpresaFinanzas().emp || {}, pers = emp.periodos || {};
+            var meses = [p, app.mesAnteriorDe(p)];
+            var listas = [], leidos = [];
+            meses.forEach(function (k) {
+                var sii = (pers[k] || {}).siiRcv;
+                if (sii && Array.isArray(sii.porAceptar)) { listas.push(sii.porAceptar); if (sii.porAceptarLeido) leidos.push(sii.porAceptarLeido); }
+            });
+            var est = SiiRcv().estadoPorAceptar(listas, app.hoyIso());
+            est.leido = leidos.sort()[0] || '';   // la lectura más antigua de las que se juntaron
+            return est;
+        }
+
+        function textoPlazo(d) {
+            return d.diasRestantes === 0 ? 'vence hoy' : (d.diasRestantes === 1 ? 'vence mañana' : 'vence el ' + fechaDiaMes(d.limite));
+        }
+
+        function renderPorAceptar(p) {
+            var box = $('pag-acuses');
+            if (!box) return;
+            var est = porAceptarDe(p);
+            if (!est.enPlazo.length && !est.fueraPlazo) { box.hidden = true; box.innerHTML = ''; return; }
+            box.hidden = false;
+            var n = est.enPlazo.length;
+            var urgente = n && est.enPlazo[0].diasRestantes <= 3;
+            var titulo = n
+                ? (n === 1 ? '1 factura de proveedor por aceptar o reclamar en el SII' : n + ' facturas de proveedores por aceptar o reclamar en el SII')
+                : 'Facturas de proveedores que pasaron el plazo en el SII';
+            var sub = n
+                ? 'La primera ' + textoPlazo(est.enPlazo[0]) + '. Si no la reclamas dentro de 8 días desde que el SII la recibió, se entiende aceptada.'
+                : '';
+            var filas = est.enPlazo.map(function (d) {
+                return '<li><span class="pag-acuse-nombre">' + esc(d.razonSocial || d.rut) + ' · Fact. ' + esc(d.folio || 'S/N') + '</span>' +
+                    '<span class="pag-acuse-plazo' + (d.diasRestantes <= 3 ? ' riesgo' : '') + '">' + esc(textoPlazo(d)) + '</span>' +
+                    '<strong class="mono">' + pesos(d.total) + '</strong></li>';
+            }).join('');
+            var fuera = est.fueraPlazo ? '<p class="texto-ayuda">' + est.fueraPlazo + (est.fueraPlazo === 1 ? ' factura pasó' : ' facturas pasaron') + ' los 8 días sin aceptar ni reclamar: se entienden aceptadas y aparecerán como compras en la próxima lectura.</p>' : '';
+            box.className = 'panel pag-acuses' + (urgente ? ' riesgo' : '');
+            box.innerHTML = '<div class="pag-acuses-head"><span class="material-icons" aria-hidden="true">' + (urgente ? 'priority_high' : 'fact_check') + '</span><div>' +
+                '<h2>' + titulo + '</h2>' + (sub ? '<p>' + sub + '</p>' : '') + '</div></div>' +
+                (n ? '<details class="pag-acuses-lista"><summary>Ver ' + (n === 1 ? 'la factura' : 'las ' + n + ' facturas') + ' (' + pesos(est.total) + ')</summary><ul>' + filas + '</ul></details>' : '') +
+                fuera +
+                '<p class="texto-ayuda pag-acuses-pie">Se aceptan o reclaman en sii.cl, en el <a href="https://www4.sii.cl/consdcvinternetui/" target="_blank" rel="noopener">Registro de Compras y Ventas</a>; aquí solo te avisamos. ' +
+                (est.leido ? 'Según la lectura del SII del ' + esc(fechaHoraCorta(est.leido)) + ': si ya ' + (n === 1 ? 'la aceptaste o reclamaste' : 'las aceptaste o reclamaste') + ', usa «Traer del SII» para actualizar.' : '') + '</p>';
         }
 
         function renderResumenSii(p) {
@@ -2551,6 +2622,7 @@
             var todas = ctx.per.pagos || [];
 
             $('pag-titulo').textContent = 'Cuentas por pagar · ' + app.nombrePeriodo(p);
+            renderPorAceptar(p);
             $('pag-btn-nueva').disabled = cerrado;
             $('pag-btn-rcv').disabled = cerrado;
             if (cerrado) $('pag-form-panel').hidden = true;

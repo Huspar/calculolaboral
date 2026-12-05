@@ -163,6 +163,22 @@ caso('lectura automática: solo activada, con rol que sincroniza, mes actual cad
     assert.strictEqual(R.tocaLecturaAuto(Object.assign({}, base, { periodo: '2026-12', leido: '2026-12-01T00:00:00Z', intento: '2026-12-05T08:00:00Z' })), true, 'intento viejo');
 });
 
+caso('facturas por aceptar: plazo de 8 días, sin repetidos entre meses y las vencidas aparte', () => {
+    const comp = R.compactarPorAceptar([{ id: 'x', tipoDoc: 33, folio: 7, rut: '76.111.222-3', razonSocial: 'Proveedor', fechaRecepcion: '2026-11-28', fechaEmision: '2026-11-27', neto: 100, iva: 19, total: 119 }]);
+    assert.deepStrictEqual(comp, [{ tipoDoc: 33, folio: '7', rut: '76.111.222-3', razonSocial: 'Proveedor', total: 119, fechaBase: '2026-11-28' }]);
+    const nov = [comp[0], { tipoDoc: 33, folio: '1', rut: '1-9', razonSocial: 'Viejo', total: 50, fechaBase: '2026-11-20' }];
+    const dic = [{ tipoDoc: 33, folio: '7', rut: '761112223', razonSocial: 'Proveedor', total: 119, fechaBase: '2026-11-28' }, { tipoDoc: 34, folio: '9', rut: '2-7', total: 10, fechaBase: '2026-12-05' }];
+    const e = R.estadoPorAceptar([dic, nov], '2026-12-05');
+    assert.strictEqual(e.enPlazo.length, 2, 'el mismo documento en dos meses cuenta una vez');
+    assert.strictEqual(e.fueraPlazo, 1, 'recibida el 20-nov: pasó el 28-nov');
+    assert.strictEqual(e.enPlazo[0].limite, '2026-12-06');
+    assert.strictEqual(e.enPlazo[0].diasRestantes, 1);
+    assert.strictEqual(e.enPlazo[1].diasRestantes, 8);
+    assert.strictEqual(e.total, 129);
+    assert.strictEqual(R.estadoPorAceptar([nov], '2026-12-06').enPlazo[0].diasRestantes, 0, 'el día 8 todavía se puede reclamar');
+    assert.strictEqual(R.compactarPorAceptar(new Array(150).fill(comp[0])).length, R.MAX_POR_ACEPTAR);
+});
+
 // Rutas del Asistente simuladas, con la forma de respuesta de api/_pyme/rutas.js + api/_estudio/sii_gateway.js
 function apiSimulada(opciones) {
     const o = Object.assign({ conClave: true, docs: null, rol: 'titular' }, opciones);

@@ -1,6 +1,6 @@
 # Plan: ventas y compras del SII en el flujo de caja del Asistente Pyme
 
-Estado: fase 1 hecha en la rama `claude/sii-rcv-asistente` (4-dic-2026), sin publicar. Se tomaron las recomendaciones de «Decisiones del dueño»: el botón y la lectura del RCV van con el Pase Pyme (piloto incluido), con control en el servidor (`sii-datos?tipo=rcv` y `sii-sync` con jobs RCV_* o FULL_SYNC dan 403 `sin_pase`); las compras pendientes de acuse solo se cuentan; las notas de crédito se informan en el mensaje (no se enlazan aún a su factura, porque el espejo no trae a qué factura apuntan). Fase 1 publicada en main el 4-dic-2026 (`18fee7e`). Fase 2 hecha en la rama `claude/sii-resumen-negocio` (5-dic-2026), sin publicar. La fase 3 sigue pendiente.
+Estado: fase 1 hecha en la rama `claude/sii-rcv-asistente` (4-dic-2026), sin publicar. Se tomaron las recomendaciones de «Decisiones del dueño»: el botón y la lectura del RCV van con el Pase Pyme (piloto incluido), con control en el servidor (`sii-datos?tipo=rcv` y `sii-sync` con jobs RCV_* o FULL_SYNC dan 403 `sin_pase`); las compras pendientes de acuse solo se cuentan; las notas de crédito se informan en el mensaje (no se enlazan aún a su factura, porque el espejo no trae a qué factura apuntan). Fase 1 publicada en main el 4-dic-2026 (`18fee7e`). Fase 2 publicada en main el 5-dic-2026 (`5af51ed`). Fase 3 hecha en la rama `claude/sii-acuses` (5-dic-2026), sin publicar.
 
 ## Qué se quiere
 
@@ -102,6 +102,8 @@ En la fila de cada mes leído se guardan solo los **totales** (ventas, compras, 
 ## Fase 3 (opcional): compras por aceptar en el SII
 
 Las facturas de proveedores en estado PENDIENTE tienen 8 días para aceptarse o reclamarse. Se mostraría en Cuentas por pagar: «3 facturas por revisar en el SII (vence el 12-dic)», con enlace a sii.cl. Igual que en la Suite (AGENTS.md 2.2): **nunca se marcan como aceptadas en el Asistente sin enviarlo de verdad** (`POST /rcv/acuse`). En esta fase solo se avisa; el acuse desde el Asistente sería otro plan.
+
+Cómo quedó: cada lectura con las compras confirmadas guarda en la fila del mes `siiRcv.porAceptar` (tipo, folio, RUT, razón social, total y fecha de recepción; máximo 100) y `siiRcv.porAceptarLeido`. Cuentas por pagar junta las listas del mes que se mira y del anterior, sin repetidos (`estadoPorAceptar` en `js/pyme_sii_rcv.js`), y muestra cuántas siguen en plazo, cuál vence primero y la lista, con enlace al Registro de Compras y Ventas en sii.cl. El plazo se recalcula cada día desde la fecha de recepción (el día 8 todavía se puede reclamar); las que pasaron el plazo se cuentan aparte como aceptadas. «Para revisar hoy» en Flujo de caja muestra el mismo aviso. La lista es de la última lectura: el texto lo dice y pide «Traer del SII» si ya se aceptaron o reclamaron.
 
 ## Decisiones del dueño
 

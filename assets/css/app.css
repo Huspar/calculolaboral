@@ -2633,3 +2633,33 @@ a.cal-ev:hover { filter: brightness(0.97); }
     .fc-sii-tops { grid-template-columns: 1fr; }
     .fc-sii-panel .panel-head { flex-wrap: wrap; }
 }
+
+/* ---------------- Facturas de proveedores por aceptar en el SII (Cuentas por pagar) ---------------- */
+.pag-acuses { margin-bottom: 16px; padding: 14px 16px; border-color: var(--line-2); }
+.pag-acuses.riesgo { background: var(--risk-bg); border-color: var(--risk-line); }
+.pag-acuses-head { display: flex; gap: 10px; align-items: flex-start; }
+.pag-acuses-head .material-icons { font-size: 22px; color: var(--forest-600); margin-top: 1px; }
+.pag-acuses.riesgo .pag-acuses-head .material-icons { color: var(--risk-ink); }
+.pag-acuses-head h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--ink); }
+.pag-acuses-head p { margin: 3px 0 0; font-size: 13px; color: var(--ink-2); line-height: 1.45; }
+.pag-acuses-lista { margin: 10px 0 0 32px; }
+.pag-acuses-lista summary { cursor: pointer; font-size: 13px; font-weight: 600; color: var(--forest-600); min-height: 32px; display: flex; align-items: center; }
+.pag-acuses-lista ul { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 6px; }
+.pag-acuses-lista li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 12px;
+    align-items: baseline;
+    font-size: 13px;
+    padding: 6px 0;
+    border-top: 1px solid var(--line);
+}
+.pag-acuse-nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pag-acuse-plazo { color: var(--muted); font-size: 12.5px; }
+.pag-acuse-plazo.riesgo { color: var(--risk-ink); font-weight: 600; }
+.pag-acuses .texto-ayuda { margin: 8px 0 0 32px; }
+@media (max-width: 720px) {
+    .pag-acuses-lista, .pag-acuses .texto-ayuda { margin-left: 0; }
+    .pag-acuses-lista li { grid-template-columns: minmax(0, 1fr) auto; }
+    .pag-acuse-plazo { grid-column: 1; grid-row: 2; }
+}
