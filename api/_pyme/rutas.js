@@ -619,6 +619,17 @@ function crearRutas({ auth, datos, env, siteUrl, pase, avisos, enlaces, comentar
         return H.json(res, 405, { ok: false, error: 'Método no permitido.' });
     }
 
+    // Leer el Registro de Compras y Ventas (RCV) desde el SII es del Pase Pyme (también piloto y planes de estudio).
+    // La situación tributaria de Primeros pasos sigue gratis. La Suite Contadores lee el RCV por api/studio-proxy.js.
+    const JOBS_CON_PASE = ['RCV_COMPRAS', 'RCV_VENTAS', 'FULL_SYNC'];
+    function jobConPase(jobType) { return !jobType || JOBS_CON_PASE.indexOf(String(jobType).toUpperCase()) >= 0; }
+    async function exigirPaseRcv(s, res) {
+        if (!datos || typeof datos.tienePase !== 'function') return true;
+        if (await datos.tienePase(s.cuentaId)) return true;
+        H.json(res, 403, { ok: false, codigo: 'sin_pase', error: 'Traer las facturas del SII está disponible con el Pase Pyme.' });
+        return false;
+    }
+
     async function siiSync(req, res) {
         if (!siiGateway) return faltaGateway(res);
         const m = req.method;
@@ -626,6 +637,7 @@ function crearRutas({ auth, datos, env, siteUrl, pase, avisos, enlaces, comentar
             const s = await sesionParaEscribir(req, res);
             if (!s) return;
             const b = H.cuerpoDe(req);
+            if (jobConPase(b.jobType) && !(await exigirPaseRcv(s, res))) return;
             const companyId = typeof req.query?.companyId === 'string' ? req.query.companyId : (b.companyId || '');
             return responder(res, await siiGateway.iniciarSync(s.cuentaId, companyId, { period: b.period, jobType: b.jobType }));
         }
@@ -646,6 +658,7 @@ function crearRutas({ auth, datos, env, siteUrl, pase, avisos, enlaces, comentar
         const s = await sesionParaEscribir(req, res);
         if (!s) return;
         const b = H.cuerpoDe(req);
+        if (jobConPase(b.jobType) && !(await exigirPaseRcv(s, res))) return;
         return responder(res, await siiGateway.sincronizarTodas(s.cuentaId, { period: b.period, jobType: b.jobType }));
     }
 
@@ -659,6 +672,7 @@ function crearRutas({ auth, datos, env, siteUrl, pase, avisos, enlaces, comentar
         const tipo = typeof q.tipo === 'string' ? q.tipo : '';
         const period = typeof q.period === 'string' ? q.period : '';
         if (tipo === 'rcv') {
+            if (!(await exigirPaseRcv(s, res))) return;
             return responder(res, await siiGateway.obtenerRcv(s.cuentaId, companyId, {
                 period,
                 operacion: typeof q.operacion === 'string' ? q.operacion : undefined,

@@ -845,6 +845,12 @@ function crear({ almacen, cifrado, ahora, piloto }) {
         return { maxActivos: vence ? MAX_CON_PASE : MAX_SIN_PASE, maxEmpresas: MAX_EMPRESAS, paseVence: vence ? new Date(vence).toISOString() : null, paseProducto: actual ? actual.producto : null };
     }
 
+    /** ¿La cuenta tiene un pase vigente (pagado, de estudio o el piloto)? Lo usan las lecturas del RCV desde el SII. */
+    async function tienePase(cuentaId) {
+        const lim = await limites(cuentaId);
+        return !!(lim.paseVence && Date.parse(lim.paseVence) > Date.parse(iso()));
+    }
+
     /**
      * La empresa con la que trabaja la sesión. Quien tiene empresas asignadas (`cuenta.empresasPermitidas`, el equipo del estudio)
      * solo llega a esas: pedir otra, o no tener ninguna, es como si no existiera.
@@ -1329,7 +1335,7 @@ function crear({ almacen, cifrado, ahora, piloto }) {
         return { ok: true };
     }
 
-    return { estado, guardarEmpresa, crearEmpresa, borrarEmpresa, guardarDatosLey21719, guardarRutaSii, guardarPreferencias, crearTrabajador, actualizarTrabajador, guardarPrestamos, guardarAusencias, borrarTrabajador, meses, guardarMes, borrarMes, registrarDocumento, documentos, vacaciones, guardarVacacion, borrarVacacion, honorarios, guardarHonorarios, finanzas, guardarFinanzas, avisosCorreo, guardarAvisosCorreo, importar, exportar, borrarCuenta };
+    return { estado, tienePase, guardarEmpresa, crearEmpresa, borrarEmpresa, guardarDatosLey21719, guardarRutaSii, guardarPreferencias, crearTrabajador, actualizarTrabajador, guardarPrestamos, guardarAusencias, borrarTrabajador, meses, guardarMes, borrarMes, registrarDocumento, documentos, vacaciones, guardarVacacion, borrarVacacion, honorarios, guardarHonorarios, finanzas, guardarFinanzas, avisosCorreo, guardarAvisosCorreo, importar, exportar, borrarCuenta };
 }
 
 function limiteTexto(lim) {

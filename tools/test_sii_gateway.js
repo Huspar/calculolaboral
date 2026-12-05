@@ -44,13 +44,14 @@ function pedir(rutas, o) {
     });
 }
 
-function montar({ apiKey = 'gw-secret-test-key', rolOverride = null, mockFetch } = {}) {
+function montar({ apiKey = 'gw-secret-test-key', rolOverride = null, mockFetch, conPase = true } = {}) {
     const almacen = crearAlmacenMemoria();
     const secreto = T.secretoDesdeEntorno({ PYME_SESSION_SECRET: crypto.randomBytes(32).toString('base64') });
     const cifrado = Cif.crear(Cif.clavesDesdeEntorno({ PYME_DATA_KEY: crypto.randomBytes(32).toString('base64') }));
     const enviados = [];
     const auth = A.crear({ almacen, secreto, siteUrl: SITIO, enviarCorreo: async m => enviados.push(m) });
-    const datos = D.crear({ almacen, cifrado });
+    // Las lecturas del RCV exigen pase vigente; por defecto las pruebas tienen pase y una prueba aparte revisa el 403
+    const datos = Object.assign(D.crear({ almacen, cifrado }), { tienePase: async () => conPase });
     const llamadasFetch = [];
     const fetchFn = mockFetch || (async (url, opts) => {
         llamadasFetch.push({ url, method: opts.method, headers: opts.headers, body: opts.body ? JSON.parse(opts.body) : null });
@@ -280,6 +281,25 @@ caso('pagina RCV con limit=1 cuando all=1, lee BHE y maneja 404 F29_NOT_SYNCED',
     assert.strictEqual(f29.statusCode, 200);
     assert.strictEqual(f29.json.synced, false);
     assert.strictEqual(f29.json.codigo, 'F29_NOT_SYNCED');
+});
+
+caso('sin pase: el RCV y sus sincronizaciones dan 403; la situación tributaria y el BHE siguen', async () => {
+    const m = montar({ conPase: false });
+    const { cookie } = await m.entrar('sinpase@ejemplo.cl');
+    const rcv = await pedir(m.rutas, { query: { ruta: 'sii-datos', companyId: 'cmp_1', tipo: 'rcv', period: '2026-11' }, headers: { cookie } });
+    assert.strictEqual(rcv.statusCode, 403);
+    assert.strictEqual(rcv.json.codigo, 'sin_pase');
+    for (const jobType of ['RCV_VENTAS', 'RCV_COMPRAS', 'FULL_SYNC', undefined]) {
+        const r = await pedir(m.rutas, { query: { ruta: 'sii-sync', companyId: 'cmp_1' }, metodo: 'POST', headers: Object.assign({}, JSON_OK, { cookie }), body: { period: '2026-11', jobType } });
+        assert.strictEqual(r.statusCode, 403, 'jobType ' + jobType);
+    }
+    const all = await pedir(m.rutas, { query: { ruta: 'sii-sync-all' }, metodo: 'POST', headers: Object.assign({}, JSON_OK, { cookie }), body: { period: '2026-11', jobType: 'RCV_VENTAS' } });
+    assert.strictEqual(all.statusCode, 403);
+    assert.ok(!m.llamadasFetch.some(c => /\/rcv|\/sync/.test(c.url)), 'no llega al Gateway');
+    const sit = await pedir(m.rutas, { query: { ruta: 'sii-sync', companyId: 'cmp_1' }, metodo: 'POST', headers: Object.assign({}, JSON_OK, { cookie }), body: { period: '2026-11', jobType: 'SITUACION_TRIBUTARIA' } });
+    assert.notStrictEqual(sit.statusCode, 403);
+    const bhe = await pedir(m.rutas, { query: { ruta: 'sii-datos', companyId: 'cmp_1', tipo: 'bhe', period: '2026-11' }, headers: { cookie } });
+    assert.strictEqual(bhe.statusCode, 200);
 });
 
 caso('borrar-cuenta limpia empresas vinculadas en SII Gateway (Ley 21.719)', async () => {
