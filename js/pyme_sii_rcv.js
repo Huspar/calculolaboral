@@ -174,8 +174,9 @@
         var actual = String(o.hoy || '').slice(0, 7);
         var esActual = o.periodo === actual, esAnterior = o.periodo === o.mesAnterior;
         if (!esActual && !esAnterior) return false;
-        var t = Date.parse(o.leido || '');
-        if (!isFinite(t)) return true;
+        // Cuenta la última lectura confirmada o el último intento automático (aunque haya fallado), el más reciente
+        var t = Math.max(Date.parse(o.leido || '') || 0, Date.parse(o.intento || '') || 0);
+        if (!t) return true;
         return ((o.ahoraMs || Date.now()) - t) >= (esActual ? AUTO_MES_ACTUAL_MS : AUTO_MES_ANTERIOR_MS);
     }
 

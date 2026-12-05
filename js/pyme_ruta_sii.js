@@ -637,7 +637,7 @@
                     h += '<p>Si quieres, leemos tu situación en Mi SII (actividades, documentos autorizados, domicilio y régimen) y te proponemos qué pasos marcar. Tú confirmas cada uno.</p>' +
                         '<div class="lq-grid"><div class="lq-field"><label for="rs-sii-clave">Clave tributaria del SII de <span class="mono">' + esc(ctx.formatearRut ? ctx.formatearRut(rutEmpresa()) : rutEmpresa()) + '</span></label>' +
                         '<input type="password" id="rs-sii-clave" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64"></div></div>' +
-                        '<label class="rs-sii-acepto"><input type="checkbox" id="rs-sii-acepto"> <span>La clave es mía (o estoy autorizado a usarla) y autorizo a Cálculo Laboral a guardarla cifrada y a usarla para entrar a Mi SII solo cuando yo presione «Revisar». Puedo borrarla cuando quiera.</span></label>' +
+                        '<label class="rs-sii-acepto"><input type="checkbox" id="rs-sii-acepto"> <span>La clave es mía (o estoy autorizado a usarla) y autorizo a Cálculo Laboral a guardarla cifrada y a usarla para entrar a Mi SII solo cuando yo lo pida: al presionar «Revisar» o «Traer del SII», o si activo la actualización automática de ventas y compras. Puedo borrarla cuando quiera.</span></label>' +
                         '<ul class="texto-ayuda rs-sii-cuidado">' +
                         '<li>La clave se guarda cifrada (AES-256) en el servidor de nuestra conexión con el SII y nunca se vuelve a mostrar.</li>' +
                         '<li>Solo leemos: no presentamos declaraciones, no emitimos documentos ni hacemos trámites por ti.</li>' +

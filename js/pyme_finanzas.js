@@ -1715,7 +1715,7 @@
         // Con la lectura automática las noticias van a la tarjeta del resumen, no arriba de la pantalla
         function noticiaSii(c, tipo, texto) {
             if (c && c.auto) {
-                siiEstado = texto ? { tipo: tipo, texto: texto } : null;
+                siiEstado = texto ? { tipo: tipo, texto: texto, periodo: c.periodo } : null;
                 if (app.getVistaActual() === 'flujo-caja') renderResumenSii(app.getPeriodo());
             } else app.avisoGlobal(tipo, texto);
         }
@@ -1760,7 +1760,7 @@
         // Lectura automática al abrir Flujo de caja, Cobranzas o Pagos: solo si el usuario la activó (fila 'base'),
         // para el mes actual (cada 6 h) o el que se declara (cada 24 h), una vez por pestaña y mes
         function quizasLeerAuto() {
-            if (siiEnCurso || !siiDisponible() || !usaServidor() || remoto.subiendo) return;
+            if (siiEnCurso || !siiDisponible() || !usaServidor() || remoto.subiendo || soloLectura()) return;
             var est = app.getEstado(), p = app.getPeriodo(), R = SiiRcv();
             var emp = datosEmpresaFinanzas().emp;
             if (!emp || !emp.siiAuto || !cubierto(p) || estaCerrado(p)) return;
@@ -1768,9 +1768,13 @@
             if (autoIntentado[k]) return;
             var hoy = app.hoyIso();
             var per = (emp.periodos || {})[p];
-            if (!R.tocaLecturaAuto({ activa: true, rol: est.cuenta && est.cuenta.rol, periodo: p, hoy: hoy, mesAnterior: app.mesAnteriorDe(hoy.slice(0, 7)), leido: per && per.siiRcv && per.siiRcv.leido })) return;
+            if (!R.tocaLecturaAuto({ activa: true, rol: est.cuenta && est.cuenta.rol, periodo: p, hoy: hoy, mesAnterior: app.mesAnteriorDe(hoy.slice(0, 7)), leido: per && per.siiRcv && per.siiRcv.leido, intento: per && per.siiRcv && per.siiRcv.autoIntento })) return;
             if (remoto.cola && (remoto.cola.bloqueada(p) || remoto.cola.bloqueada('base'))) return;
             autoIntentado[k] = true;
+            // La hora del intento queda en la cuenta antes de entrar al SII: si la lectura falla (clave mala, SII caído),
+            // la próxima carga de página no vuelve a intentar hasta que pase el mismo plazo
+            var ok = mutarPeriodo(p, function (perM) { perM.siiRcv = Object.assign({}, perM.siiRcv || {}, { autoIntento: new Date().toISOString() }); });
+            if (!ok) return;
             traerDelSii({ auto: true });
         }
 
@@ -1779,11 +1783,16 @@
             return 'Consultamos el SII hace ' + (min === null ? 'poco' : (min === 0 ? 'menos de un minuto' : min + (min === 1 ? ' minuto' : ' minutos'))) + '; puedes volver a consultarlo pasados 10 minutos.';
         }
 
+        function pausarAuto(c, texto) {
+            mutarPeriodo(c.periodo, function (per, emp) { delete emp.siiAuto; });
+            noticiaSii(c, 'error', texto);
+        }
+
         function aplicarRcvDelSii(res, c) {
             var R = SiiRcv(), Sii = root.CLSii;
             var mes = app.nombrePeriodo(c.periodo);
             if (res.estado === 'no_conectada' || res.estado === 'sin_clave') {
-                if (c.auto) { noticiaSii(c, 'error', 'Falta la Clave Tributaria de la empresa: guárdala en Primeros pasos para que la actualización funcione.'); return; }
+                if (c.auto) { pausarAuto(c, 'Pausamos la actualización automática: falta la Clave Tributaria de la empresa. Guárdala en Primeros pasos y vuelve a activarla.'); return; }
                 app.avisoGlobal('', '');
                 app.confirmar('Falta tu clave del SII', 'Para traer tus facturas, primero guarda la Clave Tributaria de la empresa en Primeros pasos, con «Revisar con el SII».', 'Ir a Primeros pasos').then(function (ok) {
                     if (ok && app.navegar) app.navegar('primeros-pasos');
@@ -1791,6 +1800,8 @@
                 return;
             }
             if (res.estado === 'sin_conexion') { noticiaSii(c, 'error', 'No pudimos conectar. Revisa tu conexión e intenta de nuevo.'); return; }
+            // Una lectura automática que el SII rechaza no se repite sola: varios ingresos fallidos pueden bloquear la clave en el SII
+            if (res.estado === 'fallo' && c.auto) { pausarAuto(c, 'Pausamos la actualización automática porque el SII no entregó las facturas de ' + mes + (res.errorCode ? ' (' + res.errorCode + ')' : '') + '. Revisa tu clave en Primeros pasos y vuelve a activarla, o usa «Actualizar».'); return; }
             if (res.estado === 'fallo') { noticiaSii(c, 'error', 'El SII no entregó las facturas de ' + mes + (res.errorCode ? ' (' + res.errorCode + ')' : '') + '. Intenta de nuevo en unos minutos.'); return; }
             if (res.estado === 'error' || res.estado === 'datos_invalidos') {
                 noticiaSii(c, 'error', res.status === 403 && /pase/i.test(res.mensaje || '') ? 'Traer las facturas del SII está disponible con el Pase Pyme.' : 'No pudimos leer el SII: ' + (res.mensaje || 'error desconocido') + '.');
@@ -1881,7 +1892,7 @@
             if (!c.sync) partes.push('Leímos lo que ya estaba guardado del SII: tu rol no permite pedir una lectura nueva.');
             else if (!c.forzar) partes.push(notaUltimaLectura(c));
             if (c.auto) {
-                siiEstado = faltan.length ? { tipo: 'info', texto: partes.slice(1).join(' ') } : null;
+                siiEstado = faltan.length ? { tipo: 'info', texto: partes.slice(1).join(' '), periodo: c.periodo } : null;
                 if (nv || nc) app.avisoGlobal('ok', 'Actualizamos desde el SII: ' + nv + (nv === 1 ? ' factura de venta' : ' facturas de venta') + ' y ' + nc + (nc === 1 ? ' de compra' : ' de compra') + ' nuevas en ' + mes + '.');
             } else noticiaSii(c, faltan.length ? 'info' : 'ok', partes.join(' '));
             redibujarVistaActiva();
@@ -2189,7 +2200,7 @@
             var mes = app.nombrePeriodo(p);
             var head = '<div class="panel-head"><div><h2 id="fc-sii-titulo">Resumen del negocio</h2><p class="revisar-hoy-sub" style="margin:2px 0 0">Lo que facturaste y te facturaron en ' + esc(mes) + ', según el SII.</p></div>' +
                 (disponible ? '<button type="button" class="btn btn-chico" id="fc-btn-sii"' + (siiEnCurso || estaCerrado(p) ? ' disabled' : '') + '><span class="material-icons" aria-hidden="true">sync</span>' + (resu ? 'Actualizar' : 'Traer del SII') + '</button>' : '') + '</div>';
-            var aviso = siiEstado ? '<p class="fc-sii-estado ' + (siiEstado.tipo === 'error' ? 'riesgo' : '') + '" role="status">' + esc(siiEstado.texto) + '</p>' : '';
+            var aviso = (siiEstado && siiEstado.periodo === p) ? '<p class="fc-sii-estado ' + (siiEstado.tipo === 'error' ? 'riesgo' : '') + '" role="status">' + esc(siiEstado.texto) + '</p>' : '';
             var pie = '';
             if (puedeLeer) {
                 pie = '<label class="fc-sii-auto"><input type="checkbox" id="fc-sii-auto"' + (emp.siiAuto ? ' checked' : '') + (soloLectura() ? ' disabled' : '') + '> ' +
@@ -2204,7 +2215,7 @@
             var v = resu.ventas, c = resu.compras;
             var ant = ((emp.periodos || {})[app.mesAnteriorDe(p)] || {}).siiRcv;
             var vAnt = ant && ant.resumen && ant.resumen.ventas;
-            var varV = v && vAnt ? R.variacion(v.total, vAnt.total) : null;
+            var varV = v && vAnt && p !== app.hoyIso().slice(0, 7) ? R.variacion(v.total, vAnt.total) : null;   // el mes en curso va incompleto: no se compara
             // Cobrado en el mes: facturas marcadas pagadas o conciliadas con fecha de pago en este mes (de cualquier mes de emisión)
             var cobrado = 0;
             Object.keys(emp.periodos || {}).forEach(function (k) {

@@ -159,6 +159,8 @@ caso('lectura automática: solo activada, con rol que sincroniza, mes actual cad
     assert.strictEqual(R.tocaLecturaAuto(Object.assign({}, base, { periodo: '2026-10' })), false, 'meses viejos no');
     assert.strictEqual(R.tocaLecturaAuto(Object.assign({}, base, { periodo: '2026-12', activa: false })), false);
     assert.strictEqual(R.tocaLecturaAuto(Object.assign({}, base, { periodo: '2026-12', rol: 'asistente' })), false);
+    assert.strictEqual(R.tocaLecturaAuto(Object.assign({}, base, { periodo: '2026-12', intento: '2026-12-05T12:00:00Z' })), false, 'un intento fallido también espera');
+    assert.strictEqual(R.tocaLecturaAuto(Object.assign({}, base, { periodo: '2026-12', leido: '2026-12-01T00:00:00Z', intento: '2026-12-05T08:00:00Z' })), true, 'intento viejo');
 });
 
 // Rutas del Asistente simuladas, con la forma de respuesta de api/_pyme/rutas.js + api/_estudio/sii_gateway.js
