@@ -1465,6 +1465,7 @@ gtag('js', new Date());
 <p class="v-sub">Facturas emitidas a clientes, estado de vencimiento y recordatorio formal de cobro.</p>
 </div>
 <div class="v-acciones">
+<button type="button" class="btn" id="cob-btn-sii" hidden><span class="material-icons" aria-hidden="true">sync</span>Traer del SII</button>
 <button type="button" class="btn" id="cob-btn-rcv"><span class="material-icons" aria-hidden="true">upload_file</span>Cargar facturas de clientes (.csv del SII)</button>
 <button type="button" class="btn-texto" id="cob-btn-rcv-ayuda">¿Dónde obtengo este archivo?</button>
 <input type="file" id="cob-rcv-file" accept=".csv,text/csv" hidden aria-label="Archivo RCV de Ventas del SII en CSV">
@@ -1540,6 +1541,7 @@ gtag('js', new Date());
 <p class="v-sub">Facturas de proveedores y planilla para pago masivo en el portal de tu banco.</p>
 </div>
 <div class="v-acciones">
+<button type="button" class="btn" id="pag-btn-sii" hidden><span class="material-icons" aria-hidden="true">sync</span>Traer del SII</button>
 <button type="button" class="btn" id="pag-btn-rcv"><span class="material-icons" aria-hidden="true">upload_file</span>Cargar facturas de proveedores (.csv del SII)</button>
 <button type="button" class="btn-texto" id="pag-btn-rcv-ayuda">¿Dónde obtengo este archivo?</button>
 <input type="file" id="pag-rcv-file" accept=".csv,text/csv" hidden aria-label="Archivo RCV de Compras del SII en CSV">
@@ -1959,13 +1961,16 @@ gtag('js', new Date());
 <script src="/js/kit_zip_engine.js?v=1.0.0"></script>
 <script src="/js/finiquito_docx.js?v=1.3.0"></script>
 <script src="/js/print_brand.js?v=1.3.0"></script>
-<script src="/js/pyme_finanzas.js?v=1.6.0"></script>
+<script src="/js/contadores_sii.js?v=1.2.0"></script>
+<script src="/js/suite_v2_sii.js?v=1.0.0"></script>
+<script src="/js/pyme_sii_rcv.js?v=1.0.0"></script>
+<script src="/js/pyme_finanzas.js?v=1.7.0"></script>
 <script src="/js/pyme_cumplimiento.js?v=1.0.0"></script>
 <script src="/js/pyme_datos_ley.js?v=1.5.0"></script>
 <script src="/js/ruta_sii_pasos.js?v=1.4.1"></script>
 <script src="/js/pyme_ruta_sii.js?v=1.3.0"></script>
 <script src="/js/pyme_equipo_ui.js?v=1.1.0"></script>
 <script src="/js/checkout_consent.js?v=1.6.0" defer></script>
-<script src="/js/app_pyme.js?v=1.56.0" defer></script>
+<script src="/js/app_pyme.js?v=1.57.0" defer></script>
 </body>
 </html>

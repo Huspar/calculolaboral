@@ -1,0 +1,189 @@
+/*
+ * CalculoLaboral · Ventas y compras del SII para el Asistente Pyme (/app)
+ * Lógica sin pantalla, probada en Node (tools/test_pyme_sii_rcv.js):
+ *  - crearCall: traduce las llamadas de CLSuiteSii.traerRcv (rutas /api/v1 del Gateway) a las rutas del
+ *    Asistente (/api/pyme/sii-*), y sus respuestas a la forma { ok, status, data } que espera traerRcv.
+ *  - llaveDoc / fusionar: una sola llave (tipo de documento + RUT + folio) para el CSV y el Gateway; la fusión
+ *    solo agrega, nunca cambia lo que el usuario ya marcó (pagada, fecha de pago, teléfono, cuenta, proyecto).
+ *  - recortarPorTamano: deja lo nuevo dentro del tope de un mes en la cuenta (512 KB, con margen).
+ * Navegador: window.CLPymeSiiRcv. Node: require('./pyme_sii_rcv').
+ */
+(function (root) {
+    'use strict';
+
+    var MAX_BYTES_MES = 400 * 1024;          // el servidor acepta 512 KB por mes; se deja margen para la cartola y lo demás
+    var MIN_ENTRE_LECTURAS_MS = 10 * 60 * 1000;   // el botón entra al SII como máximo cada 10 minutos por empresa y mes
+    var ROLES_SYNC = { titular: true, admin: true, contador: true };   // permiso 'liquidar' del servidor (api/_pyme/permisos.js)
+
+    function rutNorm(v) {
+        return String(v == null ? '' : v).toUpperCase().replace(/[^0-9K]/g, '').replace(/^0+/, '');
+    }
+    function folioNorm(v) {
+        return String(v == null ? '' : v).trim().replace(/^0+(?=\d)/, '');
+    }
+    // Llave completa: tipo de documento + RUT + folio
+    function llaveDoc(d) {
+        return (Number(d && d.tipoDte) || 0) + '|' + rutNorm(d && d.rut) + '|' + folioNorm(d && d.folio);
+    }
+    // Llave sin tipo, para lo ingresado a mano o desde la cartola (tipoDte ausente o supuesto)
+    function llaveSinTipo(d) {
+        return rutNorm(d && d.rut) + '|' + folioNorm(d && d.folio);
+    }
+    function vieneDelSii(d) { return !!d && d.origen === 'RCV SII'; }
+
+    /**
+     * Agrega a `lista` (se modifica) los documentos de `nuevos` que no estén. Devuelve { agregados, yaEstaban }.
+     * Un documento del SII es el mismo que uno guardado si coincide la llave completa, o si el guardado no vino
+     * del SII (a mano o cartola) y coinciden RUT y folio; en ese caso solo se completa el tipo si faltaba.
+     */
+    function fusionar(lista, nuevos) {
+        var completas = {}, sinTipo = {};
+        lista.forEach(function (d) {
+            completas[llaveDoc(d)] = d;
+            if (!vieneDelSii(d)) {
+                var k = llaveSinTipo(d);
+                if (!sinTipo[k]) sinTipo[k] = d;
+            }
+        });
+        var agregados = [], yaEstaban = 0;
+        (nuevos || []).forEach(function (n) {
+            var k = llaveDoc(n);
+            if (completas[k]) { yaEstaban++; return; }
+            var manual = sinTipo[llaveSinTipo(n)];
+            if (manual) {
+                if (!Number(manual.tipoDte)) manual.tipoDte = n.tipoDte;
+                completas[llaveDoc(manual)] = manual;
+                yaEstaban++;
+                return;
+            }
+            lista.push(n);
+            completas[k] = n;
+            agregados.push(n);
+        });
+        return { agregados: agregados, yaEstaban: yaEstaban };
+    }
+
+    function bytesDe(o) {
+        var s = JSON.stringify(o);
+        if (typeof TextEncoder !== 'undefined') return new TextEncoder().encode(s).length;
+        return unescape(encodeURIComponent(s)).length;
+    }
+
+    /**
+     * De `items` (candidatos a agregar), deja los que caben para que el mes no pase de `maxBytes`.
+     * `bytesActuales` es el tamaño del mes antes de agregar. Prefiere los más recientes.
+     * Devuelve { items, fuera }.
+     */
+    function recortarPorTamano(items, bytesActuales, maxBytes) {
+        var max = maxBytes || MAX_BYTES_MES;
+        var orden = (items || []).slice().sort(function (a, b) { return String(b.fecha || '').localeCompare(String(a.fecha || '')); });
+        var total = bytesActuales || 0, quedan = [];
+        for (var i = 0; i < orden.length; i++) {
+            var t = bytesDe(orden[i]) + 1;
+            if (total + t > max) break;
+            total += t;
+            quedan.push(orden[i]);
+        }
+        var dentro = {};
+        quedan.forEach(function (x) { dentro[llaveDoc(x)] = true; });
+        return { items: (items || []).filter(function (x) { return dentro[llaveDoc(x)]; }), fuera: orden.length - quedan.length };
+    }
+
+    // ¿Puede este rol pedir una lectura nueva al SII? (si no, solo se lee lo que ya está guardado en el Gateway)
+    function puedeSincronizar(rol) { return !!ROLES_SYNC[rol || 'titular']; }
+
+    // Minutos desde la última lectura forzada (null si nunca)
+    function minutosDesde(iso, ahoraMs) {
+        var t = Date.parse(iso || '');
+        if (!isFinite(t)) return null;
+        return Math.max(0, Math.floor(((ahoraMs || Date.now()) - t) / 60000));
+    }
+    function lecturaReciente(iso, ahoraMs) {
+        var t = Date.parse(iso || '');
+        return isFinite(t) && ((ahoraMs || Date.now()) - t) < MIN_ENTRE_LECTURAS_MS;
+    }
+
+    // Respuesta de una ruta del Asistente ({ ok, estado, datos }) a la forma de traerRcv ({ ok, status, data })
+    function aGateway(r, sacar) {
+        if (!r) return null;
+        if (r.estado === 0) return null;   // sin conexión
+        var d = r.datos || {};
+        if (!r.ok) return { ok: false, status: r.estado, data: { error: d.codigo || d.error || '', code: d.codigo || '', message: d.error || '' } };
+        return { ok: true, status: r.estado, data: sacar(d) };
+    }
+
+    /**
+     * call(método, ruta, cuerpo) para CLSuiteSii.traerRcv, sobre `api(ruta, o)` del Asistente.
+     * `fijo` ({ empresaId, estudioId }) fija todas las llamadas al contexto en que se empezó.
+     */
+    function crearCall(api, fijo) {
+        var ctx = fijo || {};
+        function pedir(ruta, o) {
+            var op = Object.assign({}, o);
+            if (ctx.empresaId !== undefined) op.empresaId = ctx.empresaId;
+            if (ctx.estudioId !== undefined) op.estudioId = ctx.estudioId;
+            return api(ruta, op);
+        }
+        return function call(metodo, ruta, cuerpo) {
+            var u;
+            try { u = new URL(ruta, 'https://gateway.local'); } catch (e) { return Promise.resolve({ ok: false, status: 400, data: { message: 'Ruta no válida.' } }); }
+            var p = u.pathname, q = u.searchParams, m;
+            if (metodo === 'GET' && p === '/api/v1/companies') {
+                return pedir('sii-empresas', { query: { rut: q.get('rut') || '' } }).then(function (r) {
+                    return aGateway(r, function (d) { return { items: Array.isArray(d.items) ? d.items : [] }; });
+                });
+            }
+            if (metodo === 'GET' && (m = /^\/api\/v1\/companies\/([^/]+)\/status$/.exec(p))) {
+                return pedir('sii-estado', { query: { companyId: decodeURIComponent(m[1]) } }).then(function (r) {
+                    return aGateway(r, function (d) { return d.status || {}; });
+                });
+            }
+            if (metodo === 'POST' && (m = /^\/api\/v1\/accounting\/([^/]+)\/sync$/.exec(p))) {
+                var b = cuerpo || {};
+                return pedir('sii-sync', { metodo: 'POST', query: { companyId: decodeURIComponent(m[1]) }, cuerpo: { period: b.period, jobType: b.jobType } }).then(function (r) {
+                    return aGateway(r, function (d) { return d.job || {}; });
+                });
+            }
+            if (metodo === 'GET' && (m = /^\/api\/v1\/accounting\/([^/]+)\/sync\/([^/]+)$/.exec(p))) {
+                return pedir('sii-sync', { query: { companyId: decodeURIComponent(m[1]), jobId: decodeURIComponent(m[2]) } }).then(function (r) {
+                    return aGateway(r, function (d) { return d.job || {}; });
+                });
+            }
+            if (metodo === 'GET' && (m = /^\/api\/v1\/accounting\/([^/]+)\/rcv$/.exec(p))) {
+                var query = { tipo: 'rcv', companyId: decodeURIComponent(m[1]), period: q.get('period') || '' };
+                if (q.get('limit')) query.limit = q.get('limit');
+                if (q.get('offset')) query.offset = q.get('offset');
+                return pedir('sii-datos', { query: query }).then(function (r) {
+                    return aGateway(r, function (d) { return d.rcv || {}; });
+                });
+            }
+            return Promise.resolve({ ok: false, status: 400, data: { message: 'Llamada al SII no prevista: ' + metodo + ' ' + p } });
+        };
+    }
+
+    // ¿Se puede confiar en el total de este lado? Solo si su lectura terminó (nunca un 0 falso)
+    function ladoConfirmado(res, lado) {
+        if (!res || res.enCurso) return false;
+        if (res.estado !== 'ok' && res.estado !== 'sin_movimiento' && res.estado !== 'parcial') return false;
+        var l = res.lados && res.lados[lado];
+        return l === 'datos' || l === 'vacio_confirmado';
+    }
+
+    var api = {
+        rutNorm: rutNorm,
+        llaveDoc: llaveDoc,
+        llaveSinTipo: llaveSinTipo,
+        fusionar: fusionar,
+        bytesDe: bytesDe,
+        recortarPorTamano: recortarPorTamano,
+        puedeSincronizar: puedeSincronizar,
+        minutosDesde: minutosDesde,
+        lecturaReciente: lecturaReciente,
+        crearCall: crearCall,
+        ladoConfirmado: ladoConfirmado,
+        MAX_BYTES_MES: MAX_BYTES_MES,
+        MIN_ENTRE_LECTURAS_MS: MIN_ENTRE_LECTURAS_MS
+    };
+    if (typeof module !== 'undefined' && module.exports) module.exports = api;
+    else root.CLPymeSiiRcv = api;
+})(typeof window !== 'undefined' ? window : this);

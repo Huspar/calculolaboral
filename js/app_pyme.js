@@ -5060,6 +5060,7 @@ function dibujarEquipo() {
             cambiarPeriodo: cambiarPeriodo,
             navegar: navegar,
             avisoGlobal: avisoGlobal,
+            tienePase: tienePase,
             resumenLaboralMes: resumenLaboralMes
         });
     }
