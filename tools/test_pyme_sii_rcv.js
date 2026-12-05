@@ -61,6 +61,13 @@ caso('CSV y Gateway dan la misma llave e ids con RUT (dos clientes con el mismo 
     assert.strictEqual(desdeGw.resumen.ivaDebito, 57000);
 });
 
+caso('una cotización con el mismo cliente y número no tapa la factura del SII', () => {
+    const lista = [{ id: 'cot', tipoDoc: 'cotizacion', rut: '76.112.340-8', folio: '105', monto: 10, origen: 'Manual' }];
+    const r = R.fusionar(lista, [{ id: 'f', tipoDte: 33, rut: '761123408', folio: '105', monto: 119, origen: 'RCV SII' }]);
+    assert.strictEqual(r.agregados.length, 1);
+    assert.strictEqual(lista[0].tipoDte, undefined, 'a la cotización no se le pone tipo');
+});
+
 caso('notas de crédito y boletas no entran a la lista; las notas se cuentan', () => {
     const filas = Sii.normalizarRcvDesdeGateway({ rcv: { documents: [
         { operacion: 'VENTA', tipoDoc: 33, folio: 1, rutContraparte: '76112340-8', fechaEmision: '2026-11-02', montoNeto: 1000, montoIvaRecuperable: 190, montoTotal: 1190 },
@@ -87,10 +94,11 @@ caso('el recorte por tamaño deja las más recientes y cuenta las que no cupiero
 });
 
 caso('solo se confía en un lado terminado (nunca un 0 falso)', () => {
-    assert.strictEqual(R.ladoConfirmado({ estado: 'ok', lados: { VENTA: 'datos' } }, 'VENTA'), true);
-    assert.strictEqual(R.ladoConfirmado({ estado: 'sin_movimiento', lados: { VENTA: 'vacio_confirmado' } }, 'VENTA'), true);
-    assert.strictEqual(R.ladoConfirmado({ estado: 'parcial', lados: { VENTA: 'datos', COMPRA: 'desconocido' } }, 'COMPRA'), false);
-    assert.strictEqual(R.ladoConfirmado({ estado: 'parcial', enCurso: true, lados: { VENTA: 'datos' } }, 'VENTA'), false);
+    assert.strictEqual(R.ladoConfirmado({ estado: 'ok', sincronizado: true, lados: { VENTA: 'datos' } }, 'VENTA'), true);
+    assert.strictEqual(R.ladoConfirmado({ estado: 'sin_movimiento', sincronizado: true, lados: { VENTA: 'vacio_confirmado' } }, 'VENTA'), true);
+    assert.strictEqual(R.ladoConfirmado({ estado: 'parcial', sincronizado: true, lados: { VENTA: 'datos', COMPRA: 'desconocido' } }, 'COMPRA'), false);
+    assert.strictEqual(R.ladoConfirmado({ estado: 'parcial', sincronizado: true, enCurso: true, lados: { VENTA: 'datos' } }, 'VENTA'), false);
+    assert.strictEqual(R.ladoConfirmado({ estado: 'ok', sincronizado: false, lados: { VENTA: 'datos' } }, 'VENTA'), false, 'lo leído del espejo sin sincronizar no reescribe el IVA');
     assert.strictEqual(R.ladoConfirmado({ estado: 'fallo' }, 'VENTA'), false);
 });
 
@@ -102,6 +110,18 @@ caso('roles y frecuencia: solo titular, admin y contador piden lectura nueva; co
     assert.strictEqual(R.lecturaReciente('2026-12-04T14:49:00Z', ahora), false);
     assert.strictEqual(R.lecturaReciente('', ahora), false);
     assert.strictEqual(R.minutosDesde('2026-12-04T14:55:00Z', ahora), 5);
+});
+
+caso('opciones de lectura: dentro de 10 minutos no se entra al SII y se recuerdan los lados vacíos', () => {
+    const ahora = Date.parse('2026-12-04T15:00:00Z');
+    assert.deepStrictEqual(R.opcionesLectura('titular', null, ahora), { sync: true, forzar: true, ultima: '', vaciosPrevios: [] });
+    const reciente = R.opcionesLectura('admin', { leido: '2026-12-04T14:58:00Z', vacios: ['COMPRA'] }, ahora);
+    assert.strictEqual(reciente.forzar, false);
+    assert.deepStrictEqual(reciente.vaciosPrevios, ['COMPRA']);
+    const vieja = R.opcionesLectura('contador', { leido: '2026-12-04T14:40:00Z', vacios: ['COMPRA'] }, ahora);
+    assert.strictEqual(vieja.forzar, true);
+    assert.deepStrictEqual(vieja.vaciosPrevios, []);
+    assert.strictEqual(R.opcionesLectura('asistente', null, ahora).forzar, false);
 });
 
 // Rutas del Asistente simuladas, con la forma de respuesta de api/_pyme/rutas.js + api/_estudio/sii_gateway.js
@@ -194,6 +214,20 @@ caso('rol asistente: solo lee lo guardado, sin pedir lectura nueva', async () =>
     const res = await Suite.traerRcv({ call: R.crearCall(sim.api), rut: '76.845.123-4', period: '2026-11', permitirSync: R.puedeSincronizar('asistente'), forzarSync: false, esperar: async () => {} });
     assert.strictEqual(res.estado, 'vacio');
     assert.ok(!sim.llamadas.some(l => l.ruta === 'sii-sync'));
+});
+
+caso('lectura reciente con un lado vacío: cero pedidos al SII', async () => {
+    const sim = apiSimulada({ docs: [{ operacion: 'VENTA', estadoContab: 'REGISTRO', tipoDoc: 33, folio: 1, rutContraparte: '76112340-8', fechaEmision: '2026-11-02', montoNeto: 1000, montoIvaRecuperable: 190, montoTotal: 1190 }] });
+    // primera lectura forzada: llena el espejo (solo ventas)
+    const primera = await Suite.traerRcv({ call: R.crearCall(sim.api), rut: '76.845.123-4', period: '2026-11', permitirSync: true, forzarSync: true, esperar: async () => {} });
+    assert.strictEqual(primera.lados.COMPRA, 'vacio_confirmado');
+    const antes = sim.llamadas.filter(l => l.ruta === 'sii-sync' && l.op.metodo === 'POST').length;
+    const op = R.opcionesLectura('titular', { leido: new Date().toISOString(), vacios: ['COMPRA'] });
+    const res = await Suite.traerRcv({ call: R.crearCall(sim.api), rut: '76.845.123-4', period: '2026-11', permitirSync: op.forzar, forzarSync: op.forzar, esperar: async () => {} });
+    assert.strictEqual(sim.llamadas.filter(l => l.ruta === 'sii-sync' && l.op.metodo === 'POST').length, antes, 'no entra al SII');
+    assert.strictEqual(res.estado, 'parcial');
+    assert.deepStrictEqual(res.faltan.filter(l => op.vaciosPrevios.indexOf(l) < 0), [], 'el lado vacío confirmado no se informa como faltante');
+    assert.strictEqual(R.ladoConfirmado(res, 'VENTA'), false, 'tampoco reescribe el IVA');
 });
 
 pendientes.then(() => { console.log(ok + ' pruebas correctas en Traer del SII'); });

@@ -30,15 +30,18 @@
         return rutNorm(d && d.rut) + '|' + folioNorm(d && d.folio);
     }
     function vieneDelSii(d) { return !!d && d.origen === 'RCV SII'; }
+    function esCotizacion(d) { return !!d && d.tipoDoc === 'cotizacion'; }
 
     /**
      * Agrega a `lista` (se modifica) los documentos de `nuevos` que no estén. Devuelve { agregados, yaEstaban }.
      * Un documento del SII es el mismo que uno guardado si coincide la llave completa, o si el guardado no vino
      * del SII (a mano o cartola) y coinciden RUT y folio; en ese caso solo se completa el tipo si faltaba.
+     * Las cotizaciones no cuentan: no son facturas, aunque tengan el mismo cliente y número.
      */
     function fusionar(lista, nuevos) {
         var completas = {}, sinTipo = {};
         lista.forEach(function (d) {
+            if (esCotizacion(d)) return;
             completas[llaveDoc(d)] = d;
             if (!vieneDelSii(d)) {
                 var k = llaveSinTipo(d);
@@ -103,6 +106,24 @@
         return isFinite(t) && ((ahoraMs || Date.now()) - t) < MIN_ENTRE_LECTURAS_MS;
     }
 
+    /**
+     * Cómo leer según el rol y la última lectura del mes (`siiRcv` de la fila del mes):
+     * { sync: el rol puede pedir lecturas, forzar: entrar al SII ahora (permitirSync y forzarSync de traerRcv),
+     *   vaciosPrevios: lados que la última lectura reciente confirmó sin facturas }.
+     * Con una lectura de hace menos de 10 minutos no se entra al SII, ni siquiera por un lado vacío.
+     */
+    function opcionesLectura(rol, siiRcv, ahoraMs) {
+        var sync = puedeSincronizar(rol);
+        var ultima = (siiRcv && siiRcv.leido) || '';
+        var reciente = lecturaReciente(ultima, ahoraMs);
+        return {
+            sync: sync,
+            forzar: sync && !reciente,
+            ultima: ultima,
+            vaciosPrevios: (reciente && siiRcv && Array.isArray(siiRcv.vacios)) ? siiRcv.vacios.slice() : []
+        };
+    }
+
     // Respuesta de una ruta del Asistente ({ ok, estado, datos }) a la forma de traerRcv ({ ok, status, data })
     function aGateway(r, sacar) {
         if (!r) return null;
@@ -161,9 +182,10 @@
         };
     }
 
-    // ¿Se puede confiar en el total de este lado? Solo si su lectura terminó (nunca un 0 falso)
+    // ¿Se puede confiar en el total de este lado? Solo si esta misma llamada leyó el SII y terminó (nunca un 0
+    // falso ni un total viejo del espejo)
     function ladoConfirmado(res, lado) {
-        if (!res || res.enCurso) return false;
+        if (!res || res.enCurso || !res.sincronizado) return false;
         if (res.estado !== 'ok' && res.estado !== 'sin_movimiento' && res.estado !== 'parcial') return false;
         var l = res.lados && res.lados[lado];
         return l === 'datos' || l === 'vacio_confirmado';
@@ -179,6 +201,7 @@
         puedeSincronizar: puedeSincronizar,
         minutosDesde: minutosDesde,
         lecturaReciente: lecturaReciente,
+        opcionesLectura: opcionesLectura,
         crearCall: crearCall,
         ladoConfirmado: ladoConfirmado,
         MAX_BYTES_MES: MAX_BYTES_MES,

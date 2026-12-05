@@ -1718,10 +1718,7 @@
             var rut = est.empresa && est.empresa.rut;
             if (!rut) { app.avisoGlobal('info', 'Completa el RUT de la empresa para traer sus facturas del SII.'); return; }
             var per = datosPeriodoActual(periodo).per;
-            var sync = R.puedeSincronizar(est.cuenta && est.cuenta.rol);
-            var ultima = per.siiRcv && per.siiRcv.leido;
-            var forzar = sync && !R.lecturaReciente(ultima);
-            var c = { empresaId: est.empresaId, periodo: periodo, sync: sync, forzar: forzar, ultima: ultima };
+            var c = Object.assign({ empresaId: est.empresaId, periodo: periodo }, R.opcionesLectura(est.cuenta && est.cuenta.rol, per.siiRcv));
             siiEnCurso = true;
             botonesSii();
             app.avisoGlobal('info', 'Buscando tu empresa en tu conexión con el SII…');
@@ -1731,8 +1728,8 @@
                     call: R.crearCall(app.api, { empresaId: est.empresaId, estudioId: app.getEstudioId ? app.getEstudioId() : null }),
                     rut: rut,
                     period: periodo,
-                    permitirSync: sync,
-                    forzarSync: forzar,
+                    permitirSync: c.forzar,
+                    forzarSync: c.forzar,
                     onEstado: function (t) { if (siiEnCurso) app.avisoGlobal('info', textoEstadoSii(t)); }
                 });
             } catch (e) { traer = Promise.reject(e); }
@@ -1743,6 +1740,11 @@
                 siiEnCurso = false;
                 app.avisoGlobal('error', 'No pudimos leer el SII. Intenta de nuevo en unos minutos.');
             }).then(function () { botonesSii(); });
+        }
+
+        function notaUltimaLectura(c) {
+            var min = SiiRcv().minutosDesde(c.ultima);
+            return 'Consultamos el SII hace ' + (min === null ? 'poco' : (min === 0 ? 'menos de un minuto' : min + (min === 1 ? ' minuto' : ' minutos'))) + '; puedes volver a consultarlo pasados 10 minutos.';
         }
 
         function aplicarRcvDelSii(res, c) {
@@ -1764,8 +1766,9 @@
             if (res.estado === 'vacio') {
                 app.avisoGlobal('info', res.enCurso
                     ? 'El SII todavía está preparando las facturas de ' + mes + '. Intenta de nuevo en unos minutos.'
-                    : c.sync ? 'El SII no tiene facturas de ' + mes + ' para esta empresa.'
-                        : 'Todavía no hay facturas de ' + mes + ' leídas del SII. Pídele a quien administra la cuenta que use «Traer del SII».');
+                    : c.forzar ? 'El SII no tiene facturas de ' + mes + ' para esta empresa.'
+                        : c.sync ? 'El SII no tenía facturas de ' + mes + ' para esta empresa. ' + notaUltimaLectura(c)
+                            : 'Todavía no hay facturas de ' + mes + ' leídas del SII. Pídele a quien administra la cuenta que use «Traer del SII».');
                 return;
             }
             if (res.estado !== 'ok' && res.estado !== 'parcial' && res.estado !== 'sin_movimiento') { app.avisoGlobal('error', 'No pudimos leer el SII. Intenta de nuevo en unos minutos.'); return; }
@@ -1805,7 +1808,9 @@
                     if (confV && ventas.ok) per.puenteLocal.f29Resumen.ivaDebito = ventas.resumen.ivaDebito;
                     if (confC && compras.ok) per.puenteLocal.f29Resumen.ivaCredito = compras.resumen.ivaCredito;
                 }
-                if (c.forzar && res.sincronizado && !res.enCurso) per.siiRcv = { leido: new Date().toISOString() };
+                if (c.forzar && res.sincronizado && !res.enCurso) {
+                    per.siiRcv = { leido: new Date().toISOString(), vacios: ['VENTA', 'COMPRA'].filter(function (l) { return res.lados && res.lados[l] === 'vacio_confirmado'; }) };
+                }
             });
             if (!hecho) return;
             if (hecho.per.puenteLocal && hecho.per.puenteLocal.cerradoTributario) { app.avisoGlobal('info', mes + ' está cerrado: no se agregan facturas.'); return; }
@@ -1816,9 +1821,11 @@
             partes.push(mes.charAt(0).toUpperCase() + mes.slice(1) + ': ' + (nv || nc
                 ? 'agregamos ' + nv + (nv === 1 ? ' factura de venta' : ' facturas de venta') + ' y ' + nc + (nc === 1 ? ' de compra' : ' de compra') + ' desde el SII'
                 : 'no hay facturas nuevas en el SII') + (ya ? ' (' + ya + ' ya estaban)' : '') + '.');
-            if (res.faltan && res.faltan.length) {
-                partes.push((res.faltan.indexOf('COMPRA') >= 0 && res.faltan.indexOf('VENTA') >= 0 ? 'Las ventas y las compras' : res.faltan.indexOf('COMPRA') >= 0 ? 'Las compras' : 'Las ventas') +
-                    ' no llegaron completas del SII; inténtalo de nuevo en unos minutos.');
+            // Un lado que la última lectura confirmó vacío no «falta»: simplemente no tiene facturas
+            var faltan = (res.faltan || []).filter(function (l) { return c.vaciosPrevios.indexOf(l) < 0; });
+            if (faltan.length && c.sync) {
+                partes.push((faltan.indexOf('COMPRA') >= 0 && faltan.indexOf('VENTA') >= 0 ? 'Las ventas y las compras' : faltan.indexOf('COMPRA') >= 0 ? 'Las compras' : 'Las ventas') +
+                    (c.forzar ? ' no llegaron completas del SII; inténtalo de nuevo en unos minutos.' : ' todavía no están leídas del SII; vuelve a intentarlo pasados 10 minutos.'));
             } else if (res.enCurso) {
                 partes.push('El SII todavía está respondiendo; puede haber más facturas en unos minutos.');
             }
@@ -1827,11 +1834,8 @@
             if (ncTot.cantidad) partes.push('Hay ' + ncTot.cantidad + (ncTot.cantidad === 1 ? ' nota de crédito' : ' notas de crédito') + ' en el mes: revisa si anulan alguna factura, porque no se descuentan solas.');
             if (out.fuera) partes.push(out.fuera + (out.fuera === 1 ? ' factura antigua no cupo' : ' facturas antiguas no cupieron') + ' en el mes guardado en tu cuenta.');
             if (!c.sync) partes.push('Leímos lo que ya estaba guardado del SII: tu rol no permite pedir una lectura nueva.');
-            else if (!c.forzar) {
-                var min = R.minutosDesde(c.ultima);
-                partes.push('Consultamos el SII hace ' + (min === null ? 'poco' : (min === 0 ? 'menos de un minuto' : min + (min === 1 ? ' minuto' : ' minutos'))) + '; puedes volver a consultarlo pasados 10 minutos.');
-            }
-            app.avisoGlobal(res.faltan && res.faltan.length ? 'info' : 'ok', partes.join(' '));
+            else if (!c.forzar) partes.push(notaUltimaLectura(c));
+            app.avisoGlobal(faltan.length ? 'info' : 'ok', partes.join(' '));
             redibujarVistaActiva();
         }
 
