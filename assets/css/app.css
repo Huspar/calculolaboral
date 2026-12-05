@@ -2577,3 +2577,59 @@ a.cal-ev:hover { filter: brightness(0.97); }
 .rs-sii .lq-grid { margin-top: 12px; }
 #rs-sii-error:empty { display: none; }
 #rs-sii-error .lq-aviso { margin: 0 0 12px; }
+
+/* ---------------- Resumen del negocio desde el SII (Flujo de caja) ---------------- */
+.fc-sii-panel { margin-bottom: 18px; }
+.fc-sii-panel .panel-head { gap: 12px; }
+.fc-sii-panel .panel-cuerpo { padding: 14px 16px 16px; }
+.fc-sii-estado {
+    margin: 12px 16px 0;
+    padding: 9px 12px;
+    border-radius: 10px;
+    background: var(--forest-50);
+    color: var(--forest-700);
+    font-size: 13px;
+}
+.fc-sii-estado.riesgo { background: var(--risk-bg); color: var(--risk-ink); }
+.fc-sii-kpis { margin: 0; }
+.fc-sii-sin { font-size: 13px; font-weight: 500; color: var(--muted); font-family: inherit; }
+.fc-sii-tops {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin-top: 14px;
+}
+.fc-sii-top {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px 14px;
+    background: #fff;
+}
+.fc-sii-top h3 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--ink-2); }
+.fc-sii-top ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.fc-sii-top li {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+    font-size: 13px;
+}
+.fc-sii-nombre { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
+.fc-sii-top .texto-ayuda { margin: 0; }
+.fc-sii-nota { margin: 12px 0 0; }
+.fc-sii-pie { padding: 0 16px 14px; }
+.fc-sii-panel .panel-cuerpo .fc-sii-pie { padding: 12px 0 0; }
+.fc-sii-auto {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 12.5px;
+    color: var(--ink-2);
+    line-height: 1.45;
+    cursor: pointer;
+}
+.fc-sii-auto input { margin-top: 2px; width: 16px; height: 16px; accent-color: var(--forest); flex-shrink: 0; }
+@media (max-width: 720px) {
+    .fc-sii-tops { grid-template-columns: 1fr; }
+    .fc-sii-panel .panel-head { flex-wrap: wrap; }
+}

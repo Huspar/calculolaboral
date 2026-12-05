@@ -14,6 +14,9 @@
     var MAX_BYTES_MES = 400 * 1024;          // el servidor acepta 512 KB por mes; se deja margen para la cartola y lo demás
     var MIN_ENTRE_LECTURAS_MS = 10 * 60 * 1000;   // el botón entra al SII como máximo cada 10 minutos por empresa y mes
     var ROLES_SYNC = { titular: true, admin: true, contador: true };   // permiso 'liquidar' del servidor (api/_pyme/permisos.js)
+    var AUTO_MES_ACTUAL_MS = 6 * 3600 * 1000;      // lectura automática: el mes en curso, como máximo cada 6 horas
+    var AUTO_MES_ANTERIOR_MS = 24 * 3600 * 1000;   // el mes que se declara cambia poco: como máximo una vez al día
+    var TOP = 5;
 
     function rutNorm(v) {
         return String(v == null ? '' : v).toUpperCase().replace(/[^0-9K]/g, '').replace(/^0+/, '');
@@ -124,6 +127,58 @@
         };
     }
 
+    /**
+     * Totales de un lado del RCV (documentos de CLContadoresF29.parsearRcv): lo facturado del mes con IVA,
+     * neto (más exento), boletas como resumen diario, notas de crédito restadas y los 5 principales RUT.
+     */
+    function resumirLado(docs) {
+        var r = { total: 0, neto: 0, facturas: 0, boletas: 0, diasBoletas: 0, notasCredito: { cantidad: 0, monto: 0 }, top: [] };
+        var porRut = {};
+        (docs || []).forEach(function (d) {
+            var t = Math.abs(Math.round(Number(d.total) || 0));
+            var n = Math.abs(Math.round(Number(d.neto) || 0)) + Math.abs(Math.round(Number(d.exento) || 0));
+            if (d.esResumen || d.tipoDoc === 39 || d.tipoDoc === 41) {
+                r.boletas += t; r.diasBoletas++; r.total += t; r.neto += n;
+                return;
+            }
+            var signo = (d.resta || d.tipoDoc === 60 || d.tipoDoc === 61) ? -1 : 1;
+            if (signo < 0) { r.notasCredito.cantidad++; r.notasCredito.monto += t; } else r.facturas++;
+            r.total += signo * t; r.neto += signo * n;
+            var k = rutNorm(d.rut);
+            if (!k) return;
+            if (!porRut[k]) porRut[k] = { rut: String(d.rut || ''), nombre: String(d.razonSocial || '').slice(0, 80), monto: 0, documentos: 0 };
+            porRut[k].monto += signo * t;
+            if (signo > 0) porRut[k].documentos++;
+            if (!porRut[k].nombre && d.razonSocial) porRut[k].nombre = String(d.razonSocial).slice(0, 80);
+        });
+        r.top = Object.keys(porRut).map(function (k) { return porRut[k]; })
+            .filter(function (x) { return x.monto > 0; })
+            .sort(function (a, b) { return b.monto - a.monto; })
+            .slice(0, TOP);
+        return r;
+    }
+
+    // Variación en % (entero) entre dos montos; null si no hay base para comparar
+    function variacion(actual, anterior) {
+        if (!(anterior > 0) || typeof actual !== 'number') return null;
+        return Math.round(((actual - anterior) / anterior) * 100);
+    }
+
+    /**
+     * ¿Toca la lectura automática? Solo si el usuario la activó, su rol puede pedir lecturas, el mes es el actual o el
+     * anterior (el que se declara) y la última lectura es más vieja que 6 horas (actual) o 24 horas (anterior).
+     * o: { activa, rol, periodo, hoy ('AAAA-MM-DD'), mesAnterior ('AAAA-MM'), leido, ahoraMs }
+     */
+    function tocaLecturaAuto(o) {
+        if (!o || !o.activa || !puedeSincronizar(o.rol)) return false;
+        var actual = String(o.hoy || '').slice(0, 7);
+        var esActual = o.periodo === actual, esAnterior = o.periodo === o.mesAnterior;
+        if (!esActual && !esAnterior) return false;
+        var t = Date.parse(o.leido || '');
+        if (!isFinite(t)) return true;
+        return ((o.ahoraMs || Date.now()) - t) >= (esActual ? AUTO_MES_ACTUAL_MS : AUTO_MES_ANTERIOR_MS);
+    }
+
     // Respuesta de una ruta del Asistente ({ ok, estado, datos }) a la forma de traerRcv ({ ok, status, data })
     function aGateway(r, sacar) {
         if (!r) return null;
@@ -202,6 +257,9 @@
         minutosDesde: minutosDesde,
         lecturaReciente: lecturaReciente,
         opcionesLectura: opcionesLectura,
+        resumirLado: resumirLado,
+        variacion: variacion,
+        tocaLecturaAuto: tocaLecturaAuto,
         crearCall: crearCall,
         ladoConfirmado: ladoConfirmado,
         MAX_BYTES_MES: MAX_BYTES_MES,

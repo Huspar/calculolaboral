@@ -1032,7 +1032,7 @@
     // =========================================================================
     // GUARDADO EN LA CUENTA (Neon): helpers sin DOM, probados en Node
     // =========================================================================
-    var CAMPOS_BASE = ['estudio', 'cuentaCobro', 'regimen', 'proveedoresBanco'];
+    var CAMPOS_BASE = ['estudio', 'cuentaCobro', 'regimen', 'proveedoresBanco', 'siiAuto'];   // siiAuto: lectura automática del RCV activada
 
     // JSON con las claves ordenadas: compara lo que hay en memoria con lo que volvió del servidor
     function jsonEstable(v) {
@@ -1688,6 +1688,8 @@
         // conexión con el SII (rutas /api/pyme/sii-*). Solo agrega lo que no está; nunca toca lo ya marcado.
         // ---------------------------------------------------------------------
         var siiEnCurso = false;
+        var siiEstado = null;          // última noticia de la lectura automática, para la tarjeta del resumen: { tipo, texto }
+        var autoIntentado = {};        // empresa:mes ya intentados en esta pestaña (la automática no reintenta sola)
 
         function siiDisponible() {
             return enCuenta() && !app.esEjemplo() && !soloLectura() && !!(app.tienePase && app.tienePase()) &&
@@ -1696,7 +1698,7 @@
 
         function botonesSii() {
             var mostrar = siiDisponible(), cerrado = mostrar && estaCerrado(app.getPeriodo());
-            ['cob-btn-sii', 'pag-btn-sii'].forEach(function (id) {
+            ['cob-btn-sii', 'pag-btn-sii', 'fc-btn-sii'].forEach(function (id) {
                 var b = $(id);
                 if (!b) return;
                 b.hidden = !mostrar;
@@ -1710,18 +1712,28 @@
             return String(t || '').replace('en el Gateway SII', 'en tu conexión con el SII').replace('el RCV guardado', 'las facturas ya leídas del SII');
         }
 
-        function traerDelSii() {
+        // Con la lectura automática las noticias van a la tarjeta del resumen, no arriba de la pantalla
+        function noticiaSii(c, tipo, texto) {
+            if (c && c.auto) {
+                siiEstado = texto ? { tipo: tipo, texto: texto } : null;
+                if (app.getVistaActual() === 'flujo-caja') renderResumenSii(app.getPeriodo());
+            } else app.avisoGlobal(tipo, texto);
+        }
+
+        // opts.auto: lectura automática al entrar (opción activada por el usuario)
+        function traerDelSii(opts) {
+            var auto = !!(opts && opts.auto);
             if (siiEnCurso || !siiDisponible()) return;
             var est = app.getEstado(), periodo = app.getPeriodo(), R = SiiRcv();
-            if (estaCerrado(periodo)) { app.avisoGlobal('info', app.nombrePeriodo(periodo) + ' está cerrado: no se agregan facturas.'); return; }
+            if (estaCerrado(periodo)) { if (!auto) app.avisoGlobal('info', app.nombrePeriodo(periodo) + ' está cerrado: no se agregan facturas.'); return; }
             if (!puedeCambiar(periodo)) return;
             var rut = est.empresa && est.empresa.rut;
-            if (!rut) { app.avisoGlobal('info', 'Completa el RUT de la empresa para traer sus facturas del SII.'); return; }
+            if (!rut) { if (!auto) app.avisoGlobal('info', 'Completa el RUT de la empresa para traer sus facturas del SII.'); return; }
             var per = datosPeriodoActual(periodo).per;
-            var c = Object.assign({ empresaId: est.empresaId, periodo: periodo }, R.opcionesLectura(est.cuenta && est.cuenta.rol, per.siiRcv));
+            var c = Object.assign({ empresaId: est.empresaId, periodo: periodo, auto: auto }, R.opcionesLectura(est.cuenta && est.cuenta.rol, per.siiRcv));
             siiEnCurso = true;
             botonesSii();
-            app.avisoGlobal('info', 'Buscando tu empresa en tu conexión con el SII…');
+            noticiaSii(c, 'info', auto ? 'Actualizando ventas y compras desde el SII…' : 'Buscando tu empresa en tu conexión con el SII…');
             var traer;
             try {
                 traer = root.CLSuiteSii.traerRcv({
@@ -1730,7 +1742,7 @@
                     period: periodo,
                     permitirSync: c.forzar,
                     forzarSync: c.forzar,
-                    onEstado: function (t) { if (siiEnCurso) app.avisoGlobal('info', textoEstadoSii(t)); }
+                    onEstado: function (t) { if (siiEnCurso) noticiaSii(c, 'info', textoEstadoSii(t)); }
                 });
             } catch (e) { traer = Promise.reject(e); }
             Promise.resolve(traer).then(function (res) {
@@ -1738,8 +1750,28 @@
                 aplicarRcvDelSii(res || {}, c);
             }, function () {
                 siiEnCurso = false;
-                app.avisoGlobal('error', 'No pudimos leer el SII. Intenta de nuevo en unos minutos.');
-            }).then(function () { botonesSii(); });
+                noticiaSii(c, 'error', 'No pudimos leer el SII. Intenta de nuevo en unos minutos.');
+            }).then(function () {
+                botonesSii();
+                if (app.getVistaActual() === 'flujo-caja') renderResumenSii(app.getPeriodo());
+            });
+        }
+
+        // Lectura automática al abrir Flujo de caja, Cobranzas o Pagos: solo si el usuario la activó (fila 'base'),
+        // para el mes actual (cada 6 h) o el que se declara (cada 24 h), una vez por pestaña y mes
+        function quizasLeerAuto() {
+            if (siiEnCurso || !siiDisponible() || !usaServidor() || remoto.subiendo) return;
+            var est = app.getEstado(), p = app.getPeriodo(), R = SiiRcv();
+            var emp = datosEmpresaFinanzas().emp;
+            if (!emp || !emp.siiAuto || !cubierto(p) || estaCerrado(p)) return;
+            var k = est.empresaId + ':' + p;
+            if (autoIntentado[k]) return;
+            var hoy = app.hoyIso();
+            var per = (emp.periodos || {})[p];
+            if (!R.tocaLecturaAuto({ activa: true, rol: est.cuenta && est.cuenta.rol, periodo: p, hoy: hoy, mesAnterior: app.mesAnteriorDe(hoy.slice(0, 7)), leido: per && per.siiRcv && per.siiRcv.leido })) return;
+            if (remoto.cola && (remoto.cola.bloqueada(p) || remoto.cola.bloqueada('base'))) return;
+            autoIntentado[k] = true;
+            traerDelSii({ auto: true });
         }
 
         function notaUltimaLectura(c) {
@@ -1751,29 +1783,30 @@
             var R = SiiRcv(), Sii = root.CLSii;
             var mes = app.nombrePeriodo(c.periodo);
             if (res.estado === 'no_conectada' || res.estado === 'sin_clave') {
+                if (c.auto) { noticiaSii(c, 'error', 'Falta la Clave Tributaria de la empresa: guárdala en Primeros pasos para que la actualización funcione.'); return; }
                 app.avisoGlobal('', '');
                 app.confirmar('Falta tu clave del SII', 'Para traer tus facturas, primero guarda la Clave Tributaria de la empresa en Primeros pasos, con «Revisar con el SII».', 'Ir a Primeros pasos').then(function (ok) {
                     if (ok && app.navegar) app.navegar('primeros-pasos');
                 });
                 return;
             }
-            if (res.estado === 'sin_conexion') { app.avisoGlobal('error', 'No pudimos conectar. Revisa tu conexión e intenta de nuevo.'); return; }
-            if (res.estado === 'fallo') { app.avisoGlobal('error', 'El SII no entregó las facturas de ' + mes + (res.errorCode ? ' (' + res.errorCode + ')' : '') + '. Intenta de nuevo en unos minutos.'); return; }
+            if (res.estado === 'sin_conexion') { noticiaSii(c, 'error', 'No pudimos conectar. Revisa tu conexión e intenta de nuevo.'); return; }
+            if (res.estado === 'fallo') { noticiaSii(c, 'error', 'El SII no entregó las facturas de ' + mes + (res.errorCode ? ' (' + res.errorCode + ')' : '') + '. Intenta de nuevo en unos minutos.'); return; }
             if (res.estado === 'error' || res.estado === 'datos_invalidos') {
-                app.avisoGlobal('error', res.status === 403 && /pase/i.test(res.mensaje || '') ? 'Traer las facturas del SII está disponible con el Pase Pyme.' : 'No pudimos leer el SII: ' + (res.mensaje || 'error desconocido') + '.');
+                noticiaSii(c, 'error', res.status === 403 && /pase/i.test(res.mensaje || '') ? 'Traer las facturas del SII está disponible con el Pase Pyme.' : 'No pudimos leer el SII: ' + (res.mensaje || 'error desconocido') + '.');
                 return;
             }
             if (res.estado === 'vacio') {
-                app.avisoGlobal('info', res.enCurso
+                noticiaSii(c, 'info', res.enCurso
                     ? 'El SII todavía está preparando las facturas de ' + mes + '. Intenta de nuevo en unos minutos.'
                     : c.forzar ? 'El SII no tiene facturas de ' + mes + ' para esta empresa.'
                         : c.sync ? 'El SII no tenía facturas de ' + mes + ' para esta empresa. ' + notaUltimaLectura(c)
                             : 'Todavía no hay facturas de ' + mes + ' leídas del SII. Pídele a quien administra la cuenta que use «Traer del SII».');
                 return;
             }
-            if (res.estado !== 'ok' && res.estado !== 'parcial' && res.estado !== 'sin_movimiento') { app.avisoGlobal('error', 'No pudimos leer el SII. Intenta de nuevo en unos minutos.'); return; }
+            if (res.estado !== 'ok' && res.estado !== 'parcial' && res.estado !== 'sin_movimiento') { noticiaSii(c, 'error', 'No pudimos leer el SII. Intenta de nuevo en unos minutos.'); return; }
             if (app.getEstado().empresaId !== c.empresaId) {
-                app.avisoGlobal('info', 'Cambiaste de empresa mientras leíamos el SII, así que no agregamos nada. Vuelve a usar «Traer del SII».');
+                noticiaSii(c, 'info', 'Cambiaste de empresa mientras leíamos el SII, así que no agregamos nada. Vuelve a usar «Traer del SII».');
                 return;
             }
 
@@ -1808,12 +1841,24 @@
                     if (confV && ventas.ok) per.puenteLocal.f29Resumen.ivaDebito = ventas.resumen.ivaDebito;
                     if (confC && compras.ok) per.puenteLocal.f29Resumen.ivaCredito = compras.resumen.ivaCredito;
                 }
+                // Hora de la lectura y totales del mes (solo de los lados confirmados; el otro conserva lo anterior)
+                var ahoraIso = new Date().toISOString();
+                var sii = Object.assign({}, per.siiRcv || {});
                 if (c.forzar && res.sincronizado && !res.enCurso) {
-                    per.siiRcv = { leido: new Date().toISOString(), vacios: ['VENTA', 'COMPRA'].filter(function (l) { return res.lados && res.lados[l] === 'vacio_confirmado'; }) };
+                    sii.leido = ahoraIso;
+                    sii.vacios = ['VENTA', 'COMPRA'].filter(function (l) { return res.lados && res.lados[l] === 'vacio_confirmado'; });
                 }
+                var resu = Object.assign({}, sii.resumen || {});
+                if (confV && ventas.ok) resu.ventas = Object.assign(R.resumirLado(ventas.resumen.raw.documentos), { iva: ventas.resumen.ivaDebito, leido: ahoraIso });
+                if (confC && compras.ok) {
+                    resu.compras = Object.assign(R.resumirLado(compras.resumen.raw.documentos), { iva: compras.resumen.ivaCredito, leido: ahoraIso });
+                    resu.pendientesAcuse = pendientes;
+                }
+                if (Object.keys(resu).length) sii.resumen = resu;
+                if (Object.keys(sii).length) per.siiRcv = sii;
             });
             if (!hecho) return;
-            if (hecho.per.puenteLocal && hecho.per.puenteLocal.cerradoTributario) { app.avisoGlobal('info', mes + ' está cerrado: no se agregan facturas.'); return; }
+            if (hecho.per.puenteLocal && hecho.per.puenteLocal.cerradoTributario) { noticiaSii(c, 'info', mes + ' está cerrado: no se agregan facturas.'); return; }
 
             var nv = out.v ? out.v.agregados.length : 0, nc = out.c ? out.c.agregados.length : 0;
             var ya = (out.v ? out.v.yaEstaban : 0) + (out.c ? out.c.yaEstaban : 0);
@@ -1835,7 +1880,10 @@
             if (out.fuera) partes.push(out.fuera + (out.fuera === 1 ? ' factura antigua no cupo' : ' facturas antiguas no cupieron') + ' en el mes guardado en tu cuenta.');
             if (!c.sync) partes.push('Leímos lo que ya estaba guardado del SII: tu rol no permite pedir una lectura nueva.');
             else if (!c.forzar) partes.push(notaUltimaLectura(c));
-            app.avisoGlobal(faltan.length ? 'info' : 'ok', partes.join(' '));
+            if (c.auto) {
+                siiEstado = faltan.length ? { tipo: 'info', texto: partes.slice(1).join(' ') } : null;
+                if (nv || nc) app.avisoGlobal('ok', 'Actualizamos desde el SII: ' + nv + (nv === 1 ? ' factura de venta' : ' facturas de venta') + ' y ' + nc + (nc === 1 ? ' de compra' : ' de compra') + ' nuevas en ' + mes + '.');
+            } else noticiaSii(c, faltan.length ? 'info' : 'ok', partes.join(' '));
             redibujarVistaActiva();
         }
 
@@ -2116,6 +2164,85 @@
             }
         }
 
+        // ---------------- Resumen del negocio desde el SII (totales guardados en la fila del mes) ----------------
+        function fechaHoraCorta(iso) {
+            var d = new Date(iso);
+            if (!isFinite(d.getTime())) return '';
+            try {
+                var f = d.toLocaleDateString('es-CL', { timeZone: 'America/Santiago', day: 'numeric', month: 'long' });
+                var h = d.toLocaleTimeString('es-CL', { timeZone: 'America/Santiago', hour: '2-digit', minute: '2-digit', hour12: false });
+                return f + ' a las ' + h;
+            } catch (e) { return iso.slice(8, 10) + '-' + iso.slice(5, 7); }
+        }
+
+        function renderResumenSii(p) {
+            var box = $('fc-sii-resumen');
+            if (!box) return;
+            var disponible = siiDisponible();
+            var emp = datosEmpresaFinanzas().emp || {};
+            var per = (emp.periodos || {})[p] || {};
+            var resu = (per.siiRcv && per.siiRcv.resumen) || null;
+            if (!disponible && !resu) { box.hidden = true; box.innerHTML = ''; return; }
+            box.hidden = false;
+            var R = SiiRcv(), est = app.getEstado();
+            var puedeLeer = disponible && R.puedeSincronizar(est && est.cuenta && est.cuenta.rol);
+            var mes = app.nombrePeriodo(p);
+            var head = '<div class="panel-head"><div><h2 id="fc-sii-titulo">Resumen del negocio</h2><p class="revisar-hoy-sub" style="margin:2px 0 0">Lo que facturaste y te facturaron en ' + esc(mes) + ', según el SII.</p></div>' +
+                (disponible ? '<button type="button" class="btn btn-chico" id="fc-btn-sii"' + (siiEnCurso || estaCerrado(p) ? ' disabled' : '') + '><span class="material-icons" aria-hidden="true">sync</span>' + (resu ? 'Actualizar' : 'Traer del SII') + '</button>' : '') + '</div>';
+            var aviso = siiEstado ? '<p class="fc-sii-estado ' + (siiEstado.tipo === 'error' ? 'riesgo' : '') + '" role="status">' + esc(siiEstado.texto) + '</p>' : '';
+            var pie = '';
+            if (puedeLeer) {
+                pie = '<label class="fc-sii-auto"><input type="checkbox" id="fc-sii-auto"' + (emp.siiAuto ? ' checked' : '') + (soloLectura() ? ' disabled' : '') + '> ' +
+                    'Actualizar solo al entrar (el mes en curso como máximo cada 6 horas y el anterior una vez al día). Cada lectura entra al SII con la clave que guardaste.</label>';
+            }
+            if (!resu || (!resu.ventas && !resu.compras)) {
+                box.innerHTML = head + aviso + '<div class="revisar-hoy-vacio">' + (disponible
+                    ? 'Trae tus ventas y compras del SII para ver cuánto vendiste, cuánto compraste y el IVA estimado de ' + esc(mes) + '.'
+                    : 'Todavía no hay ventas ni compras leídas del SII para ' + esc(mes) + '.') + '</div>' + (pie ? '<div class="fc-sii-pie">' + pie + '</div>' : '');
+                return;
+            }
+            var v = resu.ventas, c = resu.compras;
+            var ant = ((emp.periodos || {})[app.mesAnteriorDe(p)] || {}).siiRcv;
+            var vAnt = ant && ant.resumen && ant.resumen.ventas;
+            var varV = v && vAnt ? R.variacion(v.total, vAnt.total) : null;
+            // Cobrado en el mes: facturas marcadas pagadas o conciliadas con fecha de pago en este mes (de cualquier mes de emisión)
+            var cobrado = 0;
+            Object.keys(emp.periodos || {}).forEach(function (k) {
+                ((emp.periodos[k] || {}).cobranzas || []).forEach(function (x) {
+                    if (!esCotizacion(x) && x.pagada && String(x.fechaPago || '').slice(0, 7) === p) cobrado += entero(x.monto);
+                });
+            });
+            function kpi(label, valor, meta, cls) {
+                return '<div class="fin-kpi"><span class="fin-kpi-label">' + label + '</span><strong class="fin-kpi-val mono' + (cls ? ' ' + cls : '') + '">' + valor + '</strong><span class="fin-kpi-meta">' + meta + '</span></div>';
+            }
+            var sinV = '<span class="fc-sii-sin">Sin datos de ventas todavía</span>', sinC = '<span class="fc-sii-sin">Sin datos de compras todavía</span>';
+            var metaV = v ? (v.facturas + (v.facturas === 1 ? ' factura' : ' facturas') + (v.boletas ? ' y boletas por ' + pesos(v.boletas) : '') +
+                (varV !== null ? ' · ' + (varV >= 0 ? '+' : '') + varV + '% vs. mes anterior' : '') + (v.notasCredito && v.notasCredito.cantidad ? ' · descontadas ' + v.notasCredito.cantidad + ' notas de crédito' : '')) : '';
+            var metaC = c ? (c.facturas + (c.facturas === 1 ? ' factura' : ' facturas') + ' de proveedores' + (resu.pendientesAcuse ? ' · ' + resu.pendientesAcuse + ' por aceptar en el SII, fuera de este total' : '')) : '';
+            var ivaTxt = (v && c) ? pesos(Math.max(0, (v.iva || 0) - (c.iva || 0))) : '—';
+            var ivaMeta = (v && c) ? ((v.iva || 0) - (c.iva || 0) < 0 ? 'Remanente de crédito a favor de ' + pesos((c.iva || 0) - (v.iva || 0)) + '. ' : '') + 'Débito menos crédito; el F29 lo confirma tu contador.' : 'Falta leer ' + (v ? 'las compras' : 'las ventas') + ' para estimarlo.';
+            var kpis = '<div class="fin-kpis fin-kpis-4 fc-sii-kpis">' +
+                kpi('Vendiste (con IVA)', v ? pesos(v.total) : sinV, metaV, v ? 'ok' : '') +
+                kpi('Compraste (con IVA)', c ? pesos(c.total) : sinC, metaC) +
+                kpi('IVA estimado del mes', ivaTxt, ivaMeta) +
+                kpi('Te pagaron en el mes', pesos(cobrado), 'Lo facturado no es plata en el banco: esto es lo marcado como cobrado o conciliado con la cartola.') +
+                '</div>';
+            function lista(titulo, top, vacio) {
+                if (!top || !top.length) return '<div class="fc-sii-top"><h3>' + titulo + '</h3><p class="texto-ayuda">' + vacio + '</p></div>';
+                return '<div class="fc-sii-top"><h3>' + titulo + '</h3><ol>' + top.map(function (x) {
+                    return '<li><span class="fc-sii-nombre">' + esc(x.nombre || x.rut) + '</span><strong class="mono">' + pesos(x.monto) + '</strong></li>';
+                }).join('') + '</ol></div>';
+            }
+            var tops = '<div class="fc-sii-tops">' +
+                lista('Principales clientes', v && v.top, v ? 'Sin facturas a clientes con RUT este mes.' : 'Sin datos de ventas todavía.') +
+                lista('Principales proveedores', c && c.top, c ? 'Sin facturas de proveedores este mes.' : 'Sin datos de compras todavía.') +
+                '</div>';
+            var leido = [v && v.leido, c && c.leido].filter(Boolean).sort().pop();
+            var nota = '<p class="texto-ayuda fc-sii-nota">' + (leido ? 'Leído del SII el ' + esc(fechaHoraCorta(leido)) + '. ' : '') +
+                'Las compras aparecen a medida que tus proveedores emiten sus facturas. Montos según el Registro de Compras y Ventas; las boletas llegan como total del día.</p>';
+            box.innerHTML = head + aviso + '<div class="panel-cuerpo">' + kpis + tops + nota + (pie ? '<div class="fc-sii-pie">' + pie + '</div>' : '') + '</div>';
+        }
+
         function renderResumenProyectos(ctx) {
             var box = $('fc-proyectos-panel');
             if (!box) return;
@@ -2140,6 +2267,7 @@
 
         function dibujarFlujoCaja() {
             actualizarInsigniasYBanner();
+            quizasLeerAuto();
             var p = app.getPeriodo();
             var ctx = datosPeriodoActual(p);
             var puente = puenteDePeriodo(p);
@@ -2161,6 +2289,7 @@
                 : 'Tu liquidez real y los próximos pagos laborales, previsionales y de proveedores en palabras simples.';
 
             renderRevisarHoy(p, ctx, puente);
+            renderResumenSii(p);
             dibujarGraficoCaja6Meses(p);
             renderResumenProyectos(ctx);
 
@@ -2261,6 +2390,7 @@
         function dibujarCobranzas() {
             actualizarInsigniasYBanner();
             botonesSii();
+            quizasLeerAuto();
             var p = app.getPeriodo();
             var cerrado = estaCerrado(p);
             var ctx = datosPeriodoActual(p);
@@ -2402,6 +2532,7 @@
         function dibujarPagos() {
             actualizarInsigniasYBanner();
             botonesSii();
+            quizasLeerAuto();
             var p = app.getPeriodo();
             var cerrado = estaCerrado(p);
             var ctx = datosPeriodoActual(p);
@@ -3338,8 +3469,21 @@
                 dibujarCobranzas();
             });
             $('cob-btn-rcv').addEventListener('click', function () { $('cob-rcv-file').click(); });
-            if ($('cob-btn-sii')) $('cob-btn-sii').addEventListener('click', traerDelSii);
-            if ($('pag-btn-sii')) $('pag-btn-sii').addEventListener('click', traerDelSii);
+            if ($('cob-btn-sii')) $('cob-btn-sii').addEventListener('click', function () { traerDelSii(); });
+            if ($('pag-btn-sii')) $('pag-btn-sii').addEventListener('click', function () { traerDelSii(); });
+            if ($('fc-sii-resumen')) {
+                $('fc-sii-resumen').addEventListener('click', function (e) {
+                    if (e.target.closest('#fc-btn-sii')) { siiEstado = null; traerDelSii(); }
+                });
+                $('fc-sii-resumen').addEventListener('change', function (e) {
+                    if (e.target.id !== 'fc-sii-auto') return;
+                    var activar = e.target.checked;
+                    var hecho = mutarPeriodoActual(function (per, emp) { if (activar) emp.siiAuto = true; else delete emp.siiAuto; });
+                    if (!hecho) { e.target.checked = !activar; return; }
+                    app.avisoGlobal('ok', activar ? 'Listo: las ventas y compras del SII se actualizarán solas al entrar a Flujo de caja, Cobranzas o Pagos.' : 'Desactivamos la actualización automática. Puedes traer las facturas con el botón cuando quieras.');
+                    if (activar) quizasLeerAuto();
+                });
+            }
             $('cob-rcv-file').addEventListener('change', function () {
                 var f = this.files && this.files[0];
                 if (!f) return;

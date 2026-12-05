@@ -1,6 +1,6 @@
 # Plan: ventas y compras del SII en el flujo de caja del Asistente Pyme
 
-Estado: fase 1 hecha en la rama `claude/sii-rcv-asistente` (4-dic-2026), sin publicar. Se tomaron las recomendaciones de «Decisiones del dueño»: el botón y la lectura del RCV van con el Pase Pyme (piloto incluido), con control en el servidor (`sii-datos?tipo=rcv` y `sii-sync` con jobs RCV_* o FULL_SYNC dan 403 `sin_pase`); las compras pendientes de acuse solo se cuentan; las notas de crédito se informan en el mensaje (no se enlazan aún a su factura, porque el espejo no trae a qué factura apuntan). Las fases 2 y 3 siguen pendientes.
+Estado: fase 1 hecha en la rama `claude/sii-rcv-asistente` (4-dic-2026), sin publicar. Se tomaron las recomendaciones de «Decisiones del dueño»: el botón y la lectura del RCV van con el Pase Pyme (piloto incluido), con control en el servidor (`sii-datos?tipo=rcv` y `sii-sync` con jobs RCV_* o FULL_SYNC dan 403 `sin_pase`); las compras pendientes de acuse solo se cuentan; las notas de crédito se informan en el mensaje (no se enlazan aún a su factura, porque el espejo no trae a qué factura apuntan). Fase 1 publicada en main el 4-dic-2026 (`18fee7e`). Fase 2 hecha en la rama `claude/sii-resumen-negocio` (5-dic-2026), sin publicar. La fase 3 sigue pendiente.
 
 ## Qué se quiere
 
@@ -79,8 +79,10 @@ Primeros pasos promete que al SII se entra **solo con un clic**. Leer solo al en
 
 Con la opción activa:
 - Solo el mes que se declara (el anterior) y el actual.
-- **Mes anterior:** se lee el espejo y solo se pide el sync si falta un lado (como la Suite), como máximo cada 6 h.
-- **Mes actual:** el mes sigue creciendo, así que si la última lectura tiene más de 6 h se fuerza el sync (`forzarSync`); si no, se usa el espejo.
+- **Mes anterior:** se fuerza el sync como máximo una vez cada 24 h (las compras siguen llegando mientras los proveedores emiten; leer solo el espejo dejaba compras viejas).
+- **Mes actual:** el mes sigue creciendo, así que si la última lectura tiene más de 6 h se fuerza el sync (`forzarSync`).
+- Se intenta una vez por mes y por carga de página (`autoIntentado`); sin clave, sin Pase o con el mes cerrado no se intenta. La lectura automática no abre diálogos: los mensajes quedan en la tarjeta.
+- La opción vive en la fila `base` de finanzas (`siiAuto`), así que vale para todos los computadores de la cuenta. Las reglas están en `tocaLecturaAuto` (`js/pyme_sii_rcv.js`).
 - La hora de la última lectura se guarda en la fila del mes en finanzas (en la cuenta, no en localStorage), para que dos computadores no dupliquen ingresos al SII. El espejo del RCV no trae una fecha de sincronización (el estado de la empresa sí trae `lastSyncAt`, pero es de cualquier job), por eso se guarda la propia.
 
 ### Tarjeta «Resumen del negocio» en Flujo de caja
@@ -95,7 +97,7 @@ Con la opción activa:
 
 Si un lado quedó sin confirmar, la tarjeta dice «Sin datos de compras todavía» en vez de mostrar $0.
 
-Para el mes anterior se guardan en la fila del mes solo los **totales** (ventas, compras, IVA, notas de crédito, boletas, fecha de lectura), no el RCV completo.
+En la fila de cada mes leído se guardan solo los **totales** (ventas, compras, IVA, notas de crédito, boletas, fecha de lectura) y los 5 principales clientes y proveedores (`siiRcv.resumen`), no el RCV completo.
 
 ## Fase 3 (opcional): compras por aceptar en el SII
 

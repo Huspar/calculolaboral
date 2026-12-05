@@ -124,6 +124,43 @@ caso('opciones de lectura: dentro de 10 minutos no se entra al SII y se recuerda
     assert.strictEqual(R.opcionesLectura('asistente', null, ahora).forzar, false);
 });
 
+caso('resumen del mes: facturas + boletas − notas de crédito, y los 5 principales clientes', () => {
+    const F29 = require('../js/contadores_f29');
+    const docs = [];
+    for (let i = 1; i <= 7; i++) docs.push({ operacion: 'VENTA', estadoContab: 'REGISTRO', tipoDoc: 33, folio: i, rutContraparte: '7600000' + i + '-' + i, razonSocialContraparte: 'Cliente ' + i, fechaEmision: '2026-11-0' + i, montoNeto: i * 1000, montoIvaRecuperable: i * 190, montoTotal: i * 1190 });
+    docs.push({ operacion: 'VENTA', tipoDoc: 61, folio: 99, rutContraparte: '76000007-7', fechaEmision: '2026-11-09', montoNeto: 7000, montoIvaRecuperable: 1330, montoTotal: 8330 });
+    docs.push({ operacion: 'VENTA', tipoDoc: 39, folio: 0, fechaEmision: '2026-11-10', montoNeto: 10000, montoIvaRecuperable: 1900, montoTotal: 11900 });
+    const parsed = F29.parsearRcv(Sii.normalizarRcvDesdeGateway({ rcv: { documents: docs } }, 'ventas').rows, 'ventas');
+    const r = R.resumirLado(parsed.documentos);
+    const facturas = 1190 * 28;   // 1+2+...+7
+    assert.strictEqual(r.total, facturas - 8330 + 11900);
+    assert.strictEqual(r.neto, 28000 - 7000 + 10000);
+    assert.strictEqual(r.facturas, 7);
+    assert.strictEqual(r.boletas, 11900);
+    assert.strictEqual(r.diasBoletas, 1);
+    assert.deepStrictEqual(r.notasCredito, { cantidad: 1, monto: 8330 });
+    assert.strictEqual(r.top.length, 5);
+    assert.strictEqual(r.top[0].nombre, 'Cliente 6', 'el 7 quedó en 0 por su nota de crédito');
+    assert.ok(r.top.every(x => x.monto > 0));
+    assert.deepStrictEqual(R.resumirLado([]), { total: 0, neto: 0, facturas: 0, boletas: 0, diasBoletas: 0, notasCredito: { cantidad: 0, monto: 0 }, top: [] });
+    assert.strictEqual(R.variacion(120, 100), 20);
+    assert.strictEqual(R.variacion(50, 0), null);
+    assert.strictEqual(R.variacion(80, 100), -20);
+});
+
+caso('lectura automática: solo activada, con rol que sincroniza, mes actual cada 6 h y anterior cada 24 h', () => {
+    const ahora = Date.parse('2026-12-05T15:00:00Z');
+    const base = { activa: true, rol: 'titular', hoy: '2026-12-05', mesAnterior: '2026-11', ahoraMs: ahora };
+    assert.strictEqual(R.tocaLecturaAuto(Object.assign({}, base, { periodo: '2026-12' })), true, 'nunca leído');
+    assert.strictEqual(R.tocaLecturaAuto(Object.assign({}, base, { periodo: '2026-12', leido: '2026-12-05T10:00:00Z' })), false);
+    assert.strictEqual(R.tocaLecturaAuto(Object.assign({}, base, { periodo: '2026-12', leido: '2026-12-05T08:59:00Z' })), true);
+    assert.strictEqual(R.tocaLecturaAuto(Object.assign({}, base, { periodo: '2026-11', leido: '2026-12-05T08:00:00Z' })), false, 'el anterior espera 24 h');
+    assert.strictEqual(R.tocaLecturaAuto(Object.assign({}, base, { periodo: '2026-11', leido: '2026-12-04T14:00:00Z' })), true);
+    assert.strictEqual(R.tocaLecturaAuto(Object.assign({}, base, { periodo: '2026-10' })), false, 'meses viejos no');
+    assert.strictEqual(R.tocaLecturaAuto(Object.assign({}, base, { periodo: '2026-12', activa: false })), false);
+    assert.strictEqual(R.tocaLecturaAuto(Object.assign({}, base, { periodo: '2026-12', rol: 'asistente' })), false);
+});
+
 // Rutas del Asistente simuladas, con la forma de respuesta de api/_pyme/rutas.js + api/_estudio/sii_gateway.js
 function apiSimulada(opciones) {
     const o = Object.assign({ conClave: true, docs: null, rol: 'titular' }, opciones);
