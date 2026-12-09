@@ -65,6 +65,7 @@ document.addEventListener('DOMContentLoaded', () => {
     elements.vacationPendingAmount = document.getElementById('vacationPendingAmount');
     elements.antiquityOutput = document.getElementById('antiquityOutput');
     elements.totalVacationDaysOutput = document.getElementById('totalVacationDaysOutput');
+    elements.vacationPendingDaysOutput = document.getElementById('vacationPendingDaysOutput');
 
     // Mobile Result Bar elements
     elements.mobileResultBar = document.getElementById('mobile-result-bar');
@@ -812,13 +813,25 @@ function updateCalculations() {
             }
         }
 
+        // Días de cada fila de vacaciones: los proporcionales (desde el último aniversario) y los pendientes
+        // (años anteriores) por separado, cada uno con los días corridos que se pagan en su monto
         if (elements.totalVacationDaysOutput) {
             const fmt = new Intl.NumberFormat('es-CL', { maximumFractionDigits: 2 });
-            const vacDays = parseFloat(results.vacationIndemnity.totalCalendarDays);
-            const busDays = parseFloat(results.vacationIndemnity.totalBusinessDays);
-            elements.totalVacationDaysOutput.textContent = isNaN(vacDays) ? "Del último aniversario" :
-                `Del último aniversario: ${fmt.format(busDays)} hábiles = ${fmt.format(vacDays)} días corridos`;
-            elements.totalVacationDaysOutput.title = results.vacationIndemnity.details;
+            const vi = results.vacationIndemnity;
+            const vacDays = parseFloat(vi.totalCalendarDays);
+            const busDays = parseFloat(vi.totalBusinessDays);
+            const propBus = parseFloat(vi.proportionalDays) || 0;
+            const pendBus = parseFloat(vi.pendingDays) || 0;
+            const ratio = busDays > 0 ? propBus / busDays : 0;
+            const propCal = isNaN(vacDays) ? NaN : vacDays * ratio;
+            const pendCal = isNaN(vacDays) ? NaN : vacDays - propCal;
+            elements.totalVacationDaysOutput.textContent = isNaN(vacDays) ? "Desde el último aniversario" :
+                `Desde el último aniversario: ${fmt.format(propBus)} hábiles = ${fmt.format(propCal)} días corridos`;
+            elements.totalVacationDaysOutput.title = 'Total de vacaciones (proporcionales y pendientes): ' + vi.details;
+            if (elements.vacationPendingDaysOutput) {
+                elements.vacationPendingDaysOutput.textContent = isNaN(vacDays) || pendBus <= 0 ? "Días anteriores devengados" :
+                    `De años anteriores: ${fmt.format(pendBus)} hábiles = ${fmt.format(pendCal)} días corridos`;
+            }
         }
 
         // ============================================

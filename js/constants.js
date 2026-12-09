@@ -12,7 +12,7 @@
 const CONSTANTS = {
     // Economic Indicators (respaldo sin conexión: UF del 13-nov-2026 según el SII; la UF del día se carga en vivo)
     UF: 41322.93,
-    UTM: 72440,
+    UTM: 72802,
     IMM: 553553,
 
     // Legal Caps (Topes Imponibles)
@@ -61,16 +61,16 @@ const CONSTANTS = {
     AFC_PLAZO_FIJO_EMPLOYER: 0.03,      // 3.0% (2.8% CIC + 0.2% FCS)
     FACTOR_HORA_EXTRA_42H: 0.0083333, // Factor DT 42h: 1,5 × 28 / (30 × 168) = 1,5 / 180
 
-    // Income Tax Brackets (Impuesto Segunda Categoría) - Noviembre 2026 (Base UTM $72.440)
+    // Income Tax Brackets (Impuesto Segunda Categoría) - Diciembre 2026 (Base UTM $72.802)
     TAX_BRACKETS: [
-        { limit: 977940.00, factor: 0, rebate: 0.00 },
-        { limit: 2173200.00, factor: 0.04, rebate: 39117.60 },
-        { limit: 3622000.00, factor: 0.08, rebate: 126045.60 },
-        { limit: 5070800.00, factor: 0.135, rebate: 325255.60 },
-        { limit: 6519600.00, factor: 0.23, rebate: 806981.60 },
-        { limit: 8692800.00, factor: 0.304, rebate: 1289432.00 },
-        { limit: 22456400.00, factor: 0.35, rebate: 1689300.80 },
-        { limit: Infinity, factor: 0.4, rebate: 2812120.80 }
+        { limit: 982827.00, factor: 0, rebate: 0.00 },
+        { limit: 2184060.00, factor: 0.04, rebate: 39313.08 },
+        { limit: 3640100.00, factor: 0.08, rebate: 126675.48 },
+        { limit: 5096140.00, factor: 0.135, rebate: 326880.98 },
+        { limit: 6552180.00, factor: 0.23, rebate: 811014.28 },
+        { limit: 8736240.00, factor: 0.304, rebate: 1295875.60 },
+        { limit: 22568620.00, factor: 0.35, rebate: 1697742.64 },
+        { limit: Infinity, factor: 0.4, rebate: 2826173.64 }
     ],
 
     // Función para recalcular tramos tributarios dinámicamente si cambia la UTM

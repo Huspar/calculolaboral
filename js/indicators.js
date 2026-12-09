@@ -82,6 +82,7 @@ const IndicatorsService = {
             {"fecha": "2026-08-22", "valor": 40861.91}
         ],
         utm: [
+            {"fecha": "2026-12-01", "valor": 72802.0},
             {"fecha": "2026-11-01", "valor": 72440.0},
             {"fecha": "2026-10-01", "valor": 72151.0},
             {"fecha": "2026-09-01", "valor": 71721.0},
