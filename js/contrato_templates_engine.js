@@ -1,6 +1,6 @@
 /**
  * Motor de Generación Paramétrica de Contratos de Trabajo a la Medida (Chile 2026)
- * Cumple con: Código del Trabajo (Art. 10), Ley 21.561 (40 Horas / 42h), Ley 21.643 (Ley Karin / DS 44),
+ * Basado en: Código del Trabajo (Art. 10), Ley 21.561 (40 Horas / 42h), Ley 21.643 (Ley Karin: arts. 211-A y 154 bis CT),
  * Ley 21.220 (Teletrabajo) y Dictámenes de la Dirección del Trabajo (DT).
  * Producto Digital: $12.990 CLP (Cálculo Laboral Chile)
  */
@@ -562,8 +562,8 @@ El Trabajador desempeñará sus funciones desde su domicilio particular individu
         // 5. Cláusulas de Blindaje Pyme con Numeración Ordinal
         var clausulaLeyKarin = `
         <div class="clausula-block">
-            <h4 class="clausula-titulo">SÉPTIMO: DEL PROTOCOLO OBLIGATORIO DE PREVENCIÓN DE LA VIOLENCIA Y EL ACOSO (LEY KARIN - LEY Nº 21.643 Y D.S. Nº 44 MINTRAB)</h4>
-            <p>Las partes declaran expresamente que las relaciones laborales en la empresa deben fundarse en un trato digno, respetuoso y libre de violencia. Queda estrictamente prohibido cualquier acto que constituya acoso laboral, acoso sexual o violencia en el trabajo ejercida por terceros ajenos a la relación laboral. El Trabajador declara recibir en este acto copia íntegra del Protocolo de Prevención de la Violencia y Acoso Laboral regulado por el Decreto Supremo Nº 44 del Ministerio del Trabajo y Previsión Social. El incurrir en conductas de acoso o violencia debidamente acreditadas se considerará falta gravísima y facultará al Empleador para poner término inmediato al contrato sin derecho a indemnización alguna, de conformidad con el artículo 160 Nº 1 letras b), c) y f) del Código del Trabajo.</p>
+            <h4 class="clausula-titulo">SÉPTIMO: DEL PROTOCOLO DE PREVENCIÓN DEL ACOSO SEXUAL, LABORAL Y LA VIOLENCIA EN EL TRABAJO (LEY Nº 21.643, ARTÍCULOS 211-A Y 154 BIS DEL CÓDIGO DEL TRABAJO)</h4>
+            <p>Las partes declaran expresamente que las relaciones laborales en la empresa deben fundarse en un trato digno, respetuoso y libre de violencia. Queda estrictamente prohibido cualquier acto que constituya acoso sexual, acoso laboral o violencia en el trabajo, incluida la ejercida por terceros ajenos a la relación laboral, como clientes, proveedores o usuarios. El Trabajador declara recibir en este acto copia íntegra del protocolo de prevención del acoso sexual, laboral y la violencia en el trabajo de la empresa y del procedimiento de investigación y sanción de dichas conductas, a que se refieren los artículos 211-A y 154 bis del Código del Trabajo. El incurrir en conductas de acoso o violencia debidamente acreditadas se considerará falta gravísima y facultará al Empleador para poner término inmediato al contrato sin derecho a indemnización alguna, de conformidad con el artículo 160 Nº 1 letras b), c) y f) del Código del Trabajo.</p>
         </div>`;
 
         var clausulaConfidencialidad = datos.incluirConfidencialidad !== false ? `
@@ -795,13 +795,13 @@ El Trabajador desempeñará sus funciones desde su domicilio particular individu
                 <div class="page-break-before mt-12 pt-8 border-t-2 border-dashed border-slate-300" style="page-break-before: always;">
                     <div class="text-center mb-5">
                         <span class="text-xs font-bold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-1 rounded-full uppercase tracking-wider">
-                            Documento Anexo Obligatorio (Decreto Supremo Nº 44 Mintrab)
+                            Anexo: artículos 211-A y 154 bis del Código del Trabajo
                         </span>
                         <h3 class="text-base font-extrabold text-slate-900 mt-2 uppercase tracking-tight">
                             Constancia de Entrega y Recepción de Protocolo Ley Karin
                         </h3>
                         <p class="text-xs text-slate-500 font-mono mt-0.5">
-                            En cumplimiento de la Ley Nº 21.643 y el Decreto Supremo Nº 44 del Ministerio del Trabajo y Previsión Social
+                            En cumplimiento de la Ley Nº 21.643 y de los artículos 211-A y 154 bis del Código del Trabajo
                         </p>
                     </div>
                     <p class="text-xs leading-relaxed text-slate-700 text-justify">
@@ -811,8 +811,8 @@ El Trabajador desempeñará sus funciones desde su domicilio particular individu
                         <strong>${escapeHtml(d.empresaRazonSocial || '[Razón Social Empleador]')}</strong>, RUT Nº <strong>${escapeHtml(d.empresaRut || '[RUT]')}</strong>, un ejemplar íntegro, impreso y en soporte electrónico de los siguientes instrumentos laborales:
                     </p>
                     <ol class="list-decimal pl-6 mt-3 space-y-1.5 text-xs text-slate-800 font-semibold">
-                        <li><strong>Reglamento Interno de Orden, Higiene y Seguridad</strong> de la empresa, debidamente actualizado con las directrices de la Ley Nº 21.643 (Ley Karin).</li>
-                        <li><strong>Protocolo de Prevención de la Violencia y el Acoso en el Trabajo</strong>, elaborado de conformidad con los estándares del Decreto Supremo Nº 44 del Ministerio del Trabajo.</li>
+                        <li><strong>Reglamento Interno de Orden, Higiene y Seguridad</strong> de la empresa, actualizado con la Ley Nº 21.643 (Ley Karin), si la empresa está obligada a tenerlo.</li>
+                        <li><strong>Protocolo de Prevención del Acoso Sexual, Laboral y la Violencia en el Trabajo</strong>, elaborado conforme al artículo 211-A del Código del Trabajo.</li>
                         <li><strong>Procedimiento Formal y Canales de Denuncia, Investigación y Medidas de Resguardo</strong> vigentes para denuncias internas ante la empresa o ante la Inspección del Trabajo.</li>
                     </ol>
                     <p class="text-xs text-slate-600 mt-3 text-justify">
@@ -991,13 +991,13 @@ El Trabajador desempeñará sus funciones desde su domicilio particular individu
 
             <div style="margin-top: 20pt;">
                 <p style="text-align: center; font-size: 9pt; font-family: 'Times New Roman', serif; color: #555555; margin-bottom: 2pt;">
-                    DOCUMENTO ANEXO OBLIGATORIO (DECRETO SUPREMO Nº 44 MINTRAB)
+                    ANEXO: ARTÍCULOS 211-A Y 154 BIS DEL CÓDIGO DEL TRABAJO
                 </p>
                 <h2 style="text-align: center; font-size: 13pt; font-family: 'Times New Roman', serif; font-weight: bold; text-transform: uppercase; margin-top: 6pt; margin-bottom: 2pt;">
                     CONSTANCIA DE ENTREGA Y RECEPCIÓN DE PROTOCOLO LEY KARIN
                 </h2>
                 <p style="text-align: center; font-size: 9.5pt; font-family: 'Times New Roman', serif; color: #444444; margin-bottom: 14pt;">
-                    (En cumplimiento de la Ley Nº 21.643 y el Decreto Supremo Nº 44 del Ministerio del Trabajo y Previsión Social)
+                    (En cumplimiento de la Ley Nº 21.643 y de los artículos 211-A y 154 bis del Código del Trabajo)
                 </p>
 
                 <p style="text-align: justify; line-height: 1.45; font-size: 11pt; font-family: 'Times New Roman', serif; margin-bottom: 8pt;">
@@ -1008,10 +1008,10 @@ El Trabajador desempeñará sus funciones desde su domicilio particular individu
                 </p>
 
                 <p style="margin-left: 20pt; line-height: 1.4; font-size: 11pt; font-family: 'Times New Roman', serif; margin-bottom: 4pt;">
-                    1. <strong>Reglamento Interno de Orden, Higiene y Seguridad</strong> de la empresa, debidamente actualizado con las directrices de la Ley Nº 21.643 (Ley Karin).
+                    1. <strong>Reglamento Interno de Orden, Higiene y Seguridad</strong> de la empresa, actualizado con la Ley Nº 21.643 (Ley Karin), si la empresa está obligada a tenerlo.
                 </p>
                 <p style="margin-left: 20pt; line-height: 1.4; font-size: 11pt; font-family: 'Times New Roman', serif; margin-bottom: 4pt;">
-                    2. <strong>Protocolo de Prevención de la Violencia y el Acoso en el Trabajo</strong>, elaborado de conformidad con los estándares del Decreto Supremo Nº 44 del Ministerio del Trabajo.
+                    2. <strong>Protocolo de Prevención del Acoso Sexual, Laboral y la Violencia en el Trabajo</strong>, elaborado conforme al artículo 211-A del Código del Trabajo.
                 </p>
                 <p style="margin-left: 20pt; line-height: 1.4; font-size: 11pt; font-family: 'Times New Roman', serif; margin-bottom: 8pt;">
                     3. <strong>Procedimiento Formal y Canales de Denuncia, Investigación y Medidas de Resguardo</strong> vigentes para denuncias internas ante la empresa o ante la Inspección del Trabajo.
