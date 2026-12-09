@@ -603,7 +603,8 @@
                 h += '</fieldset><div class="form-acciones"><button type="button" class="btn btn-primario" data-rs-sii-aplicar>Marcar lo elegido</button></div>';
             }
             if (d.dia20 === true) {
-                h += '<p class="texto-ayuda rs-sii-dia20"><span class="material-icons" aria-hidden="true">event</span>Mi SII indica que tienes habilitado declarar y pagar el F29 por internet hasta el día 20. Si la fecha de esta ruta es otra, guíate por la de Mi SII.</p>';
+                h += '<p class="texto-ayuda rs-sii-dia20"><span class="material-icons" aria-hidden="true">event</span>Mi SII indica que tienes habilitado declarar y pagar el F29 por internet hasta el día 20.' +
+                    (r.respuestas.factura === 'si' ? ' Es la fecha que usa esta ruta.' : ' Esta ruta te muestra el día 12, el plazo general: declarando ese día nunca quedas fuera de plazo, y el 20 te queda de margen si se te pasa.') + '</p>';
             }
             return h;
         }
