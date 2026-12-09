@@ -12,9 +12,9 @@
             zipPath: 'Kit_Blindaje_Laboral_Pyme_2026/01_Modulo_Base_Ley_Karin_Obligatorio/01_Protocolo_Integral_Ley_Karin_DS44.docx',
             modulo: 'Módulo 1 · Ley Karin',
             rubros: ['todos', 'comercio', 'oficina', 'logistica'],
-            titulo: '01 · Protocolo Integral Ley Karin (DS 44)',
+            titulo: '01 · Protocolo Integral Ley Karin (Ley 21.643)',
             etiqueta: 'Obligatorio desde 1 trabajador · Acoso laboral, sexual y violencia',
-            resumen: 'Protocolo base de prevención, canal de denuncias ([CORREO_DENUNCIAS@EMPRESA.CL]), investigación y resguardo conforme a la Ley 21.643 y DS 44.'
+            resumen: 'Protocolo base de prevención, canal de denuncias ([CORREO_DENUNCIAS@EMPRESA.CL]), investigación y resguardo conforme a la Ley 21.643 (art. 211-A del Código del Trabajo).'
         },
         {
             id: 'doc02',
