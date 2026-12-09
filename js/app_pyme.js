@@ -4227,14 +4227,39 @@ function dibujarEquipo() {
         $('pm-liq-quitar').hidden = !reg;
         dibujarEmitirMes();
         mensaje($('pm-liq-editor-estado'), '', '');
-        if (bienvenidaMes && bienvenidaMes.id === id) mensaje($('pm-liq-editor-estado'), '', 'Agregamos a ' + bienvenidaMes.nombre + '. Revisa los días y montos de su primera liquidación, mira la vista previa y pulsa «Guardar el mes».');
+        // Primer trabajador recién agregado: arriba del formulario, el líquido ya calculado, «Guardar el mes» y la casilla de avisos
+        var primera = !!(bienvenidaMes && bienvenidaMes.id === id && !reg);
+        $('pm-liq-bienvenida').hidden = !primera;
+        if (primera) {
+            $('pm-liq-bienvenida-liquido').textContent = '…';
+            $('pm-liq-bienvenida-guardar').hidden = false;
+            $('pm-liq-bienvenida-avisos').checked = false;
+            $('pm-liq-bienvenida-avisos').disabled = !!ejemplo;
+            $('pm-liq-bienvenida-avisos').parentNode.hidden = !!ejemplo;
+            mensaje($('pm-liq-bienvenida-estado'), '', '');
+        }
         bienvenidaMes = null;
         $('pm-liq-editor').hidden = false;
         dibujarLiquidaciones();
         vistaPrevia();
         $('pm-liq-editor').scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-    function cerrarMes() { editando = null; $('pm-liq-editor').hidden = true; }
+    function cerrarMes() { editando = null; $('pm-liq-editor').hidden = true; $('pm-liq-bienvenida').hidden = true; }
+    $('pm-liq-bienvenida-guardar').addEventListener('click', function () { $('pm-liq-guardar').click(); });
+    $('pm-liq-bienvenida-ver').addEventListener('click', function (ev) { ev.preventDefault(); $('pm-liq-doc').scrollIntoView({ behavior: 'smooth', block: 'start' }); });
+    // Casilla opcional de avisos por correo (la misma preferencia de «Mi cuenta», apagada por defecto)
+    $('pm-liq-bienvenida-avisos').addEventListener('change', function () {
+        var cb = this, activo = cb.checked, est = $('pm-liq-bienvenida-estado');
+        if (ejemplo) { cb.checked = false; return; }
+        cb.disabled = true;
+        mensaje(est, '', 'Guardando…');
+        api('avisos-correo', { metodo: 'PUT', cuerpo: { activo: activo } }).then(function (r) {
+            cb.disabled = false;
+            if (sinSesion(r)) return;
+            if (!r.ok) { cb.checked = !activo; mensaje(est, 'error', r.datos.error || 'No pudimos guardar tu preferencia.'); return; }
+            mensaje(est, 'ok', activo ? 'Listo: te avisaremos a ' + estado.cuenta.email + '.' : 'Listo: no te enviaremos avisos por correo.');
+        });
+    });
 
     // «Marcar emitida» junto a «Guardar el mes»: aparece cuando el mes ya está guardado y explica qué significa
     function dibujarEmitirMes() {
@@ -4444,6 +4469,7 @@ function dibujarEquipo() {
             return '<div class="lq-aviso lq-aviso-' + a.nivel + '"><span class="material-icons" aria-hidden="true">' + icono + '</span><p>' + esc(a.texto) + '</p></div>';
         }).join('');
         $('pm-liq-imprimir').disabled = !r.res.listo;
+        if (!$('pm-liq-bienvenida').hidden) $('pm-liq-bienvenida-liquido').textContent = pesos(r.res.liquido);
     }
 
     // Costo del trabajador para la empresa: lo bruto más las cotizaciones de cargo del empleador
@@ -4516,10 +4542,21 @@ function dibujarEquipo() {
             mensaje(est, 'error', 'Este período está cerrado tributariamente por tu contador. Solicita su reapertura en «Mi Contador» antes de modificar liquidaciones.');
             return;
         }
+        // Con el recuadro de la primera liquidación a la vista, el resultado se muestra también ahí (es donde se pulsó)
+        var bienv = $('pm-liq-bienvenida').hidden ? null : $('pm-liq-bienvenida-estado');
         mensaje(est, '', 'Guardando…');
         guardarRegistro(id, editando.mes).then(function (r) {
             if (sinSesion(r)) return;
-            if (!r.ok) { mensaje(est, 'error', (r.datos.errores ? Object.keys(r.datos.errores).map(function (k) { return r.datos.errores[k]; }).join(' ') : r.datos.error) || 'No pudimos guardar.'); return; }
+            if (!r.ok) {
+                var error = (r.datos.errores ? Object.keys(r.datos.errores).map(function (k) { return r.datos.errores[k]; }).join(' ') : r.datos.error) || 'No pudimos guardar.';
+                mensaje(est, 'error', error);
+                if (bienv) mensaje(bienv, 'error', error);
+                return;
+            }
+            if (bienv) {
+                $('pm-liq-bienvenida-guardar').hidden = true;
+                mensaje(bienv, 'ok', 'Guardada. Lo que sigue: imprímela o crea un enlace (botones bajo el formulario), entrégasela a ' + editando.t.nombre + ' y márcala como emitida.');
+            }
             editando.mes = JSON.parse(JSON.stringify(r.datos.mes));
             editando.guardado = true;
             dibujarCuotasMes();

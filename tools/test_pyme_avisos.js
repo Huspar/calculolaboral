@@ -176,4 +176,30 @@ caso('Primeros pasos SII: una persona sin trabajadores recibe el aviso de su con
     assert.strictEqual((await m.avisos.correr()).enviados, 0);
 });
 
+caso('cierre del mes: del 25 en adelante avisa las liquidaciones sin emitir (aunque en el panel sea informativo), del 1 al 10 las del mes anterior, y nada si ya están emitidas', async () => {
+    const CALC = { liquido: 612345, totalHaberes: 800000, totalImponible: 720000, totalDescuentos: 187655, uf: 41130.94, utm: 72151 };
+    const m = montar();
+    m.reloj.t = Date.parse('2026-10-26T15:00:00Z');
+    const s = await m.entrar('ana@ejemplo.cl');
+    await m.datos.guardarEmpresa(s.cuenta, EMPRESA);
+    const tid = (await m.datos.crearTrabajador(s.cuenta, { nombre: 'Ana Pérez', rut: rutValido(15234567), fechaIngreso: '2022-03-15', sueldoBase: 650000, karinEntrega: '2024-08-01' })).trabajador.id;
+    await m.datos.guardarAvisosCorreo(s.cuenta, true);
+    let r = await m.avisos.correr();
+    assert.deepStrictEqual([r.revisadas, r.enviados, r.errores], [1, 1, 0]);
+    assert.ok(/Liquidaciones de octubre 2026 sin emitir/.test(m.correos[0].texto) && /Ana Pérez/.test(m.correos[0].texto), m.correos[0].texto);
+    // El 3 de noviembre (8 días después) sigue sin emitir: se recuerda como aviso del mes anterior
+    m.reloj.t = Date.parse('2026-11-03T15:00:00Z');
+    assert.strictEqual((await m.avisos.correr()).enviados, 1);
+    assert.ok(/Liquidaciones de octubre 2026 sin emitir/.test(m.correos[1].texto));
+    // Emitida: el 10 ya no hay nada que recordar
+    assert.ok((await m.datos.guardarMes(s.cuenta, tid, '2026-10', { diasTrabajados: 30, gratificacion: 'legal', calculo: CALC, emitida: '2026-11-04' })).ok);
+    m.reloj.t = Date.parse('2026-11-10T15:00:00Z');
+    const antes = m.correos.length;
+    await m.avisos.correr();
+    assert.ok(m.correos.slice(antes).every(c => !/Liquidaciones de/.test(c.texto)), 'emitidas: sin recordatorio del cierre');
+    // Del 11 al 24 no hay recordatorio del cierre
+    m.reloj.t = Date.parse('2026-11-18T15:00:00Z');
+    assert.strictEqual((await m.avisos.correr()).enviados, 0);
+});
+
 pendientes.then(() => console.log('\n' + ok + ' pruebas correctas' + (process.exitCode ? ' (hay fallas)' : '')));

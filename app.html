@@ -30,7 +30,7 @@ gtag('js', new Date());
     gtag('config', 'G-9Y03F1WB8J', Object.assign({ send_page_view: false }, esInterno ? { traffic_type: 'internal' } : {}));
 })();
 </script>
-<link rel="stylesheet" href="/assets/css/app.css?v=1.45.0">
+<link rel="stylesheet" href="/assets/css/app.css?v=1.46.0">
 <link rel="stylesheet" href="/assets/css/polish.css?v=1.0.1">
 </head>
 <body class="app-body">
@@ -783,6 +783,14 @@ gtag('js', new Date());
 <div class="editor-izq">
 <div class="panel"><div class="panel-cuerpo">
 <div class="editor-titulo"><h2 id="pm-liq-editor-titulo">Liquidación</h2><button type="button" id="pm-liq-cerrar" class="app-icono-btn" aria-label="Cerrar el editor"><span class="material-icons" aria-hidden="true">close</span></button></div>
+<div id="pm-liq-bienvenida" class="liq-bienvenida" hidden>
+<p class="liq-bienvenida-titulo">Su primera liquidación ya está calculada</p>
+<p class="liq-bienvenida-monto">Líquido a pagar: <strong id="pm-liq-bienvenida-liquido" class="mono">…</strong></p>
+<p class="lq-help">Si los días y montos de abajo están bien, guárdala: queda en tu cuenta y después la imprimes o la compartes. <a href="#pm-liq-doc" id="pm-liq-bienvenida-ver" class="lq-link">Ver el documento</a></p>
+<div class="form-acciones"><button type="button" id="pm-liq-bienvenida-guardar" class="btn btn-primario"><span class="material-icons" aria-hidden="true">save</span>Guardar el mes</button></div>
+<label class="liq-bienvenida-avisos"><input type="checkbox" id="pm-liq-bienvenida-avisos"> <span>Avísame por correo cuando toque cerrar el mes (del 25 en adelante) y cuando venza un plazo urgente o importante, como las cotizaciones. Se apaga desde «Mi cuenta» o con el enlace de cada correo.</span></label>
+<p id="pm-liq-bienvenida-estado" class="lq-estado" role="status"></p>
+</div>
 <form id="pm-liq-form" novalidate autocomplete="off">
 <div class="lq-grid">
 <div class="lq-field"><label for="pm-m-dias">Días trabajados (de 30)</label><input id="pm-m-dias" data-k="diasTrabajados" data-tipo="num" type="text" inputmode="numeric" maxlength="2" placeholder="30"></div>
@@ -1974,6 +1982,6 @@ gtag('js', new Date());
 <script src="/js/pyme_ruta_sii.js?v=1.3.1"></script>
 <script src="/js/pyme_equipo_ui.js?v=1.1.0"></script>
 <script src="/js/checkout_consent.js?v=1.6.0" defer></script>
-<script src="/js/app_pyme.js?v=1.57.0" defer></script>
+<script src="/js/app_pyme.js?v=1.58.0" defer></script>
 </body>
 </html>

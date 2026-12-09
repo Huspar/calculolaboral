@@ -2,7 +2,7 @@
  * Avisos por correo del Asistente Pyme: una vez al día (tarea programada de Vercel) revisa las cuentas que los activaron y
  * manda un correo con los avisos urgentes o importantes del Cierre del mes (los mismos de js/pyme_pendientes.js).
  *
- *  - Solo cuentas con la preferencia activa (apagada por defecto; se activa en «Mi cuenta»).
+ *  - Solo cuentas con la preferencia activa (apagada por defecto; se activa en «Mi cuenta» o en la casilla de la primera liquidación).
  *  - Un aviso no se repite antes de 7 días. Si no hay avisos nuevos, no se manda nada.
  *  - Cada correo trae un enlace firmado para darse de baja (página con confirmación, para que un revisor de enlaces del
  *    correo no la apague solo).
@@ -56,8 +56,16 @@ function crear({ almacen, datos, enviar, secreto, siteUrl, ahora, P, F }) {
                     const e = i === 0 ? est : await datos.estado(cuentaEmp);
                     if (!e.ok || !e.empresa) continue;
                     const docs = (await datos.documentos(cuentaEmp)).documentos || [];
-                    // El respaldo y los demás avisos informativos no van por correo
-                    let l = PEND.pendientes(e, { hoy, P, F, ultimoRespaldo: hoy, documentos: docs }).filter(a => a.nivel === 'urgente' || a.nivel === 'aviso');
+                    // Liquidaciones del mes que toca (del 25 a fin de mes, el actual; del 1 al 10, el anterior): con ellas
+                    // sale el recordatorio del cierre, igual que en el panel
+                    const toca = PEND.periodoLiquidacion(hoy);
+                    let liquidaciones = null;
+                    if (toca) {
+                        const rm = await datos.meses(cuentaEmp, toca.periodo);
+                        if (rm && rm.ok) liquidaciones = { periodo: toca.periodo, registros: (rm.meses || []).map(x => ({ trabajadorId: x.trabajadorId, emitida: (x.mes && x.mes.emitida) || '' })) };
+                    }
+                    // El respaldo y los demás avisos informativos no van por correo; el del cierre sí, aunque en el panel sea informativo
+                    let l = PEND.pendientes(e, { hoy, P, F, ultimoRespaldo: hoy, documentos: docs, liquidaciones }).filter(a => a.nivel === 'urgente' || a.nivel === 'aviso' || a.id === 'liquidaciones');
                     if (empresas.length > 1) l = l.map(a => Object.assign({}, a, { id: (i === 0 ? '' : emp.id + ':') + a.id, titulo: '[' + (emp.razonSocial || 'Empresa') + '] ' + a.titulo }));
                     lista = lista.concat(l);
                 }

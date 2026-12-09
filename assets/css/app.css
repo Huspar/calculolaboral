@@ -469,6 +469,14 @@ tr[aria-current="true"] .celda-nombre strong { color: var(--forest); }
 .editor-der { min-width: 0; position: sticky; top: 76px; display: grid; gap: 12px; }
 .editor-titulo { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .editor-titulo h2 { font-size: 16px; font-weight: 650; }
+.liq-bienvenida { display: grid; gap: 8px; margin-bottom: 16px; padding: 14px 16px; border-radius: 12px; background: var(--forest-50); border: 1px solid var(--forest-100); }
+.liq-bienvenida p { margin: 0; }
+.liq-bienvenida-titulo { font-weight: 650; color: var(--ink); }
+.liq-bienvenida-monto { font-size: 15px; color: var(--ink); }
+.liq-bienvenida-monto strong { font-size: 18px; }
+.liq-bienvenida .form-acciones { margin-top: 2px; }
+.liq-bienvenida-avisos { display: flex; gap: 8px; align-items: flex-start; font-size: 13.5px; color: var(--muted); cursor: pointer; }
+.liq-bienvenida-avisos input { margin-top: 3px; flex: none; width: 16px; height: 16px; accent-color: var(--forest); }
 .lq-doc-frame { background: #E9EEEC; border-radius: var(--radius); padding: 16px; overflow-x: auto; max-height: calc(100vh - 220px); overflow-y: auto; }
 .doc-pendiente h2 { font-size: 15px; font-weight: 650; color: var(--forest); }
 .doc-pendiente-sub { margin-top: 6px; font-size: 13.5px; color: var(--muted); }
