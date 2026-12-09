@@ -2,6 +2,7 @@
  * CalculoLaboral · interfaz del generador de liquidaciones de sueldo (v1.5.0)
  * Datos en localStorage (nunca se envían al servidor), vista previa en vivo, respaldo en JSON y cobro con
  * CLCheckout.buyKit('liquidacion'). El pago desbloquea por 48 h la liquidación de ese trabajador y ese mes.
+ * v1.6.0: tras una compra suelta, sugiere el pack si faltan 4 o más.
  * v1.5.0: pack 'liquidacion5' (5 créditos por $9.990): CLCheckout.buyKit('liquidacion5') firma la orden
  * y el navegador reparte los créditos, uno por trabajador y mes, dentro de las 48 horas del pago.
  * La UF y la UTM del mes se consultan a la API (liquidacion_valores.js); el resto viene de liquidacion_parametros.js.
@@ -150,6 +151,11 @@
             escribir(KEY_PAGOS, pagosTodos);
         }
         return pagosTodos[clave];
+    }
+    // Liquidaciones sueltas compradas en este navegador que siguen vigentes (las del pack quedan con la orden del pack + '-n')
+    function sueltasVigentes() {
+        var ordenesPack = Object.keys(leer(KEY_PACKS, {})), lista = pagos();
+        return Object.keys(lista).filter(function (k) { return !ordenesPack.some(function (o) { return k.indexOf(o + '-') === 0; }); }).length;
     }
     function pagoActual() {
         var t = trabajador(), rut = limpiarRut(t.rut), lista = pagos();
@@ -532,6 +538,13 @@
             estado.className = 'lq-estado lq-estado-ok';
         } else if (pk && pago) {
             estado.innerHTML += ' <strong>Te quedan ' + pk.restantes + (pk.restantes === 1 ? ' liquidación' : ' liquidaciones') + ' del pack.</strong>';
+        }
+        // Quien ya compró una suelta y sigue con otra: desde 4 más, el pack sale más barato que comprarlas por separado
+        var sug = $('lq-pack-sugerencia'), sueltas = sueltasVigentes();
+        if (sug) {
+            sug.hidden = !(!ejemplo && !pago && !pk && sueltas >= 1);
+            if (!sug.hidden) $('lq-pack-sugerencia-txt').textContent = 'Ya compraste ' + (sueltas === 1 ? 'una liquidación suelta' : sueltas + ' liquidaciones sueltas') +
+                ' en este navegador. Si te faltan 4 o más, el pack de 5 sale más barato que comprarlas por separado ($1.998 cada una).';
         }
         var packTxt = $('lq-comp-pack-txt');
         if (packTxt) packTxt.textContent = pk ? ('Quedan ' + pk.restantes + ' en tu pack') : ('Pack de 5 · ' + PRECIO_PACK);

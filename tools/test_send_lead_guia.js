@@ -65,6 +65,7 @@ function check(name, cond) {
     check('IF2 monto calculado en el correo', userFini.indexOf('4.132.000') !== -1 || userFini.indexOf('4132000') !== -1);
     check('IF3 guia de regalo incluida', userFini.indexOf('lead-magnet-finiquito.pdf') !== -1);
     check('IF4 generador 9.990 presente', userFini.indexOf('$9.990') !== -1);
+    check('IF5 carta de reserva 2.490 para el trabajador', userFini.indexOf('Carta de Reserva de Derechos ($2.490)') !== -1 && userFini.indexOf('Si eres el trabajador') !== -1);
 
     // 4. InformePDF sueldo: sin la guia del finiquito
     captured.length = 0;
