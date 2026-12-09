@@ -69,13 +69,17 @@
         // 3. Escenario HONORARIOS (Prestación de Servicios)
         // El monto acordado es el líquido en bolsillo o bruto
         // Tasa retención SII vigente en 2026: 14.5%
-        var retencionTasa = 0.145;
+        // Ley 21.133: 14,5% (2025), 15,25% (2026), 16% (2027), 17% desde 2028 (SII, boletas de honorarios)
+        var TASAS_RETENCION = { 2025: 0.145, 2026: 0.1525, 2027: 0.16, 2028: 0.17 };
+        var anioRet = Math.min(Math.max(new Date().getFullYear(), 2025), 2028);
+        var retencionTasa = TASAS_RETENCION[anioRet];
         var honorarioLiquido = resIndef.sueldoLiquido;
         var honorarioBruto = Math.round(honorarioLiquido / (1 - retencionTasa));
         var retencionPesos = honorarioBruto - honorarioLiquido;
 
         var resHonorarios = {
             montoBruto: honorarioBruto,
+            retencionTasa: retencionTasa,
             retencionSII: retencionPesos,
             montoLiquido: honorarioLiquido,
             costoEmpresaMensual: honorarioBruto, // La empresa solo desembolsa el bruto (líquido + retención F29)
@@ -155,6 +159,8 @@
                 overflow: hidden;
             }
 
+            .bloqueado-informe { display:inline-block; font-family: inherit; font-size: 10px; font-weight: 600; color: #475569; background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 6px; padding: 2px 6px; white-space: nowrap; }
+            .aviso-bloqueado-informe { padding: 10px 12px; border: 1px dashed #94a3b8; border-radius: 12px; background: #f8fafc; color: #334155; font-size: 11px; line-height: 1.5; }
             .con-marca-agua {
                 position: relative !important;
                 overflow: hidden !important;
@@ -536,6 +542,9 @@
         var ind = data.indefinido;
         var plz = data.plazo;
         var hon = data.honorarios;
+        // En la vista previa solo se ve el contrato indefinido; plazo fijo, honorarios y el análisis de riesgo son lo que se paga
+        var BLOQ = '<span class="bloqueado-informe"><span class="material-icons" style="font-size:11px;vertical-align:-1px">lock</span> En el informe</span>';
+        function v(x) { return esVistaPrevia ? BLOQ : x; }
 
         var marcaAguaClase = esVistaPrevia ? 'con-marca-agua' : '';
         var estilos = getEstilosInforme();
@@ -554,12 +563,12 @@
             <div class="watermark-informe-stamp stamp-pos-tabla">
                 <div class="stamp-head">VISTA PREVIA NO VÁLIDA PARA PRESENTAR</div>
                 <div class="stamp-sub">BORRADOR DE EVALUACIÓN PRO-FORMA • CÁLCULO LABORAL CHILE</div>
-                <div class="stamp-foot">DESBLOQUEA EL INFORME COMPLETO EN PDF PARA AUDITORÍA, BANCOS Y SOCIOS ($4.990)</div>
+                <div class="stamp-foot">EL INFORME COMPLETO EN PDF CUESTA $4.990</div>
             </div>
             <!-- Estampa 2 sobre el desglose contable -->
             <div class="watermark-informe-stamp stamp-pos-desglose">
-                <div class="stamp-head">PROHIBIDA SU REPRODUCCIÓN O COPIA</div>
-                <div class="stamp-sub">DOCUMENTO PRELIMINAR SIN VALIDEZ LEGAL NI TRIBUTARIA</div>
+                <div class="stamp-head">VISTA PREVIA</div>
+                <div class="stamp-sub">ESTIMACIÓN REFERENCIAL CON TUS DATOS</div>
                 <div class="stamp-foot">DESCARGA LA VERSIÓN DEFINITIVA TRAS EL PAGO DE $4.990 CLP</div>
             </div>
             ` : ''}
@@ -569,7 +578,7 @@
                 ${window.CLPrint ? CLPrint.header({ doctype: 'Informe ejecutivo de contratación', date: data.fecha, folio: esVistaPrevia ? 'VISTA PREVIA' : data.folio }) : ''}
                 <h1 class="clr-title">Informe Presupuesto Laboral &amp; Matriz 3 Vías</h1>
                 <p class="clr-sub">Evaluación integral de costos reales, aportes patronales obligatorios, pasivos laborales ocultos y contingencias inspectivas DT para: <strong style="color:#111827">${data.cargo}</strong>.</p>
-                <p class="clr-cite">Código del Trabajo · Ley 19.728 (AFC) · Ley 16.744 · Ley 21.561 · Fórmulas conforme a DT 2026</p>
+                <p class="clr-cite">Código del Trabajo · Ley 19.728 (AFC) · Ley 16.744 · Ley 21.561 · Fórmulas basadas en el Código del Trabajo (2026)</p>
             </div>
 
             <!-- FICHA RESUMEN DE NEGOCIACIÓN -->
@@ -624,57 +633,58 @@
                             <tr>
                                 <td class="font-semibold text-slate-700">Líquido que recibe el colaborador</td>
                                 <td class="font-mono font-bold text-slate-900 bg-forest-50/50">${formatCLP(ind.sueldoLiquido)}</td>
-                                <td class="font-mono font-bold text-slate-900">${formatCLP(plz.sueldoLiquido)}</td>
-                                <td class="font-mono font-bold text-slate-900">${formatCLP(hon.montoLiquido)}</td>
+                                <td class="font-mono font-bold text-slate-900">${v(`${formatCLP(plz.sueldoLiquido)}`)}</td>
+                                <td class="font-mono font-bold text-slate-900">${v(`${formatCLP(hon.montoLiquido)}`)}</td>
                             </tr>
                             <tr>
                                 <td class="font-semibold text-slate-700">Total Imponible Bruto / Facturado</td>
                                 <td class="font-mono text-slate-800 bg-forest-50/50">${formatCLP(ind.totalImponible)}</td>
-                                <td class="font-mono text-slate-800">${formatCLP(plz.totalImponible)}</td>
-                                <td class="font-mono text-slate-800">${formatCLP(hon.montoBruto)} <span class="text-[9.5px] text-slate-500">(Ret. 14,5%)</span></td>
+                                <td class="font-mono text-slate-800">${v(`${formatCLP(plz.totalImponible)}`)}</td>
+                                <td class="font-mono text-slate-800">${v(`${formatCLP(hon.montoBruto)} <span class="text-[9.5px] text-slate-500">(Ret. ${(hon.retencionTasa * 100).toLocaleString('es-CL')}%)</span>`)}</td>
                             </tr>
                             <tr>
                                 <td class="font-semibold text-slate-700">Aportes Patronales (cotización adicional, AFC, Mutual)</td>
                                 <td class="font-mono font-semibold text-emerald-700 bg-forest-50/50">+${formatCLP(ind.totalAportesPatronales)}</td>
-                                <td class="font-mono font-semibold text-emerald-700">+${formatCLP(plz.totalAportesPatronales)} <span class="text-[9px] text-slate-400 block">(AFC 3,0%)</span></td>
-                                <td class="font-mono text-slate-400">$0 aparente</td>
+                                <td class="font-mono font-semibold text-emerald-700">${v(`+${formatCLP(plz.totalAportesPatronales)} <span class="text-[9px] text-slate-400 block">(AFC 3,0%)</span>`)}</td>
+                                <td class="font-mono text-slate-400">${v(`$0 aparente`)}</td>
                             </tr>
                             <tr>
                                 <td class="font-semibold text-slate-700">Reserva Pasivos (Vacaciones + Finiquito)</td>
                                 <td class="font-mono font-semibold text-amber-700 bg-forest-50/50">+${formatCLP(ind.totalProvisiones)} <span class="text-[9px] text-amber-700 block">(Vac. + IAS 8,33%)</span></td>
-                                <td class="font-mono font-semibold text-amber-700">+${formatCLP(plz.totalProvisiones)} <span class="text-[9px] text-slate-400 block">(Solo Vacaciones)</span></td>
-                                <td class="font-mono text-slate-400">$0 aparente</td>
+                                <td class="font-mono font-semibold text-amber-700">${v(`+${formatCLP(plz.totalProvisiones)} <span class="text-[9px] text-slate-400 block">(Solo Vacaciones)</span>`)}</td>
+                                <td class="font-mono text-slate-400">${v(`$0 aparente`)}</td>
                             </tr>
                             <tr class="fila-destacada">
                                 <td class="font-black text-slate-900 text-xs">COSTO REAL MENSUAL EMPRESA</td>
                                 <td class="font-mono font-black text-forest-800 text-base">${formatCLP(ind.costoEmpresaTotal)}</td>
-                                <td class="font-mono font-black text-slate-900 text-sm">${formatCLP(plz.costoEmpresaTotal)}</td>
-                                <td class="font-mono font-bold text-slate-600 text-sm">${formatCLP(hon.costoEmpresaMensual)}*</td>
+                                <td class="font-mono font-black text-slate-900 text-sm">${v(`${formatCLP(plz.costoEmpresaTotal)}`)}</td>
+                                <td class="font-mono font-bold text-slate-600 text-sm">${v(`${formatCLP(hon.costoEmpresaMensual)}*`)}</td>
                             </tr>
                             <tr>
                                 <td class="font-semibold text-slate-700">Presupuesto Anual Consolidado (12m)</td>
                                 <td class="font-mono font-bold text-slate-900 bg-forest-50/50">${formatCLP(ind.costoEmpresaAnual)}</td>
-                                <td class="font-mono font-bold text-slate-900">${formatCLP(plz.costoEmpresaAnual)}</td>
-                                <td class="font-mono text-slate-700">${formatCLP(hon.costoEmpresaAnual)}</td>
+                                <td class="font-mono font-bold text-slate-900">${v(`${formatCLP(plz.costoEmpresaAnual)}`)}</td>
+                                <td class="font-mono text-slate-700">${v(`${formatCLP(hon.costoEmpresaAnual)}`)}</td>
                             </tr>
                             <tr>
                                 <td class="font-semibold text-slate-700">Factor Multiplicador sobre Líquido</td>
                                 <td class="font-mono font-bold text-forest-700 bg-forest-50/50">${ind.factorMultiplicador.toFixed(2)}x</td>
-                                <td class="font-mono font-bold text-slate-700">${plz.factorMultiplicador.toFixed(2)}x</td>
-                                <td class="font-mono text-slate-600">${hon.factorMultiplicador.toFixed(2)}x</td>
+                                <td class="font-mono font-bold text-slate-700">${v(`${plz.factorMultiplicador.toFixed(2)}x`)}</td>
+                                <td class="font-mono text-slate-600">${v(`${hon.factorMultiplicador.toFixed(2)}x`)}</td>
                             </tr>
                             <tr>
                                 <td class="font-semibold text-slate-700">Semáforo de Riesgo Inspectivo DT</td>
                                 <td class="bg-forest-50/50"><span class="tag-riesgo tag-bajo">BAJO (Estándar Legal)</span></td>
-                                <td><span class="tag-riesgo tag-medio">MEDIO (Máx 2 renovaciones)</span></td>
-                                <td><span class="tag-riesgo tag-alto">CRÍTICO (Riesgo Demanda)</span></td>
+                                <td>${v(`<span class="tag-riesgo tag-medio">MEDIO (Máx 2 renovaciones)</span>`)}</td>
+                                <td>${v(`<span class="tag-riesgo tag-alto">CRÍTICO (Riesgo Demanda)</span>`)}</td>
                             </tr>
                         </tbody>
                     </table>
                 </div>
             </div>
 
-            <!-- MATRIZ DE RIESGO: BOLETA DE HONORARIOS VS REALIDAD DT -->
+            <!-- MATRIZ DE RIESGO: BOLETA DE HONORARIOS VS REALIDAD DT (solo en el informe pagado) -->
+            ${esVistaPrevia ? `<div class="aviso-bloqueado-informe my-4"><span class="material-icons" style="font-size:14px;vertical-align:-2px">lock</span> El informe completo agrega las columnas de plazo fijo y honorarios, el semáforo de riesgo y qué pasa si una boleta de honorarios encubre un contrato de trabajo.</div>` : `
             <div class="box-alerta-riesgo my-4">
                 <div class="flex items-start gap-3">
                     <span class="badge-alerta shrink-0">ALERTA LEGAL DT</span>
@@ -687,12 +697,12 @@
                         </p>
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 sm:gap-2.5 mt-2.5 pt-2.5 border-t border-rose-200/90 text-[10px] text-rose-950 leading-snug alerta-riesgo-grid">
                             <div><strong>1. Pago Retroactivo:</strong> Todas las imposiciones adeudadas (AFP, Salud, AFC, Mutual) con reajustes e intereses acumulados.</div>
-                            <div><strong>2. Ley Bustos (Art. 162):</strong> La empresa debe pagar el sueldo íntegro de cada mes transcurrido durante el juicio laboral.</div>
-                            <div><strong>3. Multas DT:</strong> De 10 a 60 UTM ($696.000 a $4.176.000) por trabajador no escriturado según tamaño de empresa.</div>
+                            <div><strong>2. Ley Bustos (Art. 162):</strong> si al terminar la relación las cotizaciones no están pagadas, el despido no pone fin a la obligación de pagar remuneraciones hasta que se paguen.</div>
+                            <div><strong>3. Multas de la Inspección del Trabajo:</strong> por no escriturar el contrato y no cotizar, según el tamaño de la empresa.</div>
                         </div>
                     </div>
                 </div>
-            </div>
+            </div>`}
 
             <!-- DESGLOSE CONTABLE ITEMIZADO (PARA CONTADOR Y SOCIOS) -->
             <div class="my-4">
@@ -720,14 +730,14 @@
             <div class="p-3 sm:p-3.5 bg-forest-50 border border-forest-200 rounded-xl my-4 text-xs">
                 <div class="flex items-center justify-between siguiente-paso-flex">
                     <div>
-                        <span class="font-extrabold text-forest-950 block text-xs">Siguiente Paso Obligatorio: Escrituración Formal del Contrato</span>
+                        <span class="font-extrabold text-forest-950 block text-xs">Siguiente paso: escriturar el contrato</span>
                         <p class="text-[11px] text-forest-900 mt-0.5 max-w-lg">
-                            El Código del Trabajo otorga un plazo improrrogable de <strong>15 días</strong> desde la incorporación para firmar el contrato (o 5 días si dura menos de 30 días) y debe registrarse obligatoriamente en el portal Mi DT.
+                            El Código del Trabajo otorga un plazo improrrogable de <strong>15 días</strong> desde la incorporación para firmar el contrato (o 5 días si dura menos de 30 días).
                         </p>
                     </div>
                     <div class="text-right shrink-0 pl-3">
-                        <span class="text-[10px] text-slate-500 block">Herramienta legal recomendada:</span>
-                        <span class="text-xs font-bold text-forest-700">Pack Contrato Pyme Word ($12.990)</span>
+                        <span class="text-[10px] text-slate-500 block">Para escriturarlo:</span>
+                        <span class="text-xs font-bold text-forest-700">Contrato de trabajo a la medida ($12.990)</span>
                     </div>
                 </div>
             </div>
