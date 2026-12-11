@@ -101,6 +101,7 @@
                     '<label class="cl-lead__campo"><span>Nombre</span><input name="nombre" autocomplete="name" required maxlength="80"></label>' +
                     '<label class="cl-lead__campo"><span>WhatsApp o teléfono</span><input name="telefono" type="tel" inputmode="tel" autocomplete="tel" placeholder="+56 9 1234 5678" required maxlength="20"></label>' +
                     '<label class="cl-lead__campo cl-lead__campo--full"><span>¿Qué pasó?</span><select name="motivo">' + opciones + '</select></label>' +
+                    '<label class="cl-lead__campo cl-lead__campo--full"><span>Resumen de tu situación <em>(opcional)</em></span><textarea name="relato" rows="3" maxlength="1000" placeholder="Ej.: me despidieron por necesidades de la empresa y a la semana contrataron a otra persona en mi puesto."></textarea></label>' +
                     '<label class="cl-lead__campo cl-lead__campo--full"><span>Correo <em>(opcional)</em></span><input name="correo" type="email" autocomplete="email" maxlength="254"></label>' +
                 '</div>' +
                 '<input class="cl-lead__hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">' +
@@ -198,6 +199,7 @@
             var telefono = form.telefono.value.trim();
             var correo = form.correo.value.trim();
             var motivo = form.motivo.value;
+            var relato = form.relato.value.trim();
             if (!nombre) { mostrarError('Escribe tu nombre.'); form.nombre.focus(); return; }
             if (telefono.replace(/\D/g, '').length < 8) { mostrarError('Escribe un WhatsApp o teléfono válido, por ejemplo +56 9 1234 5678.'); form.telefono.focus(); return; }
             if (correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) { mostrarError('El correo no parece válido. Puedes dejarlo vacío.'); form.correo.focus(); return; }
@@ -218,6 +220,7 @@
                     tipo: 'Consulta Legal',
                     fuente: fuente,
                     detalle: detalle.slice(0, 300),
+                    relato: relato ? relato.slice(0, 1000) : undefined,
                     monto_calculado: recargoActual ? Math.round(recargoActual) : undefined,
                     website: form.website.value,
                     form_rendered_at: renderedAt

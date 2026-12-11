@@ -76,7 +76,8 @@
 .cl-lead__campo span { display: block; margin-bottom: 5px; font-size: 12.5px; font-weight: 600; color: var(--cl-ink-label); }
 .cl-lead__campo em { font-style: normal; font-weight: 400; color: var(--cl-muted-2); }
 .cl-lead__campo input,
-.cl-lead__campo select {
+.cl-lead__campo select,
+.cl-lead__campo textarea {
     width: 100%;
     min-height: 46px;
     padding: 10px 12px;
@@ -89,7 +90,8 @@
     transition: border-color .2s, box-shadow .2s;
 }
 .cl-lead__campo input:focus,
-.cl-lead__campo select:focus { outline: none; border-color: var(--cl-forest-600); box-shadow: 0 0 0 3px var(--cl-forest-50); }
+.cl-lead__campo select:focus,
+.cl-lead__campo textarea:focus { outline: none; border-color: var(--cl-forest-600); box-shadow: 0 0 0 3px var(--cl-forest-50); }
 .cl-lead__hp { position: absolute !important; left: -9999px !important; width: 1px; height: 1px; opacity: 0; }
 .cl-lead__consent { display: flex; gap: 10px; margin: 16px 0; font-size: 13px; line-height: 1.45; color: var(--cl-muted); cursor: pointer; }
 .cl-lead__consent input { width: 18px; height: 18px; flex-shrink: 0; margin-top: 1px; accent-color: var(--cl-forest); }
@@ -143,3 +145,4 @@
 .cl-lead-aviso__ir:hover { background: var(--cl-forest-hover); }
 .cl-lead-aviso__ir:focus-visible { outline: 2px solid var(--cl-forest-600); outline-offset: 3px; }
 @media print { .cl-lead-aviso { display: none !important; } }
+.cl-lead__campo textarea { min-height: 84px; resize: vertical; line-height: 1.5; }

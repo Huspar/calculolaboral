@@ -550,7 +550,7 @@
             return;
         }
 
-        const info = `Causal: ${state.causal} | Sueldo: ${formatMoney(state.sueldoImponible)} | Antigüedad: ${state.anios}a ${state.meses}m | Ley Bustos: ${state.leyBustosActiva ? 'SÍ' : 'NO'} | Tutela: ${state.tutelaActiva ? 'SÍ (' + state.remuneracionesTutela + ' rem.)' : 'NO'} | Ciudad: ${ciudad.trim() || '—'} | Nota: ${detalle}`;
+        const info = `Causal: ${state.causal} | Sueldo: ${formatMoney(state.sueldoImponible)} | Antigüedad: ${state.anios}a ${state.meses}m | Ley Bustos: ${state.leyBustosActiva ? 'SÍ' : 'NO'} | Tutela: ${state.tutelaActiva ? 'SÍ (' + state.remuneracionesTutela + ' rem.)' : 'NO'} | Ciudad: ${ciudad.trim() || '—'}`;
 
         if (btn) {
             btn.disabled = true;
@@ -566,7 +566,8 @@
                 telefono: telefono,
                 tipo: 'Demanda Despido Injustificado',
                 fuente: 'Simulador Despido Injustificado Chile',
-                detalle: info
+                detalle: info,
+                relato: detalle.trim() ? detalle.trim().slice(0, 1000) : undefined
             })
         }).then(function (res) {
             if (res.ok) {

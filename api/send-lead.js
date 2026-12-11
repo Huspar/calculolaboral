@@ -518,6 +518,8 @@ module.exports = async (req, res) => {
         const cleanFuente = escapeHtml(typeof body === 'object' && body && body.fuente ? body.fuente.trim() : 'Calculadora de Finiquito');
         const cleanDetalle = typeof body === 'object' && body && body.detalle ? escapeHtml(body.detalle.trim().slice(0, 300)) : '';
         const cleanOrigen = typeof body === 'object' && body && typeof body.origen === 'string' ? escapeHtml(body.origen.trim().slice(0, 160)) : '';
+        // Relato libre y opcional del visitante (formularios de abogado), aparte del detalle técnico
+        const cleanRelato = typeof body === 'object' && body && typeof body.relato === 'string' ? escapeHtml(body.relato.trim().slice(0, 1000)).replace(/\r?\n/g, '<br>') : '';
 
         // Notification email to JHON (with all lead details and origin source)
         const jhonSubject = `[Lead - ${htmlToText(cleanFuente)}] ${cleanName}`;
@@ -530,6 +532,7 @@ module.exports = async (req, res) => {
                 <tr><td style="padding: 6px 0; color: #475569;">Teléfono:</td><td style="padding: 6px 0; font-weight: bold; color: #0f172a;"><a href="tel:${cleanPhone}" style="color: #0f172a; text-decoration: none;">${cleanPhone || '—'}</a></td></tr>
                 <tr><td style="padding: 6px 0; color: #475569;">Monto / Estimación:</td><td style="padding: 6px 0; font-weight: bold; color: #047857;">${cleanMonto && cleanMonto !== '0' ? '$' + cleanMonto + ' CLP' : 'Consulta directa desde guía'}</td></tr>
                 ${cleanDetalle ? `<tr><td style="padding: 6px 0; color: #475569;">Detalle / Caso:</td><td style="padding: 6px 0; color: #334155; font-style: italic;">${cleanDetalle}</td></tr>` : ''}
+                ${cleanRelato ? `<tr><td style="padding: 6px 0; color: #475569; vertical-align: top;">Lo que cuenta:</td><td style="padding: 6px 0; color: #0f172a;">${cleanRelato}</td></tr>` : ''}
                 ${cleanOrigen ? `<tr><td style="padding: 6px 0; color: #475569;">Llegó desde:</td><td style="padding: 6px 0; color: #334155;">${cleanOrigen}</td></tr>` : ''}
                 <tr><td style="padding: 6px 0; color: #475569;">Tipo:</td><td style="padding: 6px 0; color: #475569;">${cleanTipo}</td></tr>
                 <tr><td style="padding: 6px 0; color: #475569;">Fecha:</td><td style="padding: 6px 0; color: #475569;">${fechaLocal}</td></tr>
