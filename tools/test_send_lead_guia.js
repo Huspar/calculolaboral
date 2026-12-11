@@ -3,10 +3,13 @@
 process.env.RESEND_API_KEY = 'test-key';
 
 const captured = [];
+let contactosFallan = false;
 global.fetch = async (url, opts) => {
     captured.push({ url: String(url), body: opts && opts.body ? String(opts.body) : '' });
+    if (contactosFallan && String(url).indexOf('/contacts') !== -1) return { ok: false, status: 401, json: async () => ({}) };
     return { ok: true, status: 200, json: async () => ({ id: 'test' }) };
 };
+const avisosAlDueno = () => captured.filter(c => c.url.indexOf('/emails') !== -1 && c.body.indexOf('[Lead - ') !== -1);
 
 const handler = require('../api/send-lead.js');
 
@@ -73,6 +76,29 @@ function check(name, cond) {
     const userSueldo = captured.filter(c => c.body.indexOf('sue@test.cl') !== -1).map(c => c.body).join('\n');
     check('IS1 respuesta ok', r.statusCode === 200 && r.jsonBody && r.jsonBody.success === true);
     check('IS2 sin guia del finiquito', userSueldo.indexOf('lead-magnet-finiquito.pdf') === -1);
+
+    // 5. Descarga de informe: se registra como contacto en el segmento y no avisa al dueño
+    captured.length = 0;
+    r = await enviar({ nombre: 'Reg Prueba', correo: 'reg@test.cl', telefono: '', tipo: 'InformePDF', producto: 'finiquito', fuente: 'Test - Informe', monto_calculado: '1000000' });
+    const alta = captured.find(c => c.url === 'https://api.resend.com/contacts');
+    check('DR1 respuesta ok', r.statusCode === 200 && r.jsonBody && r.jsonBody.success === true);
+    check('DR2 crea el contacto en el segmento de descargas', !!alta && alta.body.indexOf('reg@test.cl') !== -1 && alta.body.indexOf('0f564729-e489-4774-8d8d-272cf528258e') !== -1);
+    check('DR3 sin aviso al dueño', avisosAlDueno().length === 0);
+    check('DR4 el visitante recibe su copia', captured.some(c => c.url.indexOf('/emails') !== -1 && c.body.indexOf('"to":["reg@test.cl"]') !== -1));
+
+    // 6. Si Resend no deja registrar el contacto, vuelve el aviso de siempre
+    captured.length = 0;
+    contactosFallan = true;
+    r = await enviar({ nombre: 'Falla Prueba', correo: 'falla@test.cl', telefono: '', tipo: 'InformePDF', producto: 'finiquito', fuente: 'Test - Informe', monto_calculado: '1000000' });
+    contactosFallan = false;
+    check('DR5 respuesta ok con registro fallido', r.statusCode === 200 && r.jsonBody && r.jsonBody.success === true);
+    check('DR6 aviso al dueño como respaldo', avisosAlDueno().length === 1);
+
+    // 7. Un lead de abogado sigue avisando al dueño y no crea contactos
+    captured.length = 0;
+    r = await enviar({ nombre: 'Abog Prueba', correo: '', telefono: '+56 9 1234 5678', tipo: 'Consulta Legal', fuente: 'Test - Abogado' });
+    check('AB1 aviso al dueño', r.statusCode === 200 && avisosAlDueno().length === 1);
+    check('AB2 sin contactos', !captured.some(c => c.url.indexOf('/contacts') !== -1));
 
     console.log(fails ? ('\nTOTAL FAILS: ' + fails) : '\nTODAS LAS PRUEBAS CORRECTAS');
     process.exit(fails ? 1 : 0);

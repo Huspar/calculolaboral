@@ -32,6 +32,8 @@ const RATE_LIMIT_MAX = 10; // max requests per IP per window
 const ipBuckets = new Map(); // ip -> { count, resetAt }
 
 const MAX_BODY_BYTES = 4096;
+// Segmento de Resend «Descargas de informes» (contactos que descargaron un informe PDF)
+const SEGMENTO_DESCARGAS = '0f564729-e489-4774-8d8d-272cf528258e';
 
 const FROM_ADDRESS = 'contacto@calculolaboral.cl'; // Verified in Resend on 2026-07-01 (Cloudflare DNS)
 const FROM_NAME = 'Cálculo Laboral';
@@ -565,8 +567,41 @@ module.exports = async (req, res) => {
             return resp;
         }
 
+        // Descargas de informes PDF: no se avisan por correo (para no mezclarlas con leads de contacto);
+        // se registran como contacto de Resend en el segmento SEGMENTO_DESCARGAS. Si el registro falla,
+        // se manda el aviso de siempre para no perder el dato.
+        async function registrarDescarga() {
+            const headers = {
+                'Authorization': `Bearer ${resendApiKey}`,
+                'Content-Type': 'application/json',
+                'User-Agent': 'calculolaboral-cl/1.0',
+            };
+            try {
+                const nombre = cleanName && cleanName !== 'Lector' ? cleanName.slice(0, 100) : undefined;
+                const crear = await fetch('https://api.resend.com/contacts', {
+                    method: 'POST',
+                    headers,
+                    body: JSON.stringify({ email: cleanEmail, first_name: nombre, unsubscribed: false, segments: [{ id: SEGMENTO_DESCARGAS }] }),
+                });
+                if (crear.ok) return true;
+                // Contacto que ya existía: se agrega al segmento
+                const agregar = await fetch(`https://api.resend.com/contacts/${encodeURIComponent(cleanEmail)}/segments/${SEGMENTO_DESCARGAS}`, {
+                    method: 'POST',
+                    headers,
+                });
+                if (agregar.ok) return true;
+                console.error('Resend contacts: no se registró la descarga (status', crear.status, '/', agregar.status, ')');
+                return false;
+            } catch (e) {
+                console.error('Resend contacts: excepción al registrar la descarga');
+                return false;
+            }
+        }
+        const esDescargaInforme = cleanTipo === 'InformePDF' && hasEmail;
+        const descargaRegistrada = esDescargaInforme ? await registrarDescarga() : false;
+
         // 1. Send to JHON first (Essential: The lead is captured and must NEVER be lost)
-        const jhonResp = await sendResendEmail(
+        const jhonResp = descargaRegistrada ? { ok: true } : await sendResendEmail(
             NOTIFY_JHON,
             jhonSubject,
             jhonHtml,
