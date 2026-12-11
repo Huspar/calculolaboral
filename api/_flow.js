@@ -104,6 +104,15 @@ const PRODUCTS = {
         page: '/finiquito_calculator',
         unlock: true
     },
+    // Producto B2C para el trabajador al que no le pagan el finiquito: carta de cobro (Art. 177) y
+    // solicitud de copia de contrato, liquidaciones y cotizaciones; se arma en el navegador tras el desbloqueo
+    carta_cobro: {
+        code: 'CF',
+        amount: 1990,
+        subject: 'Carta de cobro de finiquito + solicitud de documentos (PDF)',
+        page: '/que-hacer-si-no-te-pagan-el-finiquito',
+        unlock: true
+    },
     // El desbloqueo cubre la liquidación de un trabajador y un mes; el navegador asocia la orden a ese RUT y período
     liquidacion: {
         code: 'GL',

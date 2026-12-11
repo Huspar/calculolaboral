@@ -1180,6 +1180,13 @@ body { overflow-x: hidden; }
 <div>
 <h3 class="text-slate-800 font-semibold !text-base !mt-0 !mb-1">Contacta a tu empleador por escrito</h3>
 <p class="!mb-0 !text-sm">Envía un correo electrónico o carta certificada solicitando formalmente el pago. Esto sirve como evidencia. Incluye: tu nombre, RUT, fecha de término, montos estimados y un plazo razonable (5 días).</p>
+<div id="carta-cobro" class="mt-3 p-4 rounded-xl bg-white border border-slate-200 no-print">
+<p class="!mb-1 !text-sm font-bold text-slate-900">Carta de cobro lista para enviar · $1.990</p>
+<p class="!mb-3 !text-sm text-slate-600">Con tus datos arma dos cartas en PDF: la de cobro del finiquito (Art. 177) y la que pide copia de tu contrato, tus liquidaciones y, si te despidieron, el estado de tus cotizaciones. Incluye cómo enviarlas y qué plazos siguen corriendo.</p>
+<button type="button" id="btn-carta-cobro" class="btn-yellow-pill !py-2.5 !px-5 !text-xs">Armar mis cartas · $1.990</button>
+<button type="button" id="btn-descargar-cobro" class="hidden btn-yellow-pill !py-2.5 !px-5 !text-xs">Descargar mis cartas (PDF)</button>
+<p id="carta-cobro-estado" class="hidden !mt-2 !mb-0 text-xs text-emerald-700 font-semibold"></p>
+</div>
 </div>
 </div>
 <div class="step-card flex gap-4">
@@ -1732,6 +1739,222 @@ body { overflow-x: hidden; }
             window.open('https://api.whatsapp.com/send?text=' + encodeURIComponent(texto), '_blank');
         }
     </script>
+<!-- Modal: datos para la Carta de cobro de finiquito ($1.990) -->
+<div id="cobro-form-overlay" class="hidden fixed inset-0 z-[100] bg-slate-900/60 backdrop-blur-sm overflow-y-auto p-4 no-print" role="dialog" aria-modal="true" aria-labelledby="cobro-form-titulo">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-lg mx-auto my-8 p-6 sm:p-8 space-y-3.5">
+        <div class="text-center space-y-1.5">
+            <p class="text-xs font-bold uppercase tracking-wider text-[#00382E]">Para enviar a tu empleador</p>
+            <h3 id="cobro-form-titulo" class="text-xl font-extrabold text-slate-900 tracking-tight">Carta de cobro + solicitud de documentos</h3>
+            <p class="text-sm text-slate-600 leading-relaxed">Estos datos se usan solo para armar las cartas en tu navegador.</p>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="sm:col-span-2">
+                <label for="cobro-nombre" class="block text-xs font-bold text-slate-700 mb-1">Tu nombre completo</label>
+                <input type="text" id="cobro-nombre" autocomplete="name" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#00382E] outline-none" placeholder="Ej: Valentina Morales">
+            </div>
+            <div>
+                <label for="cobro-rut" class="block text-xs font-bold text-slate-700 mb-1">Tu RUT</label>
+                <input type="text" id="cobro-rut" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#00382E] outline-none font-mono-num" placeholder="12.345.678-5">
+            </div>
+            <div>
+                <label for="cobro-ciudad" class="block text-xs font-bold text-slate-700 mb-1">Ciudad (para la fecha)</label>
+                <input type="text" id="cobro-ciudad" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#00382E] outline-none" placeholder="Santiago">
+            </div>
+            <div class="sm:col-span-2">
+                <label for="cobro-empleador" class="block text-xs font-bold text-slate-700 mb-1">Nombre o razón social del empleador</label>
+                <input type="text" id="cobro-empleador" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#00382E] outline-none" placeholder="Comercial Los Aromos SpA">
+            </div>
+            <div>
+                <label for="cobro-rut-empleador" class="block text-xs font-bold text-slate-700 mb-1">RUT del empleador <span class="font-normal text-slate-500">(opcional)</span></label>
+                <input type="text" id="cobro-rut-empleador" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#00382E] outline-none font-mono-num" placeholder="76.123.456-7">
+            </div>
+            <div>
+                <label for="cobro-termino" class="block text-xs font-bold text-slate-700 mb-1">Fecha de término del contrato</label>
+                <input type="date" id="cobro-termino" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#00382E] outline-none font-mono-num">
+            </div>
+            <div class="sm:col-span-2">
+                <label for="cobro-forma" class="block text-xs font-bold text-slate-700 mb-1">¿Cómo terminó el contrato?</label>
+                <select id="cobro-forma" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#00382E] outline-none">
+                    <option value="despido">Me despidieron</option>
+                    <option value="renuncia">Renuncié</option>
+                    <option value="mutuo">Mutuo acuerdo</option>
+                    <option value="plazo">Venció el plazo o terminó la obra</option>
+                </select>
+            </div>
+            <div>
+                <label for="cobro-monto" class="block text-xs font-bold text-slate-700 mb-1">Monto estimado <span class="font-normal text-slate-500">(opcional)</span></label>
+                <input type="text" id="cobro-monto" inputmode="numeric" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#00382E] outline-none font-mono-num" placeholder="1.250.000">
+            </div>
+            <div>
+                <label for="cobro-contacto" class="block text-xs font-bold text-slate-700 mb-1">Correo o teléfono para la respuesta <span class="font-normal text-slate-500">(opcional)</span></label>
+                <input type="text" id="cobro-contacto" class="w-full px-3.5 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:border-[#00382E] outline-none">
+            </div>
+        </div>
+        <div class="flex items-center gap-3 pt-2">
+            <button type="button" id="cobro-cancelar" class="btn-outline-pill flex-1 !py-2.5 !text-xs">Volver</button>
+            <button type="button" id="cobro-pagar" class="btn-yellow-pill flex-1 !py-2.5 !text-xs">Continuar al pago · $1.990</button>
+        </div>
+        <p class="text-xs text-slate-500 text-center leading-relaxed">Pago único con Flow. Las cartas se arman en tu navegador con tus datos y puedes volver a descargarlas durante 48 horas. Es un modelo de referencia y no constituye asesoría legal.</p>
+        <p id="cobro-form-error" class="hidden text-xs font-semibold text-rose-700 text-center"></p>
+    </div>
+</div>
+<!-- Carta de cobro de finiquito + solicitud de documentos ($1.990): compra, desbloqueo y descarga -->
+<script>
+(function () {
+    'use strict';
+    var PRODUCTO = 'carta_cobro';
+    var KEY_DATOS = 'cl_cobro_datos';
+    var FORMAS = {
+        despido: 'despido',
+        renuncia: 'renuncia voluntaria',
+        mutuo: 'mutuo acuerdo de las partes',
+        plazo: 'vencimiento del plazo convenido o término de la obra'
+    };
+
+    function $(id) { return document.getElementById(id); }
+    function leer(k, def) { try { var v = JSON.parse(localStorage.getItem(k) || 'null'); return v == null ? def : v; } catch (e) { return def; } }
+    function escribir(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } }
+    function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+    function fechaLarga(iso) {
+        if (!iso) return '';
+        var dt = new Date(iso + 'T12:00:00');
+        return isNaN(dt.getTime()) ? '' : dt.toLocaleDateString('es-CL', { year: 'numeric', month: 'long', day: 'numeric' });
+    }
+    function monto(s) {
+        var d = String(s || '').replace(/[^\d]/g, '');
+        return d ? '$' + parseInt(d, 10).toLocaleString('es-CL') : '';
+    }
+
+    function encabezado(d, fecha, referencia) {
+        var rutEmp = d.rutEmpleador ? '<p style="margin:0;">RUT: ' + esc(d.rutEmpleador) + '</p>' : '';
+        return '<p style="text-align:right; margin:0 0 18px;">' + esc(d.ciudad) + ', ' + esc(fecha) + '</p>' +
+            '<p style="margin:0 0 2px;">Señor(es)</p>' +
+            '<p style="margin:0; font-weight:700;">' + esc(d.empleador) + '</p>' + rutEmp +
+            '<p style="margin:0 0 16px;">Presente</p>' +
+            '<p style="margin:0 0 14px;"><strong>Ref.:</strong> ' + referencia + '</p>' +
+            '<p style="margin:0 0 10px;">De mi consideración:</p>';
+    }
+    function firma(d) {
+        var contacto = d.contacto ? '<p style="margin:0 0 14px;">Puede responderme a: ' + esc(d.contacto) + '.</p>' : '';
+        return contacto + '<p style="margin:0 0 8px;">Atentamente,</p>' +
+            '<p style="margin:52px 0 3px; border-top:1px solid #94a3b8; padding-top:4px; max-width:8cm;">' + esc(d.nombre) + '</p>' +
+            '<p style="margin:0;">RUT: ' + esc(d.rut) + '</p>';
+    }
+    var PIE = '<footer class="clr-foot">Modelo de referencia basado en el Código del Trabajo; no constituye asesoría legal. <span class="brand">calculolaboral.cl</span></footer>';
+    var HOJA = '<div style="max-width:17cm; margin:0 auto; padding:0.6cm 0.4cm; color:#111827; line-height:1.55; font-size:12px;">';
+
+    function cartasHtml() {
+        var d = leer(KEY_DATOS, {});
+        var fecha = new Date().toLocaleDateString('es-CL', { year: 'numeric', month: 'long', day: 'numeric' });
+        var termino = fechaLarga(d.termino);
+        var forma = FORMAS[d.forma] || FORMAS.despido;
+        var m = monto(d.monto);
+        var parrafoMonto = m ? '<p style="margin:0 0 10px;">Según mi cálculo, el monto que me corresponde asciende aproximadamente a <strong>' + esc(m) + '</strong>, sin perjuicio de lo que resulte de la liquidación final de los conceptos que procedan.</p>' : '';
+
+        var carta1 = HOJA + encabezado(d, fecha, 'Solicitud de pago del finiquito') +
+            '<p style="margin:0 0 10px;">Yo, <strong>' + esc(d.nombre) + '</strong>, cédula de identidad N.º ' + esc(d.rut) + ', presté servicios para ' + esc(d.empleador) + ' hasta el <strong>' + esc(termino) + '</strong>, fecha en que terminó mi contrato de trabajo por ' + esc(forma) + '.</p>' +
+            '<p style="margin:0 0 10px;">El artículo 177 del Código del Trabajo establece que el finiquito debe ser otorgado por el empleador y su pago puesto a disposición del trabajador dentro de diez días hábiles, contados desde la separación del trabajador. A la fecha de esta carta no he recibido el finiquito ni el pago correspondiente.</p>' +
+            parrafoMonto +
+            '<p style="margin:0 0 10px;">Por lo anterior, solicito que dentro de cinco días hábiles desde la recepción de esta carta se me otorgue el finiquito y se ponga su pago a mi disposición, indicándome el lugar, la fecha y la forma de firma, ya sea ante un ministro de fe o en el sitio electrónico de la Dirección del Trabajo.</p>' +
+            '<p style="margin:0 0 14px;">Si no recibo respuesta dentro de ese plazo, podré presentar un reclamo ante la Inspección del Trabajo.</p>' +
+            firma(d) + PIE + '</div>';
+
+        var cotizaciones = d.forma === 'despido'
+            ? '<li style="margin:0 0 6px;">El estado de pago de mis cotizaciones previsionales devengadas hasta el último día del mes anterior al término, con los comprobantes que lo justifiquen, que el empleador debe informar por escrito al despedir (artículo 162 del Código del Trabajo).</li>'
+            : '';
+        var carta2 = HOJA + encabezado(d, fecha, 'Solicitud de copia de documentos laborales') +
+            '<p style="margin:0 0 10px;">Yo, <strong>' + esc(d.nombre) + '</strong>, cédula de identidad N.º ' + esc(d.rut) + ', ex trabajador(a) de ' + esc(d.empleador) + ' hasta el ' + esc(termino) + ', solicito que me entreguen copia de los siguientes documentos:</p>' +
+            '<ul style="margin:0 0 12px; padding-left:18px;">' +
+            '<li style="margin:0 0 6px;">Mi contrato de trabajo y sus anexos. El contrato se firma en dos ejemplares, quedando uno en poder de cada parte (artículo 9 del Código del Trabajo).</li>' +
+            '<li style="margin:0 0 6px;">Mis liquidaciones de remuneraciones de los últimos doce meses, que son el comprobante del pago con indicación del monto, la forma en que se calculó y los descuentos efectuados (artículo 54 del Código del Trabajo).</li>' +
+            cotizaciones +
+            '</ul>' +
+            '<p style="margin:0 0 14px;">Solicito que me los envíen dentro de cinco días hábiles desde la recepción de esta carta, de preferencia por correo electrónico.</p>' +
+            firma(d) + PIE + '</div>';
+
+        var guia = HOJA +
+            '<p style="margin:0 0 4px; font-size:11px; font-weight:800; color:#00382E; text-transform:uppercase; letter-spacing:0.03em;">Antes de enviar</p>' +
+            '<h2 style="margin:0 0 12px; font-size:18px; color:#0f172a;">Cómo enviar las cartas y qué plazos siguen corriendo</h2>' +
+            '<p style="margin:0 0 6px; font-weight:700;">1. Envíalas de forma que quede constancia</p>' +
+            '<p style="margin:0 0 12px;">Por correo electrónico a la empresa (guarda el correo enviado) o por carta certificada (guarda el comprobante). Firma cada carta y quédate con una copia.</p>' +
+            '<p style="margin:0 0 6px; font-weight:700;">2. Estas cartas no suspenden ningún plazo</p>' +
+            '<p style="margin:0 0 6px;">Mientras esperas la respuesta, los plazos legales siguen corriendo:</p>' +
+            '<ul style="margin:0 0 12px; padding-left:18px;">' +
+            '<li style="margin:0 0 6px;"><strong>Si te despidieron y no estás de acuerdo con la causal:</strong> tienes 60 días hábiles desde la separación para demandar. Un reclamo ante la Inspección del Trabajo suspende ese plazo, pero en ningún caso se puede demandar pasados 90 días hábiles desde la separación (artículo 168).</li>' +
+            '<li style="margin:0 0 6px;"><strong>Para cobrar lo que te deben al terminar el contrato:</strong> el plazo es de 6 meses desde el término (artículo 510).</li>' +
+            '</ul>' +
+            '<p style="margin:0 0 6px; font-weight:700;">3. Si no hay respuesta</p>' +
+            '<p style="margin:0 0 12px;">Puedes presentar un reclamo en la Inspección del Trabajo o en dt.gob.cl. Es gratuito y no necesitas abogado. Lleva estas cartas, tu contrato, tus últimas liquidaciones y, si la tienes, la carta de despido.</p>' +
+            PIE + '</div>';
+
+        var salto = '<div style="page-break-before: always; break-before: page;">';
+        return guia + salto + carta1 + '</div>' + salto + carta2 + '</div>';
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        var overlay = $('cobro-form-overlay');
+        var btnAbrir = $('btn-carta-cobro');
+        var btnPagar = $('cobro-pagar');
+        var btnCancelar = $('cobro-cancelar');
+        var btnDescargar = $('btn-descargar-cobro');
+        var errEl = $('cobro-form-error');
+        var estadoEl = $('carta-cobro-estado');
+        if (!overlay || !btnAbrir || !btnPagar) return;
+        var CAMPOS = ['nombre', 'rut', 'ciudad', 'empleador', 'rutEmpleador', 'termino', 'forma', 'monto', 'contacto'];
+        var IDS = { nombre: 'cobro-nombre', rut: 'cobro-rut', ciudad: 'cobro-ciudad', empleador: 'cobro-empleador', rutEmpleador: 'cobro-rut-empleador', termino: 'cobro-termino', forma: 'cobro-forma', monto: 'cobro-monto', contacto: 'cobro-contacto' };
+
+        function error(msg) { errEl.textContent = msg; errEl.classList.toggle('hidden', !msg); }
+        function abrir() {
+            var d = leer(KEY_DATOS, {});
+            CAMPOS.forEach(function (k) { if (d[k]) $(IDS[k]).value = d[k]; });
+            error('');
+            overlay.classList.remove('hidden');
+            $('cobro-nombre').focus();
+        }
+        function cerrar() { overlay.classList.add('hidden'); btnAbrir.focus(); }
+        btnAbrir.addEventListener('click', abrir);
+        btnCancelar.addEventListener('click', cerrar);
+        overlay.addEventListener('click', function (e) { if (e.target === overlay) cerrar(); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !overlay.classList.contains('hidden')) cerrar(); });
+
+        function validar(d) {
+            if (d.nombre.length < 3) return 'Escribe tu nombre completo como aparecerá en las cartas.';
+            if (!/^[\d.]{7,}-?[\dkK]?$/.test(d.rut.replace(/\s/g, ''))) return 'Escribe tu RUT con el formato 12.345.678-5.';
+            if (!d.ciudad) return 'Escribe tu ciudad (para la fecha de las cartas).';
+            if (d.empleador.length < 2) return 'Escribe el nombre o la razón social de tu empleador.';
+            if (!d.termino) return 'Indica la fecha de término de tu contrato.';
+            return null;
+        }
+
+        btnPagar.addEventListener('click', function () {
+            var d = {};
+            CAMPOS.forEach(function (k) { d[k] = $(IDS[k]).value.trim(); });
+            var msg = validar(d);
+            if (msg) { error(msg); return; }
+            escribir(KEY_DATOS, d);
+            overlay.classList.add('hidden');
+            if (!window.CLCheckout) { window.alert('No pudimos iniciar el pago. Recarga la página e intenta de nuevo.'); return; }
+            window.CLCheckout.buyKit(PRODUCTO, { nombre: d.nombre.slice(0, 80) }, { askEmail: true });
+        });
+
+        function activarDescarga() {
+            btnDescargar.classList.remove('hidden');
+            btnAbrir.classList.add('hidden');
+            estadoEl.textContent = 'Compra confirmada: descarga tus cartas desde este navegador durante 48 horas.';
+            estadoEl.classList.remove('hidden');
+            var caja = $('carta-cobro');
+            if (caja) caja.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+        btnDescargar.addEventListener('click', function () {
+            if (window.CLPrint) window.CLPrint.imprimir({ html: cartasHtml(), css: 'body { background: #ffffff; }' });
+        });
+        if (window.CLCheckout) {
+            window.CLCheckout.unlockFromUrl(PRODUCTO).then(function (u) { if (u) activarDescarga(); });
+        }
+    });
+})();
+</script>
+<script src="/js/checkout_consent.js?v=1.7.0" defer></script>
     <script src="/js/origen.js?v=1.1.0" defer></script>
     <script src="/js/motion.js?v=1.0.0" defer></script>
     <script src="/js/lead_abogado.js?v=1.3.0" defer></script>
