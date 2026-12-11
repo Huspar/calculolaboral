@@ -315,6 +315,17 @@
             elHeroCifra.textContent = formatMoney(res.totalSentencia);
         }
 
+        // Aviso para el trabajador que entra en modo empleador (el formulario de abogado está en modo trabajador)
+        const aviso = document.getElementById('aviso-abogado-sim');
+        if (aviso) {
+            const mostrarAviso = state.mode === 'empleador' && res.montoRecargoJudicial > 0;
+            aviso.hidden = !mostrarAviso;
+            if (mostrarAviso) {
+                aviso.querySelector('.cl-lead-aviso__texto').textContent = '¿Te despidieron a ti? Si el despido es declarado injustificado, el juez ordena pagar la indemnización por años de servicio con un recargo del ' + res.porcentajeRecargo + '%.';
+                aviso.querySelector('.cl-lead-aviso__monto strong').textContent = formatMoney(res.montoRecargoJudicial);
+            }
+        }
+
         if (state.mode === 'empleador') {
             if (ctaEmpleador) ctaEmpleador.classList.remove('hidden');
             if (ctaTrabajador) ctaTrabajador.classList.add('hidden');
@@ -347,6 +358,19 @@
                 btnModoTrab.className = 'product-tab active';
                 btnModoEmp.className = 'product-tab';
                 calculate();
+            });
+        }
+
+        // Aviso: pasa a modo trabajador y lleva al formulario de abogado
+        const avisoIr = document.querySelector('#aviso-abogado-sim .cl-lead-aviso__ir');
+        if (avisoIr && btnModoTrab) {
+            avisoIr.addEventListener('click', function () {
+                if (typeof gtag === 'function') gtag('event', 'lead_abogado_aviso', { fuente: 'Simulador Despido Injustificado Chile' });
+                btnModoTrab.click();
+                const bloque = document.getElementById('cta-bloque-trabajador');
+                if (bloque) bloque.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                const nombre = document.getElementById('sim-lead-nombre');
+                if (nombre) nombre.focus({ preventScroll: true });
             });
         }
 
