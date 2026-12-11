@@ -110,3 +110,36 @@
     .cl-lead__abrir, .cl-lead__enviar { transition: none; }
 }
 @media print { .cl-lead { display: none !important; } }
+
+/* Aviso corto junto al resultado de la calculadora (data-aviso) */
+.cl-lead-aviso {
+    margin-top: 16px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: var(--cl-amber-soft);
+    border: 1px solid var(--cl-rule);
+    border-left: 4px solid var(--cl-amber);
+    font-family: var(--cl-font-sans);
+}
+.cl-lead-aviso[hidden],
+.cl-lead-aviso__monto[hidden] { display: none; }
+.cl-lead-aviso__texto { margin: 0 0 12px; font-size: 13px; line-height: 1.5; color: var(--cl-amber-ink); }
+.cl-lead-aviso__monto { margin: -6px 0 12px; font-size: 13px; color: var(--cl-amber-ink); }
+.cl-lead-aviso__monto strong { font-family: var(--cl-font-mono); font-size: 18px; font-weight: 700; color: var(--cl-amber-ink-strong); }
+.cl-lead-aviso__ir {
+    width: 100%;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--cl-forest);
+    color: var(--cl-on-dark) !important;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color .2s;
+}
+.cl-lead-aviso__ir:hover { background: var(--cl-forest-hover); }
+.cl-lead-aviso__ir:focus-visible { outline: 2px solid var(--cl-forest-600); outline-offset: 3px; }
+@media print { .cl-lead-aviso { display: none !important; } }

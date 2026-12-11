@@ -5,6 +5,8 @@
  *   data-variante    161 | 160 | impago | injustificado
  *   data-monto-anos  (opcional) selector del monto de años de servicio para personalizar el recargo
  *   data-causal      (opcional) selector del <select> de causal; oculta el bloque si la causal no es despido
+ *   data-aviso       (opcional) selector de un contenedor junto al resultado donde se muestra un aviso
+ *                    corto con el recargo estimado y un botón que lleva al formulario
  * Envía a /api/send-lead (tipo "Consulta Legal": basta WhatsApp, correo opcional).
  */
 (function () {
@@ -15,13 +17,15 @@
             titulo: '¿Tu carta de despido fue genérica? Podrías recibir un 30% más',
             texto: 'Si te despidieron por necesidades de la empresa sin una justificación concreta, el juez puede ordenar un recargo del 30% sobre tus años de servicio y la devolución del descuento AFC.',
             recargo: 0.3,
-            motivo: 'Despido Art. 161 (Necesidades de la empresa)'
+            motivo: 'Despido Art. 161 (Necesidades de la empresa)',
+            aviso: '¿Te despidieron por necesidades de la empresa? Si la carta no justifica la causal, el juez puede ordenar un recargo del 30% sobre los años de servicio.'
         },
         '160': {
             titulo: '¿Te despidieron por Art. 160 sin pruebas claras?',
             texto: 'Si la falta grave no se acredita en juicio, el juez ordena pagar las indemnizaciones completas con un recargo del 80% sobre los años de servicio, o del 100% si se invocaron los números 1, 5 o 6 del Art. 160 y el despido carece de motivo plausible.',
             recargo: 0.8,
-            motivo: 'Despido sin indemnización Art. 160'
+            motivo: 'Despido sin indemnización Art. 160',
+            aviso: '¿Te despidieron por falta grave? Si no se acredita en juicio, el juez ordena pagar la indemnización por años de servicio con un recargo de al menos 80%.'
         },
         impago: {
             titulo: '¿Pasaron 10 días hábiles y no te pagan el finiquito?',
@@ -125,12 +129,32 @@
         // Personalización: recargo estimado sobre el monto de años de servicio calculado en la página
         var fuenteMonto = root.getAttribute('data-monto-anos') ? document.querySelector(root.getAttribute('data-monto-anos')) : null;
         var causalSel = root.getAttribute('data-causal') ? document.querySelector(root.getAttribute('data-causal')) : null;
+        var aviso = root.getAttribute('data-aviso') ? document.querySelector(root.getAttribute('data-aviso')) : null;
+        var avisoTexto = null;
+        var avisoMonto = null;
+        var avisoMontoP = null;
+        if (aviso) {
+            aviso.classList.add('cl-lead-aviso');
+            aviso.innerHTML =
+                '<p class="cl-lead-aviso__texto"></p>' +
+                '<p class="cl-lead-aviso__monto">Con tu cálculo: aprox. <strong></strong> adicionales</p>' +
+                '<button type="button" class="cl-lead-aviso__ir">Revisar mi caso con un abogado</button>';
+            avisoTexto = aviso.querySelector('.cl-lead-aviso__texto');
+            avisoMonto = aviso.querySelector('.cl-lead-aviso__monto strong');
+            avisoMontoP = aviso.querySelector('.cl-lead-aviso__monto');
+            aviso.hidden = true;
+            aviso.querySelector('.cl-lead-aviso__ir').addEventListener('click', function () {
+                track('lead_abogado_aviso', { fuente: fuente });
+                root.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                if (!abrir.hidden) abrir.click();
+            });
+        }
 
         function actualizar() {
             var causal = causalSel ? causalSel.value : variante;
             var aplica = !causalSel || CAUSALES_DESPIDO[causal];
             root.hidden = !aplica;
-            if (!aplica) return;
+            if (!aplica) { if (aviso) aviso.hidden = true; return; }
             var vv = VARIANTES[causal] || v;
             root.querySelector('.cl-lead__titulo').textContent = vv.titulo;
             root.querySelector('.cl-lead__texto').textContent = vv.texto;
@@ -143,6 +167,16 @@
                 montoEl.hidden = false;
             } else {
                 montoEl.hidden = true;
+            }
+            if (aviso) {
+                // En el Art. 160 la calculadora deja los años de servicio en $0: el aviso sale sin monto
+                var mostrar = !!vv.aviso && ok.hidden && (recargoActual > 0 || causal === '160');
+                aviso.hidden = !mostrar;
+                if (mostrar) {
+                    avisoTexto.textContent = vv.aviso;
+                    avisoMonto.textContent = clp(recargoActual);
+                    avisoMontoP.hidden = !(recargoActual > 0);
+                }
             }
         }
         form.querySelector('select[name="motivo"]').addEventListener('change', function () { form.dataset.motivoTocado = '1'; });
@@ -198,6 +232,7 @@
                 ok.innerHTML = '<strong>Listo, ' + esc(nombre.split(' ')[0]) + '.</strong> Recibimos tus datos. Los revisaremos e intentaremos derivar tu caso a un abogado laboralista independiente, que podría contactarte al ' + esc(telefono) + '. No podemos asegurar un plazo de respuesta ni que tu caso sea aceptado.';
                 ok.hidden = false;
                 ok.focus();
+                if (aviso) aviso.hidden = true;
                 track('generate_lead', { fuente: fuente, tipo: 'abogado', value: 15000, currency: 'CLP' });
             }).catch(function (err) {
                 mostrarError((err && err.message ? err.message : 'No pudimos enviar tu solicitud.') + ' Intenta de nuevo o escríbenos a contacto@calculolaboral.cl.');
