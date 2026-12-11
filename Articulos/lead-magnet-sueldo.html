@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Cómo leer tu liquidación de sueldo — Guía práctica 2026</title>
+<meta name="robots" content="noindex">
+<!-- Guía 02 de regalo del correo de sueldo líquido (10-dic-2026). Fuente del PDF lead-magnet-sueldo.pdf:
+     se imprime en A4 con Chrome (Playwright, format A4, sin márgenes). Artículos verificados en BCN el 10-dic-2026.
+     Valores de diciembre 2026: UTM $72.802 (13,5 UTM = $982.827), IMM $553.553, AFP Modelo 10,58%. -->
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+    theme: {
+        extend: {
+            fontFamily: {
+                sans: ['Geist', 'system-ui', 'sans-serif'],
+                mono: ['Geist Mono', 'Consolas', 'monospace'],
+            },
+            colors: {
+                forest: { 50: '#eef6f3', 100: '#d5e9e2', 600: '#0b5c4b', 700: '#00473a', 800: '#00382E' },
+                amber: { 50: '#fff8e6', 100: '#ffefc2', 400: '#FFB703', 800: '#5b4300' },
+            }
+        }
+    }
+}
+</script>
+<style>
+@font-face { font-family: 'Geist'; src: url('fonts/Geist-Regular.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: block; }
+@font-face { font-family: 'Geist'; src: url('fonts/Geist-Medium.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: block; }
+@font-face { font-family: 'Geist'; src: url('fonts/Geist-SemiBold.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: block; }
+@font-face { font-family: 'Geist'; src: url('fonts/Geist-Bold.woff2') format('woff2'); font-weight: 700; font-style: normal; font-display: block; }
+@font-face { font-family: 'Geist'; src: url('fonts/Geist-Black.woff2') format('woff2'); font-weight: 800 900; font-style: normal; font-display: block; }
+    @page { size: A4; margin: 0; }
+    @media print {
+        body { -webkit-print-color-adjust: exact; print-color-adjust: exact; background: white; }
+        .page-break { page-break-after: always; }
+    }
+    body { font-family: 'Geist', system-ui, sans-serif; color: #0f172a; }
+    .page {
+        width: 210mm;
+        height: 297mm;
+        padding: 18mm 18mm 20mm 18mm;
+        margin: 0 auto;
+        background: white;
+        position: relative;
+        overflow: hidden;
+        box-sizing: border-box;
+    }
+    .page + .page { margin-top: 8mm; }
+    @media print { .page + .page { margin-top: 0; } }
+    .num-pill {
+        width: 34px; height: 34px;
+        background: #00382E; color: #FFB703;
+        border-radius: 9999px;
+        display: inline-flex; align-items: center; justify-content: center;
+        font-weight: 800; font-size: 16px;
+        flex-shrink: 0;
+    }
+    .footer-mark {
+        position: absolute; bottom: 10mm; left: 18mm; right: 18mm;
+        font-size: 10px; color: #94a3b8;
+        display: flex; justify-content: space-between; align-items: center;
+        border-top: 1px solid #e2e8f0; padding-top: 6px;
+    }
+    .liq-row { display: flex; justify-content: space-between; align-items: baseline; padding: 7px 0; border-bottom: 1px solid #eef2f1; font-size: 13.5px; }
+    .liq-row:last-child { border-bottom: none; }
+    .liq-row .v { font-family: 'Geist Mono', Consolas, monospace; font-weight: 600; }
+    .box { border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px 18px; break-inside: avoid; }
+    .mono { font-family: 'Geist Mono', Consolas, monospace; }
+</style>
+</head>
+<body class="bg-slate-100">
+
+<!-- ============== PORTADA ============== -->
+<div class="page" style="background:#F8FAF9;">
+    <div class="flex items-center justify-between mb-10">
+        <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background-color:#00382E;">
+                <svg class="w-5 h-5" style="color:#FFB703;" viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"><path d="M30 84h40M38 79h24"></path><path d="M50 22v57"></path><path d="M50 14l-2 4h4l-2-4v8"></path><path d="M18 36c10-9 22-12 32-12s22 3 32 12"></path><path d="M18 36l-8 18h16Z"></path><path d="M10 54c0 3 3.5 5 8 5s8-2 8-5"></path><path d="M82 36l-8 18h16Z"></path><path d="M74 54c0 3 3.5 5 8 5s8-2 8-5"></path><path d="M41 43.5a10 10 0 1 0 0 20h6"></path><path d="M58 43.5v20h10"></path></svg>
+            </div>
+            <span class="font-bold text-lg tracking-tight text-slate-900">Cálculo<span style="color:#00382E;">Laboral</span></span>
+        </div>
+        <span class="text-xs font-semibold text-slate-500 tracking-widest uppercase">Guía 02</span>
+    </div>
+
+    <div class="mt-4">
+        <p class="font-semibold text-xs tracking-widest uppercase mb-3 inline-block px-3 py-1.5 rounded-full" style="color:#00382E; background:#eef6f3; border:1px solid #d5e9e2;">Guía práctica · Chile 2026</p>
+        <h1 class="text-5xl font-extrabold text-slate-900 leading-[1.02] tracking-tight mb-4">Cómo leer tu<br>liquidación de sueldo</h1>
+        <p class="text-lg text-slate-600 leading-snug max-w-md">Revisa en 10 minutos si te están pagando bien: qué es cada línea, qué te pueden descontar y qué hacer si algo no cuadra.</p>
+    </div>
+
+    <!-- Ejemplo de liquidación -->
+    <div class="mt-8 bg-white rounded-2xl border border-slate-200 p-5" style="max-width: 150mm;">
+        <div class="flex items-baseline justify-between mb-2">
+            <p class="text-xs font-bold text-slate-500 uppercase tracking-wider">Ejemplo · diciembre 2026</p>
+            <p class="text-xs text-slate-500">Contrato indefinido · AFP Modelo · Fonasa</p>
+        </div>
+        <div class="liq-row"><span>Sueldo base</span><span class="v">$800.000</span></div>
+        <div class="liq-row"><span>Gratificación (25%)</span><span class="v">$200.000</span></div>
+        <div class="liq-row"><span class="font-semibold">Total imponible</span><span class="v">$1.000.000</span></div>
+        <div class="liq-row text-slate-600"><span>AFP Modelo (10,58%)</span><span class="v">−$105.800</span></div>
+        <div class="liq-row text-slate-600"><span>Salud Fonasa (7%)</span><span class="v">−$70.000</span></div>
+        <div class="liq-row text-slate-600"><span>Seguro de cesantía (0,6%)</span><span class="v">−$6.000</span></div>
+        <div class="liq-row text-slate-600"><span>Impuesto único (base $818.200, exenta)</span><span class="v">$0</span></div>
+        <div class="liq-row"><span>Colación y movilización (no imponibles)</span><span class="v">+$70.000</span></div>
+        <div class="flex justify-between items-baseline mt-3 pt-3" style="border-top:2px solid #00382E;">
+            <span class="font-bold text-slate-900">Sueldo líquido</span>
+            <span class="text-3xl font-extrabold mono" style="color:#00382E;">$888.200</span>
+        </div>
+    </div>
+
+    <div style="position:absolute; bottom:24mm; left:18mm; right:18mm;">
+        <p class="text-xs text-slate-600 mb-3">Lectura: 8 minutos · 6 páginas · Basado en el Código del Trabajo</p>
+        <div class="footer-mark" style="position:static; border-top:1px solid #cbd5e1; padding-top:8px;">
+            <span>calculolaboral.cl</span>
+            <span>Página 1</span>
+        </div>
+    </div>
+</div>
+<div class="page-break"></div>
+
+<!-- ============== PÁGINA 2: LAS TRES PARTES ============== -->
+<div class="page">
+    <h2 class="text-3xl font-bold text-slate-900 tracking-tight mb-2">Las tres partes de tu liquidación</h2>
+    <p class="text-slate-600 mb-7">Toda liquidación, sea del software que sea, se ordena igual. Si entiendes estas tres partes, entiendes tu sueldo.</p>
+
+    <div class="space-y-5">
+        <div class="flex gap-4 items-start">
+            <div class="num-pill">1</div>
+            <div>
+                <h3 class="font-bold text-slate-900 text-lg">Haberes imponibles</h3>
+                <p class="text-slate-600 leading-relaxed">Todo lo que te pagan por tu trabajo: sueldo base, gratificación, horas extras, bonos y comisiones. Sobre este total se calculan la AFP, la salud y el seguro de cesantía. Mientras más alto es, más cotizas para tu pensión.</p>
+            </div>
+        </div>
+        <div class="flex gap-4 items-start">
+            <div class="num-pill">2</div>
+            <div>
+                <h3 class="font-bold text-slate-900 text-lg">Haberes no imponibles</h3>
+                <p class="text-slate-600 leading-relaxed">Movilización, colación, pérdida de caja, desgaste de herramientas, viáticos y asignación familiar. No son remuneración (Art. 41 del Código del Trabajo), así que no pagan AFP, salud ni impuesto. Deben corresponder a un gasto real y ser montos razonables: si una parte grande de tu sueldo aparece como «colación», tu cotización y tu futura pensión quedan más bajas.</p>
+            </div>
+        </div>
+        <div class="flex gap-4 items-start">
+            <div class="num-pill">3</div>
+            <div>
+                <h3 class="font-bold text-slate-900 text-lg">Descuentos</h3>
+                <p class="text-slate-600 leading-relaxed">Los <strong>obligatorios</strong> (AFP, salud, seguro de cesantía e impuesto) los descuenta el empleador por ley. Los <strong>voluntarios</strong> (préstamos, anticipos, ahorro, cuotas) solo con tu acuerdo por escrito. En la página 4 están los límites.</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-9 p-5 rounded-xl" style="background:#fff8e6; border:1px solid #ffefc2;">
+        <p class="text-sm text-slate-800"><strong>Tienes derecho a tu liquidación.</strong> Junto con el pago, el empleador debe entregarte un comprobante con el monto pagado, cómo se calculó y los descuentos hechos (Art. 54 del Código del Trabajo). Si no te la entregan, pídela por escrito.</p>
+    </div>
+
+    <div class="footer-mark"><span>calculolaboral.cl</span><span>Página 2</span></div>
+</div>
+<div class="page-break"></div>
+
+<!-- ============== PÁGINA 3: DESCUENTOS OBLIGATORIOS ============== -->
+<div class="page">
+    <h2 class="text-3xl font-bold text-slate-900 tracking-tight mb-2">Los descuentos obligatorios, uno por uno</h2>
+    <p class="text-slate-600 mb-6">Se calculan sobre el total imponible. Con un imponible de $1.000.000 quedan así:</p>
+
+    <div class="space-y-4">
+        <div class="box">
+            <div class="flex justify-between items-baseline">
+                <h3 class="font-bold text-slate-900">AFP</h3>
+                <span class="mono font-semibold">10% + comisión</span>
+            </div>
+            <p class="text-sm text-slate-600 mt-1">El 10% va a tu cuenta individual; la comisión depende de tu AFP. En diciembre de 2026 el total va de 10,46% (Uno) a 11,45% (Provida). Con AFP Modelo: $105.800.</p>
+        </div>
+        <div class="box">
+            <div class="flex justify-between items-baseline">
+                <h3 class="font-bold text-slate-900">Salud</h3>
+                <span class="mono font-semibold">7% o tu plan</span>
+            </div>
+            <p class="text-sm text-slate-600 mt-1">En Fonasa es el 7%: $70.000. En Isapre es el 7% o el valor de tu plan si cuesta más; la diferencia es un descuento que tú pactaste con la Isapre.</p>
+        </div>
+        <div class="box">
+            <div class="flex justify-between items-baseline">
+                <h3 class="font-bold text-slate-900">Seguro de cesantía</h3>
+                <span class="mono font-semibold">0,6% o 0%</span>
+            </div>
+            <p class="text-sm text-slate-600 mt-1">Con contrato indefinido pagas 0,6% ($6.000). Con contrato a plazo fijo o por obra no pagas nada: el aporte completo lo hace el empleador.</p>
+        </div>
+        <div class="box">
+            <div class="flex justify-between items-baseline">
+                <h3 class="font-bold text-slate-900">Impuesto único de segunda categoría</h3>
+                <span class="mono font-semibold">desde 13,5 UTM</span>
+            </div>
+            <p class="text-sm text-slate-600 mt-1">Se calcula sobre lo que queda después de restar AFP, salud y cesantía. Si esa base es menor a 13,5 UTM (<span class="mono">$982.827</span> en diciembre de 2026) no pagas impuesto. En el ejemplo la base es <span class="mono">$818.200</span>, así que el impuesto es $0. El tramo cambia cada mes con la UTM.</p>
+        </div>
+    </div>
+
+    <div class="mt-6 p-4 rounded-xl bg-slate-50 border border-slate-200">
+        <p class="text-sm text-slate-700"><strong>Duda frecuente:</strong> el aporte adicional del empleador de la reforma de pensiones, el seguro de invalidez (SIS) y el seguro de accidentes del trabajo los paga el empleador. No deben aparecer como descuento en tu liquidación.</p>
+    </div>
+
+    <div class="footer-mark"><span>calculolaboral.cl</span><span>Página 3</span></div>
+</div>
+<div class="page-break"></div>
+
+<!-- ============== PÁGINA 4: ERRORES ============== -->
+<div class="page">
+    <h2 class="text-3xl font-bold text-slate-900 tracking-tight mb-2">7 errores que vale la pena revisar</h2>
+    <p class="text-slate-600 mb-5">Ten a mano tu contrato y tus últimas tres liquidaciones.</p>
+
+    <div class="space-y-3.5">
+        <div class="flex gap-3 items-start"><div class="num-pill">1</div><div><h3 class="font-bold text-slate-900">Gratificación ausente o mal calculada</h3><p class="text-sm text-slate-600 leading-relaxed">Si tu empleador paga el 25% de tu sueldo, tiene un tope de 4,75 ingresos mínimos al año (Art. 50): hoy, unos <span class="mono">$219.000</span> al mes. Revisa que aparezca y que coincida con tu contrato.</p></div></div>
+        <div class="flex gap-3 items-start"><div class="num-pill">2</div><div><h3 class="font-bold text-slate-900">Horas extras sin recargo</h3><p class="text-sm text-slate-600 leading-relaxed">Se pagan con un recargo del 50% sobre el valor de la hora ordinaria y junto con el sueldo del mismo período (Art. 32). Compara las horas de tu registro de asistencia con las pagadas.</p></div></div>
+        <div class="flex gap-3 items-start"><div class="num-pill">3</div><div><h3 class="font-bold text-slate-900">Bonos como no imponibles</h3><p class="text-sm text-slate-600 leading-relaxed">Un bono por desempeño o por metas es remuneración y debe cotizar. Si aparece entre los no imponibles, cotizas menos y tu pensión baja.</p></div></div>
+        <div class="flex gap-3 items-start"><div class="num-pill">4</div><div><h3 class="font-bold text-slate-900">Descuentos que no firmaste o que pasan el límite</h3><p class="text-sm text-slate-600 leading-relaxed">Los descuentos voluntarios necesitan tu acuerdo escrito y no pueden pasar del 15% de tu remuneración total; los créditos de vivienda o educación pagados por el empleador, hasta el 30%. Todos los descuentos juntos no pueden pasar del 45% (Art. 58). Tampoco te pueden descontar arriendo, uso de herramientas, prestaciones en especie ni multas que no estén en el reglamento interno.</p></div></div>
+        <div class="flex gap-3 items-start"><div class="num-pill">5</div><div><h3 class="font-bold text-slate-900">Días de licencia médica</h3><p class="text-sm text-slate-600 leading-relaxed">Los días con licencia no los paga el empleador: los cubre el subsidio de Fonasa o de tu Isapre. Revisa que los días descontados coincidan con los de la licencia.</p></div></div>
+        <div class="flex gap-3 items-start"><div class="num-pill">6</div><div><h3 class="font-bold text-slate-900">Seguro de cesantía con contrato a plazo fijo</h3><p class="text-sm text-slate-600 leading-relaxed">Si tu contrato es a plazo fijo o por obra y te descuentan el 0,6%, es un error.</p></div></div>
+        <div class="flex gap-3 items-start"><div class="num-pill">7</div><div><h3 class="font-bold text-slate-900">Cotizaciones descontadas pero no pagadas</h3><p class="text-sm text-slate-600 leading-relaxed">Que la liquidación muestre el descuento no significa que se haya pagado. Revisa cada cierto tiempo el certificado de cotizaciones en el sitio de tu AFP y de la AFC.</p></div></div>
+    </div>
+
+    <div class="footer-mark"><span>calculolaboral.cl</span><span>Página 4</span></div>
+</div>
+<div class="page-break"></div>
+
+<!-- ============== PÁGINA 5: QUÉ HACER ============== -->
+<div class="page">
+    <h2 class="text-3xl font-bold text-slate-900 tracking-tight mb-2">Qué hacer si encuentras un error</h2>
+    <p class="text-slate-600 mb-7">La mayoría de los errores se corrigen con una conversación y un correo. Si no, hay un camino claro.</p>
+
+    <div class="space-y-5">
+        <div class="flex gap-4 items-start"><div class="num-pill">1</div><div><h3 class="font-bold text-slate-900 text-lg">Pide la corrección por escrito</h3><p class="text-slate-600 leading-relaxed">Escríbele a tu jefatura o a Recursos Humanos indicando el mes, la línea que no cuadra y lo que esperabas recibir. Un correo sirve: deja registro de la fecha.</p></div></div>
+        <div class="flex gap-4 items-start"><div class="num-pill">2</div><div><h3 class="font-bold text-slate-900 text-lg">Guarda tus documentos</h3><p class="text-slate-600 leading-relaxed">Contrato, anexos, liquidaciones, registro de asistencia y certificados de cotizaciones. Son tu prueba si el tema escala.</p></div></div>
+        <div class="flex gap-4 items-start"><div class="num-pill">3</div><div><h3 class="font-bold text-slate-900 text-lg">Reclama en la Inspección del Trabajo</h3><p class="text-slate-600 leading-relaxed">Si no lo corrigen, puedes presentar un reclamo ante la Inspección del Trabajo, en línea en dt.gob.cl o en una oficina. Es gratis y no necesitas abogado.</p></div></div>
+        <div class="flex gap-4 items-start"><div class="num-pill">4</div><div><h3 class="font-bold text-slate-900 text-lg">No dejes pasar los plazos</h3><p class="text-slate-600 leading-relaxed">Los derechos laborales prescriben en dos años desde que se debieron pagar. Si ya terminó tu contrato, el plazo para reclamar es de seis meses desde el término de los servicios (Art. 510).</p></div></div>
+    </div>
+
+    <div class="mt-9 p-5 rounded-xl" style="background:#fff1f2; border:1px solid #fecdd3;">
+        <p class="text-sm" style="color:#9f1239;"><strong>Si no te pagan las cotizaciones</strong> y luego te despiden, el despido puede no producir efecto hasta que el empleador las pague (Art. 162). En ese caso conviene revisar tu situación con un abogado o en la Inspección.</p>
+    </div>
+
+    <div class="footer-mark"><span>calculolaboral.cl</span><span>Página 5</span></div>
+</div>
+<div class="page-break"></div>
+
+<!-- ============== PÁGINA 6: CIERRE ============== -->
+<div class="page">
+    <h2 class="text-3xl font-bold text-slate-900 tracking-tight mb-3">Ahora, con tus números.</h2>
+    <p class="text-slate-600 leading-relaxed mb-8 max-w-xl">El ejemplo es solo una referencia. Lo útil es repetir el ejercicio con tu propia liquidación.</p>
+
+    <div class="space-y-4 mb-10">
+        <a href="https://calculolaboral.cl/sueldo_liquido?utm_source=guia-sueldo&amp;utm_medium=pdf" class="block p-5 rounded-xl border border-slate-200">
+            <div class="flex items-center gap-4">
+                <div class="num-pill">1</div>
+                <div><h3 class="font-bold text-slate-900">Calcula tu sueldo líquido con tus datos</h3><p class="text-sm text-slate-600">Ingresa tu sueldo, tu AFP, tu salud y tu tipo de contrato y compara el resultado con tu liquidación real.</p></div>
+            </div>
+        </a>
+        <a href="https://calculolaboral.cl/calculadora-horas-extras?utm_source=guia-sueldo&amp;utm_medium=pdf" class="block p-5 rounded-xl border border-slate-200">
+            <div class="flex items-center gap-4">
+                <div class="num-pill">2</div>
+                <div><h3 class="font-bold text-slate-900">Revisa tus horas extras</h3><p class="text-sm text-slate-600">Calcula cuánto te corresponde por cada hora extra con el recargo del 50% y la jornada de 42 horas.</p></div>
+            </div>
+        </a>
+        <a href="https://calculolaboral.cl/generador-liquidacion-sueldo?utm_source=guia-sueldo&amp;utm_medium=pdf" class="block p-5 rounded-xl border border-slate-200">
+            <div class="flex items-center gap-4">
+                <div class="num-pill">3</div>
+                <div><h3 class="font-bold text-slate-900">¿Necesitas emitir una liquidación?</h3><p class="text-sm text-slate-600">El Generador de Liquidación de Sueldo ($2.990) arma el documento en PDF con haberes y descuentos, listo para imprimir.</p></div>
+            </div>
+        </a>
+    </div>
+
+    <div class="border-t border-slate-200 pt-6">
+        <h3 class="font-bold text-slate-900 text-sm uppercase tracking-wider mb-3">Sobre esta guía</h3>
+        <p class="text-xs text-slate-500 leading-relaxed">Cálculo Laboral (calculolaboral.cl) es una plataforma chilena de calculadoras laborales independientes, sin afiliación con la Dirección del Trabajo, AFPs ni Isapres. Esta guía es referencial y está basada en el Código del Trabajo; los valores son de diciembre de 2026 (UTM $72.802, ingreso mínimo $553.553). No constituye asesoría legal. Para tu caso particular, consulta en la Inspección del Trabajo o con un abogado laboral.</p>
+        <p class="text-xs text-slate-500 mt-3">© 2026 Cálculo Laboral · Santiago, Chile</p>
+    </div>
+
+    <div class="footer-mark"><span>calculolaboral.cl</span><span>Página 6</span></div>
+</div>
+
+</body>
+</html>

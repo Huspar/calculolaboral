@@ -471,7 +471,12 @@ module.exports = async (req, res) => {
                     ${esSueldo ? '¿Dónde recibirás tu sueldo?' : '¿Dónde recibirás tu pago?'} Abre una Cuenta Corriente Itaú 100% online, con mantención mensual $0. Requisitos de Itaú: mayor de 21 años, 6 meses de antigüedad laboral y renta líquida mensual desde $800.000. Sujeto a evaluación de antecedentes comerciales.<br>
                     <a href="https://calculolaboral.cl/itau-correo" style="color: #00382E; font-weight: bold;">Ver la cuenta corriente</a>${esSueldo ? '' : ' · ¿Necesitas liquidez mientras esperas el pago? <a href="https://calculolaboral.cl/abakos-emergencias" style="color: #00382E; font-weight: 600;">Simula con Abakos</a>'}
                 </div>`;
-            const regaloGuia = esSueldo ? '' : `
+            const regaloGuia = esSueldo ? `
+                <div style="background: #e8f0ee; border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px 16px; margin: 0 0 16px;">
+                    <p style="margin: 0 0 8px; font-size: 13px;"><strong>📘 De regalo: la guía «Cómo leer tu liquidación de sueldo» (gratis)</strong></p>
+                    <p style="margin: 0 0 10px; font-size: 12.5px; color: #334155;">Qué es cada línea de tu liquidación, qué te pueden descontar y 7 errores que vale la pena revisar, con qué hacer si encuentras uno.</p>
+                    <p style="margin: 0;"><a href="https://calculolaboral.cl/Articulos/lead-magnet-sueldo.pdf" style="background: #00382E; color: #ffffff !important; padding: 10px 20px; border-radius: 8px; text-decoration: none; font-weight: bold; display: inline-block; font-size: 13px;">Descargar la guía (PDF)</a></p>
+                </div>` : `
                 <div style="background: #e8f0ee; border: 1px solid #cbd5e1; border-radius: 8px; padding: 14px 16px; margin: 0 0 16px;">
                     <p style="margin: 0 0 8px; font-size: 13px;"><strong>📘 De regalo: la guía «Qué hago con mi finiquito» (gratis)</strong></p>
                     <p style="margin: 0 0 10px; font-size: 12.5px; color: #334155;">Qué hacer con el dinero: 3 escenarios comparados y un plan de 90 días para que la plata no se evapore mientras encuentras tu próximo trabajo.</p>

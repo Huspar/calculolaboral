@@ -76,6 +76,8 @@ function check(name, cond) {
     const userSueldo = captured.filter(c => c.body.indexOf('sue@test.cl') !== -1).map(c => c.body).join('\n');
     check('IS1 respuesta ok', r.statusCode === 200 && r.jsonBody && r.jsonBody.success === true);
     check('IS2 sin guia del finiquito', userSueldo.indexOf('lead-magnet-finiquito.pdf') === -1);
+    check('IS3 guia de sueldo de regalo', userSueldo.indexOf('lead-magnet-sueldo.pdf') !== -1);
+    check('IF6 finiquito sin guia de sueldo', userFini.indexOf('lead-magnet-sueldo.pdf') === -1);
 
     // 4b. Correo del informe de finiquito: plazos, abogado según causal y menos enlaces
     const correoInforme = async (extra) => {
