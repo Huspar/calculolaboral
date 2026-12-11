@@ -1080,17 +1080,17 @@ window.addEventListener('load', function () {
                                 </div>
                                 <div class="grid grid-cols-2 gap-2">
                                     <div>
-                                        <label for="sim-lead-correo" class="sr-only">Correo electrónico</label>
-                                        <input type="email" id="sim-lead-correo" placeholder="Correo electrónico" aria-label="Correo electrónico" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#00382E]">
+                                        <label for="sim-lead-correo" class="sr-only">Correo electrónico (opcional)</label>
+                                        <input type="email" id="sim-lead-correo" placeholder="Correo (opcional)" aria-label="Correo electrónico (opcional)" autocomplete="email" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#00382E]">
                                     </div>
                                     <div>
                                         <label for="sim-lead-telefono" class="sr-only">WhatsApp (+569...)</label>
-                                        <input type="tel" id="sim-lead-telefono" placeholder="WhatsApp (+569...)" aria-label="WhatsApp (+569...)" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#00382E]">
+                                        <input type="tel" id="sim-lead-telefono" placeholder="WhatsApp (+569...)" aria-label="WhatsApp (+569...)" autocomplete="tel" inputmode="tel" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#00382E]">
                                     </div>
                                 </div>
                                 <div>
-                                    <label for="sim-lead-ciudad" class="sr-only">Ciudad o Comuna</label>
-                                    <input type="text" id="sim-lead-ciudad" placeholder="Ciudad o Comuna" aria-label="Ciudad o Comuna" required class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#00382E]">
+                                    <label for="sim-lead-ciudad" class="sr-only">Ciudad o comuna (opcional)</label>
+                                    <input type="text" id="sim-lead-ciudad" placeholder="Ciudad o comuna (opcional)" aria-label="Ciudad o comuna (opcional)" class="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs text-slate-800 focus:outline-none focus:ring-1 focus:ring-[#00382E]">
                                 </div>
                                 <div>
                                     <label for="sim-lead-detalle" class="sr-only">¿Qué ocurrió en tu despido?</label>
@@ -1429,7 +1429,7 @@ window.addEventListener('load', function () {
     <!-- Scripts -->
     <script src="/js/constants.js?v=2.3.0"></script>
     <script src="/js/indicators.js?v=2.11.0"></script>
-    <script src="/js/simulador_despido.js?v=2.10.0"></script>
+    <script src="/js/simulador_despido.js?v=2.11.0"></script>
     <script>
         // Tope de 90 UF para la indemnización por años de servicio (Art. 172 inc. final), UF último día del mes anterior
         function topeIAS90UF() {

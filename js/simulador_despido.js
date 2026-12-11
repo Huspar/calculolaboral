@@ -540,8 +540,17 @@
             alert('Debes autorizar el tratamiento de datos para conectar con un abogado.');
             return;
         }
+        // Basta el WhatsApp; correo y ciudad son opcionales (el servidor acepta este tipo solo con teléfono)
+        if (telefono.replace(/\D/g, '').length < 8) {
+            alert('Escribe un WhatsApp o teléfono válido, por ejemplo +56 9 1234 5678.');
+            return;
+        }
+        if (correo.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim())) {
+            alert('El correo no parece válido. Puedes dejarlo vacío.');
+            return;
+        }
 
-        const info = `Causal: ${state.causal} | Sueldo: ${formatMoney(state.sueldoImponible)} | Antigüedad: ${state.anios}a ${state.meses}m | Ley Bustos: ${state.leyBustosActiva ? 'SÍ' : 'NO'} | Tutela: ${state.tutelaActiva ? 'SÍ (' + state.remuneracionesTutela + ' rem.)' : 'NO'} | Ciudad: ${ciudad} | Nota: ${detalle}`;
+        const info = `Causal: ${state.causal} | Sueldo: ${formatMoney(state.sueldoImponible)} | Antigüedad: ${state.anios}a ${state.meses}m | Ley Bustos: ${state.leyBustosActiva ? 'SÍ' : 'NO'} | Tutela: ${state.tutelaActiva ? 'SÍ (' + state.remuneracionesTutela + ' rem.)' : 'NO'} | Ciudad: ${ciudad.trim() || '—'} | Nota: ${detalle}`;
 
         if (btn) {
             btn.disabled = true;
@@ -553,7 +562,7 @@
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
                 nombre: nombre,
-                correo: correo,
+                correo: correo.trim(),
                 telefono: telefono,
                 tipo: 'Demanda Despido Injustificado',
                 fuente: 'Simulador Despido Injustificado Chile',
