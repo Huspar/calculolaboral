@@ -35,7 +35,7 @@
         },
         horas: {
             titulo: '¿Te deben horas extras?',
-            texto: 'Las horas extras se pagan con un recargo de al menos 50% sobre el sueldo convenido (Art. 32). Puedes cobrar las adeudadas de los últimos 2 años; si tu contrato ya terminó, tienes 6 meses desde el término para demandar (Art. 510).',
+            texto: 'Las horas extras se pagan con un recargo de al menos 50% sobre el sueldo convenido (Art. 32). El derecho a cobrarlas prescribe en 6 meses desde la fecha en que debieron pagarse (Art. 510), así que conviene no esperar.',
             recargo: 0,
             motivo: 'Horas extras impagas'
         },
