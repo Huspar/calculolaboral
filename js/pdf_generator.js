@@ -139,14 +139,14 @@
             '<div class="cl-pdfmail__box">' +
             '<button type="button" class="cl-pdfmail__x" aria-label="Cerrar">&times;</button>' +
             '<h2 id="cl-pdfmail-t">Tu informe en PDF está listo</h2>' +
-            '<p>Si quieres, te enviamos una copia del resultado a tu correo para tenerla a mano. También puedes descargarlo sin dejar tus datos.</p>' +
+            '<p>Si quieres, te enviamos una copia del resultado a tu correo, junto con guías y novedades laborales. También puedes descargarlo sin dejar tus datos.</p>' +
             '<form novalidate>' +
             '<label for="cl-pdfmail-n">Nombre (opcional)</label>' +
             '<input type="text" id="cl-pdfmail-n" name="nombre" autocomplete="given-name" maxlength="80">' +
             '<label for="cl-pdfmail-e">Correo</label>' +
             '<input type="email" id="cl-pdfmail-e" name="correo" autocomplete="email" inputmode="email" placeholder="tucorreo@ejemplo.cl">' +
             '<div class="cl-pdfmail__hp" aria-hidden="true"><label>No completar<input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>' +
-            '<div class="cl-pdfmail__chk"><input type="checkbox" id="cl-pdfmail-c" name="consentimiento"><label for="cl-pdfmail-c">Acepto la <a href="/privacidad" target="_blank" rel="noopener">política de privacidad</a> y recibir esta copia por correo.</label></div>' +
+            '<div class="cl-pdfmail__chk"><input type="checkbox" id="cl-pdfmail-c" name="consentimiento"><label for="cl-pdfmail-c">Acepto la <a href="/privacidad" target="_blank" rel="noopener">política de privacidad</a> y recibir esta copia y otros correos de Cálculo Laboral con guías, plazos y novedades laborales. Puedo darme de baja cuando quiera.</label></div>' +
             '<p class="cl-pdfmail__err" role="alert" hidden></p>' +
             '<button type="submit" class="cl-pdfmail__go" style="color:#ffffff !important;">Descargar y enviarme una copia</button>' +
             '<button type="button" class="cl-pdfmail__skip">Descargar sin correo</button>' +
@@ -185,7 +185,7 @@
             err.hidden = true;
             var correo = form.correo.value.trim();
             if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(correo)) return mostrarError('Ingresa un correo válido o elige descargar sin correo.');
-            if (!form.consentimiento.checked) return mostrarError('Marca la casilla para recibir la copia en tu correo.');
+            if (!form.consentimiento.checked) return mostrarError('Marca la casilla para recibir la copia y las novedades en tu correo, o elige descargar sin correo.');
             enviando = true;
             go.disabled = true;
             fetch('/api/send-lead', {
@@ -201,6 +201,8 @@
                     monto_calculado: montoActual(calculatorType),
                     // Causal del finiquito (161, 160, 159_2...): el correo suma la revisión con abogado en 161 y 160
                     causal: calculatorType === 'finiquito' && document.getElementById('cause') ? document.getElementById('cause').value : undefined,
+                    // Aceptó la casilla que incluye guías y novedades (texto del 10-dic-2026)
+                    novedades: true,
                     website: form.website.value,
                     form_rendered_at: renderedAt
                 })

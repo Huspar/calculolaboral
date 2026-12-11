@@ -106,6 +106,22 @@ function check(name, cond) {
     check('DR2 crea el contacto en el segmento de descargas', !!alta && alta.body.indexOf('reg@test.cl') !== -1 && alta.body.indexOf('0f564729-e489-4774-8d8d-272cf528258e') !== -1);
     check('DR3 sin aviso al dueño', avisosAlDueno().length === 0);
     check('DR4 el visitante recibe su copia', captured.some(c => c.url.indexOf('/emails') !== -1 && c.body.indexOf('"to":["reg@test.cl"]') !== -1));
+    const SEG_NOV = '38921587-b0ad-4374-8121-608b99adcfd4';
+    const copiaSin = captured.filter(c => c.url.indexOf('/emails') !== -1 && c.body.indexOf('"to":["reg@test.cl"]') !== -1).map(c => c.body).join(' ');
+    check('NV1 sin la casilla nueva: no entra a novedades', alta.body.indexOf(SEG_NOV) === -1);
+    check('NV2 sin la casilla nueva: el pie promete no escribir más', copiaSin.indexOf('No te enviaremos otros mensajes') !== -1);
+
+    // 5b. Con la casilla nueva (novedades: true): entra a ambos segmentos y el pie explica la baja
+    captured.length = 0;
+    await enviar({ nombre: 'Nov Prueba', correo: 'nov@test.cl', telefono: '', tipo: 'InformePDF', producto: 'finiquito', fuente: 'Test - Informe', monto_calculado: '1000000', novedades: true });
+    const altaNov = captured.find(c => c.url === 'https://api.resend.com/contacts');
+    const copiaNov = captured.filter(c => c.url.indexOf('/emails') !== -1 && c.body.indexOf('"to":["nov@test.cl"]') !== -1).map(c => c.body).join(' ');
+    check('NV3 con la casilla: segmento de descargas y de novedades', !!altaNov && altaNov.body.indexOf(SEG_NOV) !== -1 && altaNov.body.indexOf('0f564729-e489-4774-8d8d-272cf528258e') !== -1);
+    check('NV4 con la casilla: el pie explica cómo darse de baja', copiaNov.indexOf('«baja»') !== -1 && copiaNov.indexOf('No te enviaremos otros mensajes') === -1);
+    captured.length = 0;
+    await enviar({ nombre: 'Nov Str', correo: 'nov2@test.cl', telefono: '', tipo: 'InformePDF', producto: 'finiquito', fuente: 'Test', monto_calculado: '1', novedades: 'true' });
+    const altaStr = captured.find(c => c.url === 'https://api.resend.com/contacts');
+    check('NV5 novedades como texto no cuenta', !!altaStr && altaStr.body.indexOf(SEG_NOV) === -1);
 
     // 6. Si Resend no deja registrar el contacto, vuelve el aviso de siempre
     captured.length = 0;

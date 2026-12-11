@@ -34,6 +34,9 @@ const ipBuckets = new Map(); // ip -> { count, resetAt }
 const MAX_BODY_BYTES = 4096;
 // Segmento de Resend «Descargas de informes» (contactos que descargaron un informe PDF)
 const SEGMENTO_DESCARGAS = '0f564729-e489-4774-8d8d-272cf528258e';
+// Segmento «Novedades (con permiso)»: solo quienes marcaron la casilla que incluye guías y novedades
+// (desde el 10-dic-2026). Las descargas anteriores aceptaron solo la copia: no están aquí.
+const SEGMENTO_NOVEDADES = '38921587-b0ad-4374-8121-608b99adcfd4';
 
 const FROM_ADDRESS = 'contacto@calculolaboral.cl'; // Verified in Resend on 2026-07-01 (Cloudflare DNS)
 const FROM_NAME = 'Cálculo Laboral';
@@ -255,6 +258,8 @@ module.exports = async (req, res) => {
         const cleanPhone = sanitizePhone(telefono);
         const cleanMonto = sanitizeMonto(monto_calculado);
         const cleanTipo = sanitizeTipo(tipo);
+        // Casilla del informe PDF que incluye guías y novedades (solo cuenta si llega exactamente true)
+        const aceptaNovedades = cleanTipo === 'InformePDF' && body.novedades === true;
         const phoneDigits = cleanPhone.replace(/\D/g, '');
         const emailOptional = TIPO_ABOGADO.has(cleanTipo) && phoneDigits.length >= 8;
         const hasEmail = cleanEmail.length > 0;
@@ -482,7 +487,9 @@ module.exports = async (req, res) => {
                 <ul style="margin: 0 0 16px; padding-left: 20px; font-size: 13px; color: #334155;">${siguiente}</ul>
                 ${regaloGuia}
                 ${anuncioHtml}
-                <p style="margin: 12px 0 0; font-size: 12px; color: #475569;">Recibes este correo porque pediste una copia del cálculo en calculolaboral.cl. No te enviaremos otros mensajes por este motivo.</p>
+                <p style="margin: 12px 0 0; font-size: 12px; color: #475569;">${aceptaNovedades
+                    ? 'Recibes este correo porque pediste una copia del cálculo en calculolaboral.cl y aceptaste recibir guías y novedades laborales de Cálculo Laboral. Para darte de baja, responde a este correo con la palabra «baja»; cada envío también traerá su enlace para hacerlo.'
+                    : 'Recibes este correo porque pediste una copia del cálculo en calculolaboral.cl. No te enviaremos otros mensajes por este motivo.'}</p>
             `;
             userHtml = buildEmailHtml({ title: esSueldo ? 'Tu cálculo de sueldo líquido' : 'Tu cálculo de finiquito', intro: userIntro, body: userBody });
             userText = buildEmailText({ intro: userIntro, body: userBody });
@@ -596,19 +603,26 @@ module.exports = async (req, res) => {
             };
             try {
                 const nombre = cleanName && cleanName !== 'Lector' ? cleanName.slice(0, 100) : undefined;
+                const segmentos = aceptaNovedades ? [SEGMENTO_DESCARGAS, SEGMENTO_NOVEDADES] : [SEGMENTO_DESCARGAS];
                 const crear = await fetch('https://api.resend.com/contacts', {
                     method: 'POST',
                     headers,
-                    body: JSON.stringify({ email: cleanEmail, first_name: nombre, unsubscribed: false, segments: [{ id: SEGMENTO_DESCARGAS }] }),
+                    body: JSON.stringify({ email: cleanEmail, first_name: nombre, unsubscribed: false, segments: segmentos.map(id => ({ id })) }),
                 });
                 if (crear.ok) return true;
-                // Contacto que ya existía: se agrega al segmento
-                const agregar = await fetch(`https://api.resend.com/contacts/${encodeURIComponent(cleanEmail)}/segments/${SEGMENTO_DESCARGAS}`, {
-                    method: 'POST',
-                    headers,
-                });
-                if (agregar.ok) return true;
-                console.error('Resend contacts: no se registró la descarga (status', crear.status, '/', agregar.status, ')');
+                // Contacto que ya existía: se agrega a cada segmento
+                let agregados = 0;
+                let ultimoStatus = 0;
+                for (const id of segmentos) {
+                    const agregar = await fetch(`https://api.resend.com/contacts/${encodeURIComponent(cleanEmail)}/segments/${id}`, {
+                        method: 'POST',
+                        headers,
+                    });
+                    ultimoStatus = agregar.status;
+                    if (agregar.ok) agregados++;
+                }
+                if (agregados > 0) return true;
+                console.error('Resend contacts: no se registró la descarga (status', crear.status, '/', ultimoStatus, ')');
                 return false;
             } catch (e) {
                 console.error('Resend contacts: excepción al registrar la descarga');
