@@ -199,6 +199,8 @@
                     fuente: 'Informe PDF (' + nombreProducto + ')',
                     detalle: 'Descarga del informe PDF · ' + nombreProducto,
                     monto_calculado: montoActual(calculatorType),
+                    // Causal del finiquito (161, 160, 159_2...): el correo suma la revisión con abogado en 161 y 160
+                    causal: calculatorType === 'finiquito' && document.getElementById('cause') ? document.getElementById('cause').value : undefined,
                     website: form.website.value,
                     form_rendered_at: renderedAt
                 })

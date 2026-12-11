@@ -77,6 +77,27 @@ function check(name, cond) {
     check('IS1 respuesta ok', r.statusCode === 200 && r.jsonBody && r.jsonBody.success === true);
     check('IS2 sin guia del finiquito', userSueldo.indexOf('lead-magnet-finiquito.pdf') === -1);
 
+    // 4b. Correo del informe de finiquito: plazos, abogado según causal y menos enlaces
+    const correoInforme = async (extra) => {
+        captured.length = 0;
+        await enviar(Object.assign({ nombre: 'Causal Prueba', correo: 'cau@test.cl', telefono: '', tipo: 'InformePDF', producto: 'finiquito', fuente: 'Test - Informe', monto_calculado: '2000000' }, extra));
+        return captured.filter(c => c.url.indexOf('/emails') !== -1 && c.body.indexOf('"to":["cau@test.cl"]') !== -1).map(c => c.body).join(' ');
+    };
+    let ci = await correoInforme({ causal: '161' });
+    check('IC1 plazos de pago y de reclamo', ci.indexOf('10 días hábiles') !== -1 && ci.indexOf('60 días hábiles') !== -1);
+    check('IC2 abogado en Art. 161 con recargo del 30%', ci.indexOf('#revision-caso') !== -1 && ci.indexOf('recargo del 30%') !== -1);
+    check('IC3 sin pack de cartas en el correo del trabajador', ci.indexOf('pack-cartas-despido-chile') === -1);
+    ci = await correoInforme({ causal: '160' });
+    check('IC4 abogado en Art. 160 con recargo de al menos 80%', ci.indexOf('#revision-caso') !== -1 && ci.indexOf('al menos 80%') !== -1);
+    ci = await correoInforme({ causal: '159_2' });
+    check('IC5 sin abogado en renuncia, con plazos', ci.indexOf('#revision-caso') === -1 && ci.indexOf('10 días hábiles') !== -1);
+    ci = await correoInforme({});
+    check('IC6 sin causal: sin abogado', ci.indexOf('#revision-caso') === -1);
+    captured.length = 0;
+    await enviar({ nombre: 'Sueldo Dos', correo: 'su2@test.cl', telefono: '', tipo: 'InformePDF', producto: 'sueldo_liquido', fuente: 'Test', monto_calculado: '700000', causal: '161' });
+    const cs = captured.filter(c => c.url.indexOf('/emails') !== -1 && c.body.indexOf('"to":["su2@test.cl"]') !== -1).map(c => c.body).join(' ');
+    check('IC7 sueldo: sin plazos ni abogado', cs.indexOf('60 días hábiles') === -1 && cs.indexOf('#revision-caso') === -1);
+
     // 5. Descarga de informe: se registra como contacto en el segmento y no avisa al dueño
     captured.length = 0;
     r = await enviar({ nombre: 'Reg Prueba', correo: 'reg@test.cl', telefono: '', tipo: 'InformePDF', producto: 'finiquito', fuente: 'Test - Informe', monto_calculado: '1000000' });

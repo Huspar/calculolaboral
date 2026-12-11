@@ -436,9 +436,25 @@ module.exports = async (req, res) => {
                    <li><a href="https://calculolaboral.cl/liquidacion-de-sueldo" style="color: #00382E; font-weight: 600;">Tu liquidación de sueldo, rubro por rubro</a>, para comparar cada descuento con tu liquidación real.</li>
                    <li><a href="https://calculolaboral.cl/calculadora-horas-extras" style="color: #00382E; font-weight: 600;">Calculadora de horas extras</a>, si trabajas más de tu jornada.</li>`
                 : `<li><strong>Si eres el trabajador:</strong> <a href="https://calculolaboral.cl/finiquito_calculator?utm_source=informe-finiquito&amp;utm_medium=email#pdf-section" style="color: #00382E; font-weight: 600;">Informe + Carta de Reserva de Derechos ($2.490)</a>: un PDF con tu cálculo y el texto para firmar el finiquito con reserva de derechos (art. 177 del Código del Trabajo), si no estás de acuerdo con la causal o con algún monto. Se arma en la calculadora con los mismos datos que usaste.</li>
-                   <li><strong>Si eres el empleador:</strong> <a href="https://calculolaboral.cl/generador-finiquito-chile?utm_source=informe-finiquito&amp;utm_medium=email" style="color: #00382E; font-weight: 600;">Generador de Finiquito para Notaría ($9.990)</a>: borrador completo para revisar o llevar a firma ante ministro de fe.</li>
-                   <li><a href="https://calculolaboral.cl/pack-cartas-despido-chile" style="color: #00382E; font-weight: 600;">Pack de Cartas de Despido ($9.990)</a>, si necesitas redactar el aviso de término de contrato.</li>
-                   <li><a href="https://calculolaboral.cl/finiquito-por-renuncia-voluntaria" style="color: #00382E; font-weight: 600;">Finiquito por renuncia voluntaria</a> y <a href="https://calculolaboral.cl/que-hacer-si-no-te-pagan-el-finiquito" style="color: #00382E; font-weight: 600;">qué hacer si no te pagan el finiquito</a>.</li>`;
+                   <li><strong>Si eres el empleador:</strong> <a href="https://calculolaboral.cl/generador-finiquito-chile?utm_source=informe-finiquito&amp;utm_medium=email" style="color: #00382E; font-weight: 600;">Generador de Finiquito para Notaría ($9.990)</a>: borrador completo para revisar o llevar a firma ante ministro de fe.</li>`;
+            // Plazos clave del finiquito y revisión con abogado según la causal que eligió en la calculadora
+            const causalInforme = typeof body.causal === 'string' ? body.causal : '';
+            const plazosHtml = esSueldo ? '' : `
+                <div style="border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; margin: 0 0 16px; font-size: 13px; color: #334155;">
+                    <p style="margin: 0 0 6px;"><strong>Dos plazos que conviene anotar</strong></p>
+                    <p style="margin: 0 0 6px;"><strong>Pago:</strong> el empleador tiene hasta 10 días hábiles desde el término del contrato para pagar el finiquito. Si no paga, revisa <a href="https://calculolaboral.cl/que-hacer-si-no-te-pagan-el-finiquito?utm_source=informe-finiquito&amp;utm_medium=email" style="color: #00382E; font-weight: 600;">qué hacer si no te pagan el finiquito</a>.</p>
+                    <p style="margin: 0;"><strong>Reclamo:</strong> si no estás de acuerdo con el despido, tienes 60 días hábiles desde la separación para demandar. Vencido ese plazo se pierde el derecho a reclamar.</p>
+                </div>`;
+            const textoAbogado = causalInforme === '161'
+                ? 'Si la carta de despido no justifica con hechos concretos las necesidades de la empresa, el juez puede ordenar un recargo del 30% sobre los años de servicio.'
+                : causalInforme === '160'
+                    ? 'Si la falta grave no se acredita en juicio, el juez ordena pagar la indemnización por años de servicio con un recargo de al menos 80%.'
+                    : '';
+            const abogadoHtml = esSueldo || !textoAbogado ? '' : `
+                <div style="background: #fff3cf; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; margin: 0 0 16px; font-size: 13px; color: #5b4300;">
+                    <p style="margin: 0 0 8px;"><strong>¿Tu despido fue justificado?</strong> ${textoAbogado}</p>
+                    <p style="margin: 0;"><a href="https://calculolaboral.cl/finiquito_calculator?utm_source=informe-finiquito&amp;utm_medium=email#revision-caso" style="background: #00382E; color: #ffffff !important; padding: 9px 16px; border-radius: 8px; text-decoration: none; font-weight: bold; display: inline-block; font-size: 13px;">Revisar mi caso con un abogado</a></p>
+                </div>`;
             const anuncioHtml = mostrarSoloAbakos
                 ? `<div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px; margin: 14px 0; font-size: 12.5px; color: #334155;">
                     <span style="font-size: 11px; color: #475569; text-transform: uppercase; letter-spacing: 0.04em;">Publicidad · Abakos Chile</span><br>
@@ -460,6 +476,8 @@ module.exports = async (req, res) => {
                 ${resultado}
                 <p style="margin: 0 0 12px; font-size: 13px; color: #475569;">Es una estimación referencial. El valor definitivo depende de tus antecedentes, de tu contrato y de lo que acuerdes con tu empleador.</p>
                 ${esSueldo ? '' : '<p style="margin: 0 0 12px; font-size: 13px; color: #475569;">Recuerda que, para tener poder liberatorio, el finiquito debe firmarse ante un ministro de fe (notario, Inspección del Trabajo u otro que indica el Art. 177 del Código del Trabajo).</p>'}
+                ${plazosHtml}
+                ${abogadoHtml}
                 <p style="margin: 14px 0 6px;"><strong>Siguientes pasos útiles:</strong></p>
                 <ul style="margin: 0 0 16px; padding-left: 20px; font-size: 13px; color: #334155;">${siguiente}</ul>
                 ${regaloGuia}
