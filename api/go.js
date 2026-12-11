@@ -1,5 +1,5 @@
 /**
- * GET /itau, /abakos, /abakos-emergencias (reescritos a /api/go?p=...)
+ * GET /itau, /itau-guia, /abakos, /abakos-emergencias (reescritos a /api/go?p=...)
  * Redirige al programa de afiliados en Soicos y deja en los logs de Vercel de dónde viene
  * cada clic (página de origen, país, tipo de navegador). Los accesos de bots y verificadores
  * de enlaces se mandan a la portada para no generar clics falsos en la red de afiliados.
@@ -8,6 +8,7 @@ const DESTINOS = {
     itau: 'https://ad.soicos.com/1163773',
     'itau-informe': 'https://ad.soicos.com/1163773',
     'itau-correo': 'https://ad.soicos.com/1163773',
+    'itau-guia': 'https://ad.soicos.com/1163773', // recuadro de las guías PDF de finiquito y sueldo
     abakos: 'https://ad.soicos.com/1154772',
     'abakos-emergencias': 'https://ad.soicos.com/1154903'
 };
