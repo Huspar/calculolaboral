@@ -2,7 +2,7 @@
  * CalculoLaboral · bloque de revisión de caso con abogado
  * Se monta en cualquier <div data-lead-abogado> con:
  *   data-fuente      nombre de la página para el correo del lead y GA4
- *   data-variante    161 | 160 | impago | injustificado
+ *   data-variante    161 | 160 | impago | injustificado | horas
  *   data-monto-anos  (opcional) selector del monto de años de servicio para personalizar el recargo
  *   data-causal      (opcional) selector del <select> de causal; oculta el bloque si la causal no es despido
  *   data-aviso       (opcional) selector de un contenedor junto al resultado donde se muestra un aviso
@@ -29,9 +29,15 @@
         },
         impago: {
             titulo: '¿Pasaron 10 días hábiles y no te pagan el finiquito?',
-            texto: 'Un abogado laboral puede exigir judicialmente el pago con reajustes e intereses. El plazo para demandar corre desde el despido.',
+            texto: 'Un abogado laboral puede exigir judicialmente el pago con reajustes e intereses. El plazo para demandar corre desde el término del contrato.',
             recargo: 0,
             motivo: 'Finiquito impago o mal calculado'
+        },
+        horas: {
+            titulo: '¿Te deben horas extras?',
+            texto: 'Las horas extras se pagan con un recargo de al menos 50% sobre el sueldo convenido (Art. 32). Puedes cobrar las adeudadas de los últimos 2 años; si tu contrato ya terminó, tienes 6 meses desde el término para demandar (Art. 510).',
+            recargo: 0,
+            motivo: 'Horas extras impagas'
         },
         injustificado: {
             titulo: 'Tienes 60 días hábiles para reclamar tu despido',
@@ -46,6 +52,7 @@
         'Despido Injustificado / Causal cuestionable',
         'Despido sin indemnización Art. 160',
         'Finiquito impago o mal calculado',
+        'Horas extras impagas',
         'Retención indebida Aporte Patronal AFC',
         'Autodespido / Despido Indirecto Art. 171',
         'No pago de cotizaciones (Ley Bustos)',
