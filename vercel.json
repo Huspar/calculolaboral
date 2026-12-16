@@ -1,5 +1,8 @@
 {
   "cleanUrls": true,
+  "git": {
+    "deploymentEnabled": { "main": true, "**": false }
+  },
   "crons": [
     { "path": "/api/pyme/avisos-cron", "schedule": "0 12 * * *" },
     { "path": "/api/alertas-cron", "schedule": "0 12 * * *" }
