@@ -357,7 +357,7 @@ function renderPaseBlock(pay, extra) {
     return `
   <div style="background:#FFFBEB;border:1px solid #FDE68A;border-radius:12px;padding:16px;margin:16px 0;font-size:13px;color:#0f172a">
     <p style="margin:0 0 6px;font-weight:700;color:#00382E">Incluye 2 meses gratis del Asistente Pyme (60 días)</p>
-    <p style="margin:0 0 10px;color:#334155">Ya activamos tu pase de cortesía (sin costo y sin renovación automática, vigente hasta el <strong>${escapeHtml(hasta)}</strong>). Entras en <a href="${appHref}" style="color:#00382E;font-weight:700">${SITE_URL}/app</a> con este mismo correo <strong>${accesoCorreo}</strong> usando el enlace de un solo uso (sin contraseña). Si no lo usas, no pasa nada: no se cobra ni se activa nada más.</p>
+    <p style="margin:0 0 10px;color:#334155">Ya activamos tu pase de cortesía (sin costo y sin renovación automática, vigente hasta el <strong>${escapeHtml(hasta)}</strong>). Entras en <a href="${appHref}" style="color:#00382E;font-weight:700">${SITE_URL}/app</a> con este mismo correo <strong>${accesoCorreo}</strong> usando el enlace de un solo uso (sin contraseña). Los 60 días de cada compra no se suman entre sí. Si no lo usas, no pasa nada: no se cobra ni se activa nada más.</p>
     <p style="margin:0"><a href="${appHref}" style="display:inline-block;background:#00382E;color:#ffffff;text-decoration:none;font-weight:700;font-size:13px;padding:10px 16px;border-radius:10px">Abrir mi cuenta</a></p>
   </div>`;
 }

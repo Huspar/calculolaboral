@@ -385,6 +385,34 @@ caso('otorgarPorKit se apila sobre un pase previo que termina después del pilot
     const res = await m.pase.otorgarPorKit({ paid: true, product: 'datos', order: 9003, email: 'conpase@pyme.cl' });
     assert.strictEqual(res.vence, p1.vence + 60 * DIA);
 });
+caso('tope: los regalos de varias compras no se suman; cada una da 60 días desde su fecha', async () => {
+    const compra = (m, order) => m.pase.otorgarPorKit({ paid: true, product: 'liquidacion', order, email: 'varias@pyme.cl' });
+    // Durante el piloto: siete compras, un solo regalo de 60 días desde el fin del piloto
+    const p = montar({ conPiloto: true, fecha: '2026-12-23T15:00:00Z' });
+    for (let i = 0; i < 7; i++) assert.strictEqual((await compra(p, 9600 + i)).vence, Date.parse(Pi.VENCE) + 60 * DIA);
+    assert.strictEqual(p.almacen._estado.pases.length, 7, 'cada compra queda registrada');
+    // Después del piloto: una compra 10 días más tarde solo agrega esos 10 días
+    const m = montar({ conPiloto: true, fecha: '2027-02-01T15:00:00Z' });
+    const inicio = Date.parse('2027-02-01T15:00:00Z');
+    assert.strictEqual((await compra(m, 9701)).vence, inicio + 60 * DIA);
+    m.reloj.t += 10 * DIA;
+    const otra = await compra(m, 9702);
+    assert.strictEqual(otra.vence, inicio + 70 * DIA);
+    // Un aviso repetido más tarde no regala días
+    m.reloj.t += 5 * DIA;
+    const rep = await compra(m, 9702);
+    assert.deepStrictEqual([rep.repetido, rep.vence], [true, inicio + 70 * DIA]);
+});
+caso('tope: un regalo antiguo más largo no se acorta y un pase pagado se suma después del regalo', async () => {
+    const m = montar({ conPiloto: true, fecha: '2027-02-01T15:00:00Z' }), ahora = Date.parse('2027-02-01T15:00:00Z');
+    const { cuenta } = await m.entrar('largo@pyme.cl');
+    await m.almacen.registrarPase({ cuentaId: cuenta.cuentaId, producto: 'pyme12', ordenFlow: 'KIT-ANTIGUO', dias: 400, ahoraIso: new Date(ahora).toISOString() });
+    assert.strictEqual((await m.pase.otorgarPorKit({ paid: true, product: 'datos', order: 9801, email: 'largo@pyme.cl' })).vence, ahora + 400 * DIA);
+    const pagado = await m.pase.confirmar(pago('pyme3', cuenta.cuentaId));
+    assert.strictEqual(pagado.vence, ahora + 492 * DIA);
+    // Dos regalos con un pase pagado vigente: 60 días después del pagado, una sola vez
+    for (const order of [9802, 9803]) assert.strictEqual((await m.pase.otorgarPorKit({ paid: true, product: 'datos', order, email: 'largo@pyme.cl' })).vence, pagado.vence + 60 * DIA);
+});
 caso('api/flow-confirm con compra de Kit Ley 21.719 otorga el pase, informa los 2 meses en el correo y es idempotente', async () => {
     const m = montar({ conPiloto: true, fecha: '2026-11-14T15:00:00Z' });
     const ruta = require.resolve('../api/_pyme/servicios');

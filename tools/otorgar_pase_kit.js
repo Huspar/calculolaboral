@@ -14,6 +14,7 @@
  *
  * La cadena de conexion se lee de DATABASE_URL_MIGRACION (nunca por argumento), igual que tools/db_migrate.js.
  * Es idempotente: repetir el mismo correo u orden de Flow no duplica el pase (ON CONFLICT (orden_flow) DO NOTHING).
+ * Los regalos no se suman: los 60 dias corren desde ahora o desde que termina el pase pagado, igual que en el webhook.
  * No envia correos ni modifica acepto_encargo de cuentas existentes.
  */
 'use strict';
@@ -108,7 +109,7 @@ async function ejecutarAsignacion(cliente, entradas, { dias, ahoraIso, venceDesd
         const cuentaId = cuentaRes.rows[0] ? cuentaRes.rows[0].id : null;
         let ultimoVenceIso = null;
         if (cuentaId) {
-            const ult = await cliente.query('SELECT max(vence) AS vence FROM pases WHERE cuenta_id = $1::uuid', [cuentaId]);
+            const ult = await cliente.query('SELECT max(vence) AS vence FROM pases WHERE cuenta_id = $1::uuid AND orden_flow NOT LIKE \'KIT-%\'', [cuentaId]);
             if (ult.rows[0] && ult.rows[0].vence) ultimoVenceIso = new Date(ult.rows[0].vence).toISOString();
         }
         if (dry) {
@@ -134,7 +135,7 @@ async function ejecutarAsignacion(cliente, entradas, { dias, ahoraIso, venceDesd
             );
             const idCuenta = up.rows[0].id;
             const ins = await cliente.query(
-                'WITH base AS (SELECT greatest($4::timestamptz, coalesce((SELECT max(vence) FROM pases WHERE cuenta_id = $1::uuid), $4::timestamptz)) AS desde) ' +
+                'WITH base AS (SELECT greatest($4::timestamptz, coalesce((SELECT max(vence) FROM pases WHERE cuenta_id = $1::uuid AND orden_flow NOT LIKE \'KIT-%\'), $4::timestamptz)) AS desde) ' +
                 'INSERT INTO pases (cuenta_id, producto, orden_flow, desde, vence) ' +
                 'SELECT $1::uuid, $2, $3, base.desde, greatest(base.desde, coalesce($6::timestamptz, base.desde)) + make_interval(days => $5::int) FROM base ' +
                 'ON CONFLICT (orden_flow) DO NOTHING RETURNING desde, vence',

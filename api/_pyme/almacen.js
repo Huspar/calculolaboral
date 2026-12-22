@@ -571,14 +571,15 @@ function crearAlmacenSql(sql) {
          * Empieza cuando termina el ultimo pase de la cuenta, o ahora si no tiene ninguno vigente.
          * Si se indica venceDesdeIso (p. ej. fin del piloto), la vigencia de los dias corre desde greatest(desde, venceDesdeIso),
          * manteniendo activo el pase desde base.desde hasta el termino calculado. Todo en una sentencia.
+         * Con cortesia (regalo por compra, orden 'KIT-…') solo se cuentan los pases pagados: los regalos no se suman entre si.
          */
-        async registrarPase({ cuentaId, producto, ordenFlow, dias, ahoraIso, venceDesdeIso = null }) {
+        async registrarPase({ cuentaId, producto, ordenFlow, dias, ahoraIso, venceDesdeIso = null, cortesia = false }) {
             const r = await conCandado('pases:' + cuentaId,
-                'WITH base AS (SELECT greatest($4::timestamptz, coalesce((SELECT max(vence) FROM pases WHERE cuenta_id = $1::uuid), $4::timestamptz)) AS desde) ' +
+                'WITH base AS (SELECT greatest($4::timestamptz, coalesce((SELECT max(vence) FROM pases WHERE cuenta_id = $1::uuid AND NOT ($7::boolean AND orden_flow LIKE \'KIT-%\')), $4::timestamptz)) AS desde) ' +
                 'INSERT INTO pases (cuenta_id, producto, orden_flow, desde, vence) ' +
                 'SELECT $1::uuid, $2, $3, base.desde, greatest(base.desde, coalesce($6::timestamptz, base.desde)) + make_interval(days => $5::int) FROM base ' +
                 'ON CONFLICT (orden_flow) DO NOTHING RETURNING desde, vence',
-                [cuentaId, producto, ordenFlow, ahoraIso, dias, venceDesdeIso]
+                [cuentaId, producto, ordenFlow, ahoraIso, dias, venceDesdeIso, !!cortesia]
             );
             return r[0] ? { desde: new Date(r[0].desde).getTime(), vence: new Date(r[0].vence).getTime() } : null;
         },

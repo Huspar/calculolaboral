@@ -85,7 +85,9 @@ function crear({ almacen, productos, flow, venta, ahora, piloto }) {
     const KIT_PRODUCTO_PASE = 'pyme12';
     const PRODUCTOS_CORTESIA = new Set(['blindaje', 'datos', 'despido', 'finiquito', 'contrato', 'informe', 'liquidacion', 'liquidacion5', 'anexo']);
 
-    /** Registra 60 dias de pase pyme12 por compra de cualquier kit o documento (anclado al fin del piloto si sigue activo). */
+    /** Registra 60 dias de pase pyme12 por compra de cualquier kit o documento (anclado al fin del piloto si sigue activo).
+     *  Tope: los regalos no se suman. Cada compra da 60 dias desde esa compra (o desde que termina el pase pagado, si hay uno).
+     *  Devuelve en vence hasta cuando llega la cuenta, que puede ser mas si ya tenia un pase mas largo. */
     async function otorgarPorKit(pay) {
         if (!pay || !pay.paid || !PRODUCTOS_CORTESIA.has(pay.product)) return { ok: false, motivo: 'no_aplica' };
         const correo = typeof pay.email === 'string' ? pay.email.trim().toLowerCase() : '';
@@ -101,9 +103,11 @@ function crear({ almacen, productos, flow, venta, ahora, piloto }) {
             dias: KIT_GRATIS_DIAS,
             ahoraIso: ts,
             venceDesdeIso,
+            cortesia: true,
         });
+        const vigente = await almacen.paseVigente(cuenta.id, ts);
         if (nuevo) {
-            return { ok: true, cuentaId: cuenta.id, email: correo, producto: KIT_PRODUCTO_PASE, vence: nuevo.vence, repetido: false };
+            return { ok: true, cuentaId: cuenta.id, email: correo, producto: KIT_PRODUCTO_PASE, vence: Math.max(nuevo.vence, vigente || 0), repetido: false };
         }
         const previo = await almacen.paseDeOrden(ordenFlow);
         return {
@@ -111,7 +115,7 @@ function crear({ almacen, productos, flow, venta, ahora, piloto }) {
             cuentaId: cuenta.id,
             email: correo,
             producto: previo ? previo.producto : KIT_PRODUCTO_PASE,
-            vence: previo ? previo.vence : null,
+            vence: previo ? Math.max(previo.vence, vigente || 0) : null,
             repetido: true,
         };
     }
