@@ -7,6 +7,8 @@
  * pago en el servidor tras window.CLCheckout.confirm(alAceptar, opciones).
  * El Pase Pyme (servicio con duracion, no descarga) usa opciones.variante = 'servicio':
  * el aviso describe el servicio y el reembolso voluntario de 14 dias corridos; no usa el texto de retracto de los productos descargables.
+ * En los descargables (dic-2026) el titulo es el producto con su precio y la casilla lleva la declaracion que exige
+ * /terminos#retracto: digital, de entrega inmediata y sin derecho a retracto. Si se toca, se toca tambien ahi.
  */
 (function () {
     'use strict';
@@ -23,10 +25,10 @@
         '.clc-dialog[open]{animation:clc-in .18s cubic-bezier(.2,0,0,1)}' +
         '@keyframes clc-in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}' +
         '@media (prefers-reduced-motion:reduce){.clc-dialog[open]{animation:none}}' +
-        '.clc-body{padding:22px 22px 18px}' +
+        '.clc-body{padding:22px 22px 4px}' +
         '.clc-kicker{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#00382E;background:#EEF6F3;' +
         'border:1px solid #D6EBE4;border-radius:999px;padding:3px 10px}' +
-        '.clc-title{margin:12px 0 6px;font-size:19px;line-height:1.2;font-weight:700;letter-spacing:-.01em;text-wrap:balance}' +
+        '.clc-title{margin:0 0 6px;font-size:19px;line-height:1.2;font-weight:700;letter-spacing:-.01em;text-wrap:balance}' +
         '.clc-lead{margin:0 0 14px;font-size:14px;line-height:1.5;color:#475569}' +
         '.clc-list{margin:0 0 16px;padding:0;list-style:none;display:grid;gap:8px}' +
         '.clc-list li{position:relative;padding-left:18px;font-size:13.5px;line-height:1.45;color:#334155}' +
@@ -46,24 +48,48 @@
         '.clc-ghost:hover{background:#e2e8f0}' +
         '.clc-primary{background:#00382E;color:#fff!important}' +
         '.clc-primary:hover{background:#002820}' +
-        '.clc-primary[aria-disabled="true"]{opacity:.45;cursor:not-allowed}' +
         '.clc-email{display:grid;gap:6px;margin:0 0 12px}' +
+        '.clc-email[hidden]{display:none}' +
         '.clc-email label{font-size:13px;font-weight:600;color:#0f172a}' +
         '.clc-email input{font:inherit;font-size:16px;padding:10px 12px;border:1px solid #cbd5e1;border-radius:10px;color:#0f172a;background:#fff}' +
         '.clc-email input:focus{outline:2px solid #00382E;outline-offset:1px;border-color:#00382E}' +
         '.clc-email input[aria-invalid="true"]{border-color:#e11d48}' +
         '.clc-email small{font-size:12px;color:#64748b}' +
+        '.clc-title:focus{outline:none}' +
+        '.clc-price{font-variant-numeric:tabular-nums;white-space:nowrap;color:#00382E}' +
+        '.clc-note{margin:10px 0 0;font-size:12px;line-height:1.45;color:#64748b}' +
+        '.clc-error{margin:10px 0 0;font-size:13px;font-weight:600;color:#be123c}' +
+        '.clc-error:empty{display:none}' +
         '@media (max-width:420px){.clc-actions .clc-btn{flex:1 1 100%}}';
 
-    var dialog, checkbox, label, confirmBtn, emailWrap, emailInput, listEl, leadEl, listaProducto, leadProducto, pending = null;
+    var dialog, checkbox, label, confirmBtn, emailWrap, emailInput, listEl, leadEl, titleEl, noteEl, errorEl, labelText, pending = null;
 
     // Aviso del Pase Pyme: hechos del servicio y reembolso voluntario de 14 dias corridos (mas generoso que el retracto legal)
     var LISTA_SERVICIO = '' +
-        '<li>El pase da acceso al Asistente Laboral Pyme por la cantidad de días del producto, contados desde que se confirma el pago. No se renueva solo.</li>' +
-        '<li>Si compras otro mientras tienes uno vigente, empieza cuando termina el que ya tienes.</li>' +
-        '<li>Si no quedas conforme, puedes pedir el reembolso total dentro de 14 días corridos desde la compra, escribiendo a contacto@calculolaboral.cl.</li>' +
-        '<li>Los documentos son modelos de referencia basados en la normativa vigente; no han sido revisados por un abogado y no reemplazan su asesoría.</li>';
-    var LEAD_SERVICIO = 'Estás comprando un pase de acceso al Asistente Laboral Pyme.';
+        '<li>Tu acceso al Asistente Laboral Pyme parte cuando se confirma el pago. No se renueva solo.</li>' +
+        '<li>Si ya tienes un pase vigente, este empieza cuando termina el actual.</li>' +
+        '<li>Si no quedas conforme, te devolvemos todo: escribe a contacto@calculolaboral.cl dentro de 14 días corridos desde la compra.</li>';
+    var LEAD_SERVICIO = 'Pagas una sola vez en Flow y vuelves a tu cuenta.';
+    var NOTA_SERVICIO = 'Los documentos son modelos de referencia; no han sido revisados por un abogado y no reemplazan su asesoría.';
+
+    // Productos descargables: que recibe la persona y cuando (coincide con api/_flow.js: desbloqueo 48 h, kits por correo)
+    var LEAD_PRODUCTO = 'Pago único en Flow, sin suscripción.';
+    var NOTA_PRODUCTO = 'Es un modelo de referencia: no reemplaza la asesoría de un abogado.';
+    var ENTREGA_KIT = 'Te llega por correo y lo descargas al volver del pago.';
+    var ENTREGA_GENERADOR = 'Lo descargas al volver del pago. Tienes 48 horas para corregirlo y bajarlo de nuevo.';
+    var ENTREGA = {
+        blindaje: ENTREGA_KIT,
+        datos: ENTREGA_KIT,
+        despido: ENTREGA_KIT,
+        liquidacion5: 'Las usas al volver del pago, dentro de 48 horas: una por trabajador y mes.'
+    };
+    function listaProducto(product) {
+        var entrega = ENTREGA[product] || (GA_ITEMS[product] ? ENTREGA_GENERADOR : 'Es un producto digital que recibes de inmediato.');
+        return '<li>' + entrega + '</li>' +
+            '<li>Si algo falla, te lo reenviamos en 24 horas hábiles como máximo.</li>';
+    }
+    var CASILLA_PRODUCTO = 'Sé que es un producto digital de entrega inmediata, sin derecho a retracto (art. 3 bis b, Ley 19.496), y acepto los ';
+    var CASILLA_SERVICIO = 'Leí estas condiciones y acepto los ';
     // Monitor Tributario y Previsional: servicio con activacion coordinada (mientras corre la validacion)
     var LISTA_MONITOR = '' +
         '<li>Compras el Monitor Tributario y Previsional para una empresa: la revisión automática de acuse RCV, cotizaciones Previred, F29 y deudas TGR, con las alertas del día 1, 13 y 20 incluidas.</li>' +
@@ -92,24 +118,20 @@
         dialog.setAttribute('aria-describedby', 'clc-lead');
         dialog.innerHTML =
             '<div class="clc-body">' +
-                '<span class="clc-kicker">Paso previo al pago</span>' +
-                '<h2 class="clc-title" id="clc-title">Antes de ir a pagar</h2>' +
-                '<p class="clc-lead" id="clc-lead">Estás comprando un producto digital que recibes de inmediato.</p>' +
-                '<ul class="clc-list" id="clc-list">' +
-                    '<li>Por ser contenido digital de entrega inmediata, no aplica el derecho a retracto (art. 3 bis letra b, Ley 19.496).</li>' +
-                    '<li>Si un archivo falla o no te llega, te lo reenviamos en un máximo de 24 horas hábiles.</li>' +
-                    '<li>Son modelos de referencia basados en la normativa vigente; no reemplazan la asesoría de un abogado.</li>' +
-                '</ul>' +
-                '<div class="clc-email" hidden><label for="clc-email">Correo para el comprobante</label>' +
-                    '<input type="email" id="clc-email" autocomplete="email" inputmode="email" placeholder="tu@empresa.cl">' +
-                    '<small>Ahí te llega la confirmación del pago.</small></div>' +
-                '<label class="clc-check"><input type="checkbox" id="clc-accept">' +
-                    '<span>Leí estas condiciones y acepto los <a href="' + TERMS_URL + '" target="_blank" rel="noopener">Términos y condiciones</a>.</span>' +
+                '<h2 class="clc-title" id="clc-title" tabindex="-1"></h2>' +
+                '<p class="clc-lead" id="clc-lead"></p>' +
+                '<ul class="clc-list" id="clc-list"></ul>' +
+                '<div class="clc-email" hidden><label for="clc-email">Tu correo, para el comprobante</label>' +
+                    '<input type="email" id="clc-email" autocomplete="email" inputmode="email" placeholder="tu@correo.cl" aria-describedby="clc-error"></div>' +
+                '<label class="clc-check"><input type="checkbox" id="clc-accept" aria-describedby="clc-error">' +
+                    '<span><span id="clc-accept-text"></span><a href="' + TERMS_URL + '" target="_blank" rel="noopener">Términos y condiciones</a>.</span>' +
                 '</label>' +
+                '<p class="clc-error" id="clc-error" role="alert"></p>' +
+                '<p class="clc-note" id="clc-note"></p>' +
             '</div>' +
             '<div class="clc-actions">' +
                 '<button type="button" class="clc-btn clc-ghost" data-clc="cancel">Volver</button>' +
-                '<button type="button" class="clc-btn clc-primary" data-clc="ok" aria-disabled="true">Continuar al pago</button>' +
+                '<button type="button" class="clc-btn clc-primary" data-clc="ok">Ir a pagar</button>' +
             '</div>';
         document.body.appendChild(dialog);
 
@@ -120,25 +142,36 @@
         emailInput = dialog.querySelector('#clc-email');
         listEl = dialog.querySelector('#clc-list');
         leadEl = dialog.querySelector('#clc-lead');
-        listaProducto = listEl.innerHTML;
-        leadProducto = leadEl.textContent;
-        emailInput.addEventListener('input', function () { emailInput.removeAttribute('aria-invalid'); });
+        titleEl = dialog.querySelector('#clc-title');
+        noteEl = dialog.querySelector('#clc-note');
+        errorEl = dialog.querySelector('#clc-error');
+        labelText = dialog.querySelector('#clc-accept-text');
+        emailInput.addEventListener('input', function () {
+            emailInput.removeAttribute('aria-invalid');
+            errorEl.textContent = '';
+        });
+        emailInput.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); confirmBtn.click(); }
+        });
 
         checkbox.addEventListener('change', function () {
-            confirmBtn.setAttribute('aria-disabled', checkbox.checked ? 'false' : 'true');
-            if (checkbox.checked) label.classList.remove('clc-nudge');
+            if (!checkbox.checked) return;
+            label.classList.remove('clc-nudge');
+            errorEl.textContent = '';
         });
         confirmBtn.addEventListener('click', function () {
-            if (!checkbox.checked) {
-                // Se mantiene enfocable: al tocarlo sin aceptar, se resalta la casilla
-                label.classList.add('clc-nudge');
-                checkbox.focus();
-                return;
-            }
+            // Se revisa en el orden en que se ve: primero el correo, despues la casilla. Siempre se dice que falta.
             var email = emailInput.value.trim();
             if (pending && pending.askEmail && !EMAIL_RE.test(email)) {
                 emailInput.setAttribute('aria-invalid', 'true');
+                errorEl.textContent = email ? 'Revisa tu correo: parece incompleto.' : 'Escribe tu correo para enviarte el comprobante.';
                 emailInput.focus();
+                return;
+            }
+            if (!checkbox.checked) {
+                label.classList.add('clc-nudge');
+                errorEl.textContent = 'Marca la casilla para continuar.';
+                checkbox.focus();
                 return;
             }
             var job = pending;
@@ -158,18 +191,18 @@
      * Muestra el aviso; si el comprador acepta, ejecuta onAccept(correo).
      * opciones: { onCancel: function, askEmail: boolean (pide el correo en el aviso) }
      */
-    function textoLista(variante) {
+    function textoLista(variante, product) {
         if (variante === 'mcp') return LISTA_MCP;
         if (variante === 'monitor') return LISTA_MONITOR;
         if (variante === 'servicio') return LISTA_SERVICIO;
-        return listaProducto;
+        return listaProducto(product);
     }
 
     function textoLead(variante) {
         if (variante === 'mcp') return LEAD_MCP;
         if (variante === 'monitor') return LEAD_MONITOR;
         if (variante === 'servicio') return LEAD_SERVICIO;
-        return leadProducto;
+        return LEAD_PRODUCTO;
     }
 
     function enlaceTerminos(variante) {
@@ -198,17 +231,32 @@
             return;
         }
         pending = { onAccept: onAccept, onCancel: options.onCancel, askEmail: !!options.askEmail };
-        listEl.innerHTML = textoLista(options.variante);
+        var item = GA_ITEMS[options.product];
+        if (item) {
+            titleEl.textContent = (item.titulo || item.item_name) + ' · ';
+            var precio = document.createElement('span');
+            precio.className = 'clc-price';
+            precio.textContent = '$' + String(item.price).replace(/\B(?=(\d{3})+$)/g, '.');
+            titleEl.appendChild(precio);
+        } else {
+            titleEl.textContent = 'Antes de ir a pagar';
+        }
+        listEl.innerHTML = textoLista(options.variante, options.product);
+        noteEl.textContent = options.variante === 'servicio' ? NOTA_SERVICIO : options.variante ? '' : NOTA_PRODUCTO;
+        noteEl.hidden = !noteEl.textContent;
+        labelText.textContent = options.variante ? CASILLA_SERVICIO : CASILLA_PRODUCTO;
+        errorEl.textContent = '';
         dialog.querySelector('.clc-check a').setAttribute('href', enlaceTerminos(options.variante));
         leadEl.textContent = textoLead(options.variante);
         emailWrap.hidden = !options.askEmail;
         if (options.defaultEmail && !emailInput.value) emailInput.value = options.defaultEmail;
         emailInput.removeAttribute('aria-invalid');
         checkbox.checked = false;
-        confirmBtn.setAttribute('aria-disabled', 'true');
         label.classList.remove('clc-nudge');
         if (!dialog.open) dialog.showModal();
-        if (options.askEmail) emailInput.focus(); else checkbox.focus();
+        // En pantallas tactiles no se enfoca el correo: el teclado taparia que se compra y el boton de pago
+        var tactil = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+        if (options.askEmail && !tactil) emailInput.focus(); else titleEl.focus({ preventScroll: true });
     }
 
     /** Muestra el aviso y, si el comprador acepta, abre el pago. opciones: { newTab, onCancel } */
@@ -256,7 +304,7 @@
         liquidacion: { item_id: 'liquidacion', item_name: 'Liquidación de Sueldo en PDF', price: 2990 },
         liquidacion5: { item_id: 'liquidacion5', item_name: 'Pack 5 Liquidaciones de Sueldo en PDF', price: 9990 },
         anexo: { item_id: 'anexo', item_name: 'Anexo de Contrato de Trabajo (Word + PDF)', price: 7990 },
-        casahogar: { item_id: 'casahogar', item_name: 'Pack Asesora del Hogar al dia (Contrato + 1a Liquidacion)', price: 14990 },
+        casahogar: { item_id: 'casahogar', item_name: 'Pack Asesora del Hogar al dia (Contrato + 1a Liquidacion)', titulo: 'Pack Asesora del Hogar al día (Contrato + 1.ª Liquidación)', price: 14990 },
         pyme3: { item_id: 'pyme3', item_name: 'Pase Pyme 3 meses', price: 19990 },
         pyme12: { item_id: 'pyme12', item_name: 'Pase Pyme 12 meses', price: 59990 },
         monitor12: { item_id: 'monitor12', item_name: 'Monitor Tributario y Previsional 12 meses', price: 79900 },
@@ -331,7 +379,7 @@
                 if (res.ok && res.data.url) window.location.href = res.data.url;
                 else fail(res.data && res.data.error);
             }).catch(function () { fail(); });
-        }, { onCancel: options.onCancel, askEmail: options.askEmail, defaultEmail: options.defaultEmail, variante: options.variante });
+        }, { onCancel: options.onCancel, askEmail: options.askEmail, defaultEmail: options.defaultEmail, variante: options.variante, product: product });
     }
 
     /*
